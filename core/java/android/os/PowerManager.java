@@ -501,15 +501,6 @@ public final class PowerManager {
 
     /**
      * @hide
-     * User activity flag: Certain hardware buttons are not supposed to
-     * activate hardware button illumination.  This flag indicates a
-     * button event from one of those buttons.
-     * @hide
-     */
-    public static final int USER_ACTIVITY_FLAG_NO_BUTTON_LIGHTS = 1 << 2;
-
-    /**
-     * @hide
      */
     public static final int GO_TO_SLEEP_REASON_MIN = 0;
 
@@ -655,8 +646,7 @@ public final class PowerManager {
             BRIGHTNESS_CONSTRAINT_TYPE_MAXIMUM,
             BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT,
             BRIGHTNESS_CONSTRAINT_TYPE_DIM,
-            BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_BUTTON,
-            BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_KEYBOARD
+            BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_BUTTON
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface BrightnessConstraint{}
@@ -689,12 +679,6 @@ public final class PowerManager {
      * @hide
      */
     public static final int BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_BUTTON = 8;
-
-    /**
-     * Brightness constraint type: minimum allowed value.
-     * @hide
-     */
-    public static final int BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_KEYBOARD = 9;
 
     /**
      * @hide
@@ -987,27 +971,6 @@ public final class PowerManager {
      * @hide
      */
     public static final String REBOOT_RECOVERY_UPDATE = "recovery-update";
-
-    /**
-     * The value to pass as the 'reason' argument to reboot() to
-     * reboot into bootloader mode
-     * @hide
-     */
-    public static final String REBOOT_BOOTLOADER = "bootloader";
-
-    /**
-     * The value to pass as the 'reason' argument to reboot() to
-     * reboot into download mode
-     * @hide
-     */
-    public static final String REBOOT_DOWNLOAD = "download";
-
-    /**
-     * The value to pass as the 'reason' argument to reboot() to
-     * reboot into fastboot mode
-     * @hide
-     */
-    public static final String REBOOT_FASTBOOT = "fastboot";
 
     /**
      * The value to pass as the 'reason' argument to reboot() when device owner requests a reboot on
@@ -2296,23 +2259,6 @@ public final class PowerManager {
         }
     }
 
-    /**
-     * Reboot the device.  Will not return if the reboot is successful.
-     * <p>
-     * Requires the {@link android.Manifest.permission#REBOOT} permission.
-     * </p>
-     *
-     * @param reason code to pass to the kernel (e.g., "recovery", "bootloader", "download") to
-     *               request special boot modes, or null.
-     * @hide
-     */
-    public void rebootCustom(String reason) {
-        try {
-            mService.rebootCustom(false, reason, true);
-        } catch (RemoteException e) {
-            throw e.rethrowFromSystemServer();
-        }
-    }
 
     /**
      * Reboot the device. Will not return if the reboot is successful.
@@ -3476,18 +3422,6 @@ public final class PowerManager {
             }
         }
         return ret;
-    }
-
-    /**
-     * @hide
-     */
-    public void setKeyboardVisibility(boolean visible) {
-        try {
-            if (mService != null) {
-                mService.setKeyboardVisibility(visible);
-            }
-        } catch (RemoteException e) {
-        }
     }
 
     /**

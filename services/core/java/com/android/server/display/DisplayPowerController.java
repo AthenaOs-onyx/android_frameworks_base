@@ -1372,6 +1372,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
         state = mPowerState.getScreenState();
 
         // Disable button and keyboard lights when screen off or dozing
+        // Disable button lights when screen off or dozing
         if (state == Display.STATE_OFF || state == Display.STATE_DOZE ||
                 state == Display.STATE_DOZE_SUSPEND) {
             LogicalLight buttonsLight = mLights.getLight(LightsManager.LIGHT_ID_BUTTONS);

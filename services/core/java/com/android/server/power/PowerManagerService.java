@@ -382,14 +382,9 @@ public final class PowerManagerService extends SystemService
     private DreamManagerInternal mDreamManager;
     private LogicalLight mAttentionLight;
     private LogicalLight mButtonsLight;
-    private LogicalLight mKeyboardLight;
 
     private int mButtonTimeout;
     private float mButtonBrightness;
-    private boolean mKeyboardVisible;
-    private float mKeyboardBrightness;
-
-    private boolean mButtonLightOnKeypressOnly;
 
     @Nullable
     private WindowManagerInternal mWindowManagerInternal;
@@ -665,9 +660,8 @@ public final class PowerManagerService extends SystemService
     // (when {@link #mProximityPositive} is set to false).
     private boolean mInterceptedPowerKeyForProximity;
 
-    // Button and keyboard brightness
+    // Button brightness
     public final float mButtonBrightnessDefault;
-    public final float mKeyboardBrightnessDefault;
 
     // Screen brightness setting limits.
     public final float mScreenBrightnessMinimum;
@@ -1356,9 +1350,6 @@ public final class PowerManagerService extends SystemService
         mButtonBrightnessDefault = mContext.getResources().getFloat(
                 org.lineageos.platform.internal.R.dimen
                         .config_buttonBrightnessSettingDefaultFloat);
-        mKeyboardBrightnessDefault = mContext.getResources().getFloat(
-                org.lineageos.platform.internal.R.dimen
-                        .config_keyboardBrightnessSettingDefaultFloat);
 
         // Save brightness values:
         // Get float values from config.
@@ -1552,7 +1543,6 @@ public final class PowerManagerService extends SystemService
             mLightsManager = getLocalService(LightsManager.class);
             mAttentionLight = mLightsManager.getLight(LightsManager.LIGHT_ID_ATTENTION);
             mButtonsLight = mLightsManager.getLight(LightsManager.LIGHT_ID_BUTTONS);
-            mKeyboardLight = mLightsManager.getLight(LightsManager.LIGHT_ID_KEYBOARD);
             updateDeviceConfigLocked();
             mDeviceConfigProvider.addOnPropertiesChangedListener(BackgroundThread.getExecutor(),
                     properties -> {
@@ -1667,12 +1657,6 @@ public final class PowerManagerService extends SystemService
                 false, mSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(LineageSettings.Secure.getUriFor(
                 LineageSettings.Secure.BUTTON_BACKLIGHT_TIMEOUT),
-                false, mSettingsObserver, UserHandle.USER_ALL);
-        resolver.registerContentObserver(LineageSettings.System.getUriFor(
-                LineageSettings.System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED),
-                false, mSettingsObserver, UserHandle.USER_ALL);
-        resolver.registerContentObserver(LineageSettings.Secure.getUriFor(
-                LineageSettings.Secure.KEYBOARD_BRIGHTNESS),
                 false, mSettingsObserver, UserHandle.USER_ALL);
 
         // Register for broadcasts from other components of the system.
@@ -1824,12 +1808,6 @@ public final class PowerManagerService extends SystemService
                 DEFAULT_BUTTON_ON_DURATION, UserHandle.USER_CURRENT);
         mButtonBrightness = LineageSettings.Secure.getFloatForUser(resolver,
                 LineageSettings.Secure.BUTTON_BRIGHTNESS, mButtonBrightnessDefault,
-                UserHandle.USER_CURRENT);
-        mButtonLightOnKeypressOnly = LineageSettings.System.getIntForUser(resolver,
-                LineageSettings.System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED,
-                0, UserHandle.USER_CURRENT) == 1;
-        mKeyboardBrightness = LineageSettings.Secure.getFloatForUser(resolver,
-                LineageSettings.Secure.KEYBOARD_BRIGHTNESS, mKeyboardBrightnessDefault,
                 UserHandle.USER_CURRENT);
 
         mDirty |= DIRTY_SETTINGS;
@@ -2487,14 +2465,6 @@ public final class PowerManagerService extends SystemService
                 }
             } else {
                 if (eventTime > powerGroup.getLastUserActivityTimeLocked()) {
-                    powerGroup.setButtonPressedLocked(
-                            event == PowerManager.USER_ACTIVITY_EVENT_BUTTON);
-                    if (eventTime == powerGroup.getLastWakeTimeLocked() ||
-                            (mButtonLightOnKeypressOnly && powerGroup.getButtonPressedLocked() &&
-                            (flags & PowerManager.USER_ACTIVITY_FLAG_NO_BUTTON_LIGHTS) == 0)) {
-                        powerGroup.setButtonPressedLocked(true);
-                        powerGroup.setLastButtonActivityTimeLocked(eventTime);
-                    }
                     powerGroup.setLastUserActivityTimeLocked(eventTime, event);
                     mDirty |= DIRTY_USER_ACTIVITY;
                     if (event == PowerManager.USER_ACTIVITY_EVENT_BUTTON) {
@@ -3435,49 +3405,16 @@ public final class PowerManagerService extends SystemService
                                     buttonBrightness = mButtonBrightness;
                                 }
 
-                                if (!mButtonLightOnKeypressOnly) {
-                                    powerGroup.setLastButtonActivityTimeLocked(
-                                            lastUserActivityTime);
-                                }
-                                final long lastButtonActivityTimeout = mButtonTimeout +
-                                        powerGroup.getLastButtonActivityTimeLocked();
-
-                                if (mButtonTimeout != 0 && now > lastButtonActivityTimeout) {
+                                if (mButtonTimeout != 0 &&
+                                        now > lastUserActivityTime + mButtonTimeout) {
                                     mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
-                                    powerGroup.setButtonOnLocked(false);
                                 } else {
-                                    if (!mProximityPositive && (!mButtonLightOnKeypressOnly ||
-                                            powerGroup.getButtonPressedLocked())) {
-                                        mButtonsLight.setBrightness(buttonBrightness);
-                                        powerGroup.setButtonPressedLocked(false);
-                                        if (buttonBrightness != BRIGHTNESS_OFF_FLOAT &&
-                                                mButtonTimeout != 0) {
-                                            powerGroup.setButtonOnLocked(true);
-                                            if (now + mButtonTimeout < nextTimeout) {
-                                                groupNextTimeout = now + mButtonTimeout;
-                                            }
-                                        }
-                                    } else if (mButtonLightOnKeypressOnly &&
-                                            lastButtonActivityTimeout < nextTimeout &&
-                                            powerGroup.getButtonOnLocked()) {
-                                        groupNextTimeout = lastButtonActivityTimeout;
+                                    mButtonsLight.setBrightness(buttonBrightness);
+                                    if (buttonBrightness != BRIGHTNESS_OFF_FLOAT &&
+                                            mButtonTimeout != 0) {
+                                        groupNextTimeout = now + mButtonTimeout;
                                     }
                                 }
-                            }
-
-                            if (mKeyboardLight != null) {
-                                float keyboardBrightness = BRIGHTNESS_OFF_FLOAT;
-                                if (isValidBrightness(mButtonBrightnessOverrideFromWindowManager)) {
-                                    if (mButtonBrightnessOverrideFromWindowManager >
-                                            PowerManager.BRIGHTNESS_MIN) {
-                                        keyboardBrightness =
-                                                mButtonBrightnessOverrideFromWindowManager;
-                                    }
-                                } else if (isValidKeyboardBrightness(mKeyboardBrightness)) {
-                                    keyboardBrightness = mKeyboardBrightness;
-                                }
-                                mKeyboardLight.setBrightness(mKeyboardVisible ?
-                                        keyboardBrightness : BRIGHTNESS_OFF_FLOAT);
                             }
                         }
                     } else {
@@ -3487,10 +3424,6 @@ public final class PowerManagerService extends SystemService
                             if (wakefulness == WAKEFULNESS_AWAKE) {
                                 if (mButtonsLight != null) {
                                     mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
-                                    powerGroup.setButtonOnLocked(false);
-                                }
-                                if (mKeyboardLight != null) {
-                                    mKeyboardLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
                                 }
                             }
                         }
@@ -4094,8 +4027,7 @@ public final class PowerManagerService extends SystemService
 
         // Stop dream.
         if (isDreaming && mDreamManager != null) {
-            mDreamManager.stopDreamWithoutWaking(/* immediate= */ false,
-                    "power manager request" /*reason*/);
+            mDreamManager.stopDream(/* immediate= */ false, "power manager request" /*reason*/);
         }
     }
 
@@ -4325,10 +4257,6 @@ public final class PowerManagerService extends SystemService
     }
 
     private static boolean isValidButtonBrightness(float value) {
-        return value > PowerManager.BRIGHTNESS_MIN && value <= PowerManager.BRIGHTNESS_MAX;
-    }
-
-    private static boolean isValidKeyboardBrightness(float value) {
         return value > PowerManager.BRIGHTNESS_MIN && value <= PowerManager.BRIGHTNESS_MAX;
     }
 
@@ -4650,7 +4578,7 @@ public final class PowerManagerService extends SystemService
     }
 
     private void shutdownOrRebootInternal(final @HaltMode int haltMode, final boolean confirm,
-            @Nullable final String reason, boolean wait, boolean custom) {
+            @Nullable final String reason, boolean wait) {
         if (PowerManager.REBOOT_USERSPACE.equals(reason)) {
             if (!PowerManager.isRebootingUserspaceSupportedImpl()) {
                 throw new UnsupportedOperationException(
@@ -4676,11 +4604,7 @@ public final class PowerManagerService extends SystemService
                     if (haltMode == HALT_MODE_REBOOT_SAFE_MODE) {
                         ShutdownThread.rebootSafeMode(getUiContext(), confirm);
                     } else if (haltMode == HALT_MODE_REBOOT) {
-                        if (custom) {
-                            ShutdownThread.rebootCustom(getUiContext(), reason, confirm);
-                        } else {
-                            ShutdownThread.reboot(getUiContext(), reason, confirm);
-                        }
+                        ShutdownThread.reboot(getUiContext(), reason, confirm);
                     } else {
                         ShutdownThread.shutdown(getUiContext(), reason, confirm);
                     }
@@ -5515,7 +5439,6 @@ public final class PowerManagerService extends SystemService
             pw.println("  mButtonBrightness=" + mButtonBrightness);
             pw.println("  mButtonBrightnessOverrideFromWindowManager="
                     + mButtonBrightnessOverrideFromWindowManager);
-            pw.println("  mKeyboardBrightness=" + mKeyboardBrightness);
             pw.println("  mUserActivityTimeoutOverrideFromWindowManager="
                     + mUserActivityTimeoutOverrideFromWindowManager);
             pw.println("  mUserInactiveOverrideFromWindowManager="
@@ -7036,8 +6959,6 @@ public final class PowerManagerService extends SystemService
                             ? info.brightnessDim : mScreenBrightnessDim;
                 case PowerManager.BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_BUTTON:
                     return mButtonBrightnessDefault;
-                case PowerManager.BRIGHTNESS_CONSTRAINT_TYPE_DEFAULT_KEYBOARD:
-                    return mKeyboardBrightnessDefault;
                 default:
                     return PowerManager.BRIGHTNESS_INVALID_FLOAT;
             }
@@ -7612,7 +7533,7 @@ public final class PowerManagerService extends SystemService
             ShutdownCheckPoints.recordCheckPoint(Binder.getCallingPid(), reason);
             final long ident = Binder.clearCallingIdentity();
             try {
-                shutdownOrRebootInternal(HALT_MODE_REBOOT, confirm, reason, wait, false);
+                shutdownOrRebootInternal(HALT_MODE_REBOOT, confirm, reason, wait);
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
@@ -7632,29 +7553,7 @@ public final class PowerManagerService extends SystemService
             ShutdownCheckPoints.recordCheckPoint(Binder.getCallingPid(), reason);
             final long ident = Binder.clearCallingIdentity();
             try {
-                shutdownOrRebootInternal(HALT_MODE_REBOOT_SAFE_MODE, confirm, reason, wait, false);
-            } finally {
-                Binder.restoreCallingIdentity(ident);
-            }
-        }
-
-        /**
-         * Reboots the device.
-         *
-         * @param confirm If true, shows a reboot confirmation dialog.
-         * @param reason The reason for the reboot, or null if none.
-         * @param wait If true, this call waits for the reboot to complete and does not return.
-         */
-        @Override // Binder call
-        public void rebootCustom(boolean confirm, String reason, boolean wait) {
-            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.REBOOT, null);
-            if (PowerManager.REBOOT_RECOVERY.equals(reason)) {
-                mContext.enforceCallingOrSelfPermission(android.Manifest.permission.RECOVERY, null);
-            }
-
-            final long ident = Binder.clearCallingIdentity();
-            try {
-                shutdownOrRebootInternal(HALT_MODE_REBOOT, confirm, reason, wait, true);
+                shutdownOrRebootInternal(HALT_MODE_REBOOT_SAFE_MODE, confirm, reason, wait);
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
@@ -7674,7 +7573,7 @@ public final class PowerManagerService extends SystemService
             ShutdownCheckPoints.recordCheckPoint(Binder.getCallingPid(), reason);
             final long ident = Binder.clearCallingIdentity();
             try {
-                shutdownOrRebootInternal(HALT_MODE_SHUTDOWN, confirm, reason, wait, false);
+                shutdownOrRebootInternal(HALT_MODE_SHUTDOWN, confirm, reason, wait);
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
@@ -7743,22 +7642,6 @@ public final class PowerManagerService extends SystemService
                 setAttentionLightInternal(on, color);
             } finally {
                 Binder.restoreCallingIdentity(ident);
-            }
-        }
-
-        @Override // Binder call
-        public void setKeyboardVisibility(boolean visible) {
-            synchronized (mLock) {
-                if (DEBUG_SPEW) {
-                    Slog.d(TAG, "setKeyboardVisibility: " + visible);
-                }
-                if (mKeyboardVisible != visible) {
-                    mKeyboardVisible = visible;
-                    synchronized (mLock) {
-                        mDirty |= DIRTY_USER_ACTIVITY;
-                        updatePowerStateLocked();
-                    }
-                }
             }
         }
 
