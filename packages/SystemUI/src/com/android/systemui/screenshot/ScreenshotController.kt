@@ -17,7 +17,6 @@ package com.android.systemui.screenshot
 
 import android.animation.Animator
 import android.app.ActivityOptions
-import android.app.StatusBarManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -39,7 +38,6 @@ import android.view.Display
 import android.view.ScrollCaptureResponse
 import android.view.ViewRootImpl.ActivityConfigCallback
 import android.view.WindowManager.TAKE_SCREENSHOT_PROVIDED_IMAGE
-import android.view.WindowManager.TAKE_SCREENSHOT_SELECTED_REGION
 import android.widget.Toast
 import android.window.WindowContext
 import androidx.core.animation.doOnEnd
@@ -51,7 +49,6 @@ import com.android.systemui.clipboardoverlay.ClipboardOverlayController
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.res.R
 import com.android.systemui.screenshot.ScreenshotShelfViewProxy.ScreenshotViewCallback
-import com.android.systemui.screenshot.scroll.ScrollCaptureController.BitmapScreenshot
 import com.android.systemui.screenshot.scroll.ScrollCaptureController.LongScreenshot
 import com.android.systemui.screenshot.scroll.ScrollCaptureExecutor
 import com.android.systemui.util.Assert
@@ -84,7 +81,6 @@ internal constructor(
     private val broadcastSender: BroadcastSender,
     private val broadcastDispatcher: BroadcastDispatcher,
     private val packageManager: PackageManager,
-    private val statusBarManager: StatusBarManager,
     private val userManager: UserManager,
     private val assistContentRequester: AssistContentRequester,
     private val messageContainerController: MessageContainerController,
@@ -174,12 +170,6 @@ internal constructor(
             info.loadLabel(packageManager).toString()
         }.getOrDefault("")
         scrollCaptureExecutor.longScreenshotHolder.foregroundAppName = packageLabel
-
-        if (screenshot.type == TAKE_SCREENSHOT_SELECTED_REGION) {
-            startPartialScreenshotActivity(Process.myUserHandle())
-            finisher.accept(null)
-            return
-        }
 
         val currentBitmap = screenshot.bitmap
         if (currentBitmap == null) {
@@ -408,23 +398,6 @@ internal constructor(
                 onScrollButtonClicked(owner, response, uri)
             }
         }
-    }
-
-    private fun startPartialScreenshotActivity(owner: UserHandle) {
-        scrollCaptureExecutor.executeBatchScrollCapture(
-            BitmapScreenshot(context, imageCapture.captureDisplay(display.displayId, null)),
-            {
-                val intent = actionIntentCreator.createLongScreenshotIntent(owner, Uri.EMPTY)
-                val options = ActivityOptions.makeBasic()
-                options.setLaunchDisplayId(context.displayId)
-                context.startActivity(intent, options.toBundle())
-
-                statusBarManager.collapsePanels()
-            },
-            { _: Rect, onTransitionEnd: Runnable, _: LongScreenshot ->
-                onTransitionEnd.run()
-            },
-        )
     }
 
     private fun onScrollButtonClicked(
