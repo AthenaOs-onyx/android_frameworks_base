@@ -40,8 +40,6 @@ import static android.content.Intent.ACTION_UID_REMOVED;
 import static android.content.Intent.ACTION_USER_ADDED;
 import static android.content.Intent.ACTION_USER_REMOVED;
 import static android.content.Intent.EXTRA_UID;
-import static android.content.pm.ApplicationInfo.FLAG_INSTALLED;
-import static android.content.pm.ApplicationInfo.PRIVATE_FLAG_HIDDEN;
 import static android.content.pm.PackageManager.MATCH_ANY_USER;
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_AWARE;
 import static android.content.pm.PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
@@ -77,10 +75,6 @@ import static android.net.INetd.FIREWALL_RULE_ALLOW;
 import static android.net.INetd.FIREWALL_RULE_DENY;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING;
-import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
-import static android.net.NetworkCapabilities.TRANSPORT_USB;
-import static android.net.NetworkCapabilities.TRANSPORT_VPN;
-import static android.net.NetworkCapabilities.TRANSPORT_WIFI;
 import static android.net.NetworkPolicy.LIMIT_DISABLED;
 import static android.net.NetworkPolicy.SNOOZE_NEVER;
 import static android.net.NetworkPolicy.WARNING_DISABLED;
@@ -102,14 +96,9 @@ import static android.net.NetworkPolicyManager.EXTRA_NETWORK_TEMPLATE;
 import static android.net.NetworkPolicyManager.FIREWALL_RULE_DEFAULT;
 import static android.net.NetworkPolicyManager.FOREGROUND_THRESHOLD_STATE;
 import static android.net.NetworkPolicyManager.POLICY_ALLOW_METERED_BACKGROUND;
-import static android.net.NetworkPolicyManager.POLICY_LOCKDOWN_VPN;
-import static android.net.NetworkPolicyManager.POLICY_LOCKDOWN_VPN_MASK;
 import static android.net.NetworkPolicyManager.POLICY_NONE;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_ALL;
-import static android.net.NetworkPolicyManager.POLICY_REJECT_CELLULAR;
 import static android.net.NetworkPolicyManager.POLICY_REJECT_METERED_BACKGROUND;
-import static android.net.NetworkPolicyManager.POLICY_REJECT_VPN;
-import static android.net.NetworkPolicyManager.POLICY_REJECT_WIFI;
 import static android.net.NetworkPolicyManager.RULE_ALLOW_ALL;
 import static android.net.NetworkPolicyManager.RULE_NONE;
 import static android.net.NetworkPolicyManager.RULE_REJECT_ALL;
@@ -195,7 +184,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.IPackageManager;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.pm.PackageManagerInternal;
@@ -338,7 +326,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntConsumer;
-import java.util.stream.Collectors;
 
 /**
  * Service that maintains low-level network policy rules, using
@@ -393,10 +380,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
     private static final int VERSION_ADDED_SUBSCRIPTION_PLANS_WITH_EXPIRATION = 15;
     private static final int VERSION_LATEST = VERSION_ADDED_SUBSCRIPTION_PLANS_WITH_EXPIRATION;
 
-    private static final int LINEAGE_VERSION_INIT = 1;
-    private static final int LINEAGE_VERSION_REINSTATED_POLICY_REJECT_ALL = 2;
-    private static final int LINEAGE_VERSION_LATEST = LINEAGE_VERSION_REINSTATED_POLICY_REJECT_ALL;
-
     @VisibleForTesting
     public static final int TYPE_WARNING = SystemMessage.NOTE_NET_WARNING;
     @VisibleForTesting
@@ -417,7 +400,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
     private static final String TAG_XML_UTILS_INT_ARRAY = "int-array";
 
     private static final String ATTR_VERSION = "version";
-    private static final String ATTR_LINEAGE_VERSION = "lineageVersion";
     private static final String ATTR_RESTRICT_BACKGROUND = "restrictBackground";
     private static final String ATTR_NETWORK_TEMPLATE = "networkTemplate";
     private static final String ATTR_SUBSCRIBER_ID = "subscriberId";
@@ -670,8 +652,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
 
     @GuardedBy("mUidRulesFirstLock")
     final SparseIntArray mUidFirewallStandbyRules = new SparseIntArray();
-    @GuardedBy("mDisallowedUidsDenylist")
-    final Set<Integer> mDisallowedUidsDenylist = new ArraySet<Integer>();
 
     /** Set of states for the child firewall chains. True if the chain is active. */
     @GuardedBy("mUidRulesFirstLock")
@@ -1264,17 +1244,9 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
             mConnManager.registerNetworkCallback(
                     new NetworkRequest.Builder().build(), mNetworkCallback);
 
-            // Set up the firewall for any persistent VPN lockdown UIDs.
-            try {
-                mConnManager.setRequireVpnForUids(true, getUidsWithLockdownPolicy());
-            } catch (RuntimeException e) {
-                Slog.wtf(TAG, "initService: setRequireVpnForUids failed", e);
-            }
-
             mAppStandby.addListener(new NetPolicyAppIdleStateChangeListener());
             synchronized (mUidRulesFirstLock) {
                 updateRulesForAppIdleParoleUL();
-                sendUidsAllowedTransportsUL();
             }
 
             // Listen for subscriber changes
@@ -1297,70 +1269,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
             // Restore the default priority after init is done
             Process.setThreadPriority(oldPriority);
             Trace.traceEnd(Trace.TRACE_TAG_NETWORK);
-        }
-    }
-
-    // sync with NetworkCapabilities
-    private static final int MIN_TRANSPORT = TRANSPORT_CELLULAR;
-    private static final int MAX_TRANSPORT = TRANSPORT_USB;
-    private static final int ALL_VALID_TRANSPORTS;
-    static {
-        int transports = 0;
-        for (int i = MIN_TRANSPORT; i <= MAX_TRANSPORT; ++i) {
-            transports |= 1 << i;
-        }
-        ALL_VALID_TRANSPORTS = transports;
-    }
-
-    private static int getAllowedTransportsPackedForUidPolicy(int policy) {
-        int allowedTransports = ALL_VALID_TRANSPORTS;
-        // Where policy rejects a transport, remove the flags that allow it.
-        if ((policy & POLICY_REJECT_VPN) == POLICY_REJECT_VPN) {
-            allowedTransports &= ~(1 << TRANSPORT_VPN);
-        }
-        if ((policy & POLICY_REJECT_WIFI) == POLICY_REJECT_WIFI) {
-            allowedTransports &= ~(1 << TRANSPORT_WIFI);
-        }
-        if ((policy & POLICY_REJECT_CELLULAR) == POLICY_REJECT_CELLULAR) {
-            allowedTransports &= ~(1 << TRANSPORT_CELLULAR);
-        }
-        return allowedTransports;
-    }
-
-    @GuardedBy("mUidRulesFirstLock")
-    private void sendUidsAllowedTransportsUL() {
-        final int size = mUidPolicy.size();
-        final int[] uids = new int[size];
-        final long[] allowedTransportsPacked = new long[size];
-        for (int i = 0; i < size; i++) {
-            final int uid = mUidPolicy.keyAt(i);
-            final int policy = mUidPolicy.valueAt(i);
-            uids[i] = uid;
-            allowedTransportsPacked[i] = getAllowedTransportsPackedForUidPolicy(policy);
-        }
-        dispatchUidsAllowedTransportsUL(uids, allowedTransportsPacked);
-    }
-
-    @GuardedBy("mUidRulesFirstLock")
-    private void dispatchUidsAllowedTransportsUL(@NonNull final int[] uids,
-            @NonNull final long[] transports) {
-        final int length = mListeners.beginBroadcast();
-        for (int i = 0; i < length; i++) {
-            final INetworkPolicyListener listener = mListeners.getBroadcastItem(i);
-            dispatchUidsAllowedTransportsChanged(listener, uids, transports);
-        }
-        mListeners.finishBroadcast();
-    }
-
-    public void notifyDenylistChanged(@NonNull final int[] uidsAdded,
-            @NonNull final int[] uidsRemoved) {
-        synchronized (mDisallowedUidsDenylist) {
-            for (final int uid : uidsAdded) {
-                mDisallowedUidsDenylist.add(uid);
-            }
-            for (final int uid : uidsRemoved) {
-                mDisallowedUidsDenylist.remove(uid);
-            }
         }
     }
 
@@ -2875,76 +2783,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
         }
     }
 
-    private void migrateToPolicyRejectAll() {
-        final Set<Integer> uidsAllowedOnRestrictedNetworks =
-                ConnectivitySettingsManager.getUidsAllowedOnRestrictedNetworks(mContext);
-        final Set<Integer> uidsToDeny = new ArraySet<>();
-
-        for (final UserInfo userInfo : UserManager.get(mContext).getUsers()) {
-            final List<ApplicationInfo> appsForUser;
-            try {
-                appsForUser = mIPm.getInstalledApplications(
-                        PackageManager.MATCH_UNINSTALLED_PACKAGES, userInfo.id).getList();
-            } catch (RemoteException e) {
-                Slog.e(TAG, "migrateToPolicyRejectAll: Failed to retrieve package UIDs for user "
-                        + userInfo.id, e);
-                continue;
-            }
-            for (final ApplicationInfo appInfo : appsForUser) {
-                final int uid = appInfo.uid;
-                // Allow apps that are already allowlisted, or that have restricted networking
-                // permission, or that are system apps without the INTERNET permission.
-                final boolean shouldAllow = uidsAllowedOnRestrictedNetworks.contains(uid)
-                        || hasRestrictedModeAccess(uid);
-                if (!shouldAllow) {
-                    synchronized (mUidRulesFirstLock) {
-                        if (appInfo.isSystemApp() && !hasInternetPermissionUL(uid)) {
-                            // Allow system-bundled apps to add the INTERNET permission later
-                            // without the user needing to turn on their network access manually;
-                            // don't add system apps lacking that permission to the denylist now.
-                            continue;
-                        }
-                        if (((appInfo.privateFlags & PRIVATE_FLAG_HIDDEN) != PRIVATE_FLAG_HIDDEN)
-                                && ((appInfo.flags & FLAG_INSTALLED) != FLAG_INSTALLED)) {
-                            // If the app is not hidden *and* not "installed," then it's truly not
-                            // installed for the user or profile, so don't add it to the denylist.
-                            continue;
-                        }
-                        uidsToDeny.add(uid);
-                    }
-                }
-            }
-        }
-
-        // Add POLICY_REJECT_ALL to UIDs that are not allowed to use networks.
-        setPolicyForUids(uidsToDeny, POLICY_REJECT_ALL, true /* enabled */);
-
-        // Unset the restricted mode allowlist setting, which will no longer be utilized.
-        ConnectivitySettingsManager.setUidsAllowedOnRestrictedNetworks(mContext, Set.of());
-    }
-
-    private void setPolicyForUids(final Set<Integer> uids, int policy, boolean enabled) {
-        synchronized (mUidRulesFirstLock) {
-            for (final int uid : uids) {
-                // Update the policy in memory before writing it to disk.
-                int uidPolicy = mUidPolicy.get(uid, POLICY_NONE);
-                final boolean wasEnabled = (uidPolicy & policy) == policy;
-                if (enabled != wasEnabled) {
-                    if (enabled) {
-                        uidPolicy = uidPolicy | policy;
-                    } else {
-                        uidPolicy = uidPolicy & ~policy;
-                    }
-                    setUidPolicyUncheckedUL(uid, uidPolicy, false /* persist */);
-                }
-            }
-            synchronized (mNetworkPoliciesSecondLock) {
-                // Persist the policy now that we are done updating it.
-                writePolicyAL();
-            }
-        }
-    }
-
     @GuardedBy({"mUidRulesFirstLock", "mNetworkPoliciesSecondLock"})
     private void readPolicyAL() {
         if (LOGV) Slog.v(TAG, "readPolicyAL()");
@@ -2979,7 +2817,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
 
         int type;
         int version = VERSION_INIT;
-        int lineageVersion = LINEAGE_VERSION_INIT;
         boolean insideAllowlist = false;
         while ((type = in.next()) != END_DOCUMENT) {
             final String tag = in.getName();
@@ -2987,7 +2824,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
                 if (TAG_POLICY_LIST.equals(tag)) {
                     final boolean oldValue = mRestrictBackground;
                     version = readIntAttribute(in, ATTR_VERSION);
-                    lineageVersion = readIntAttribute(in, ATTR_LINEAGE_VERSION, lineageVersion);
                     mLoadedRestrictBackground = (version >= VERSION_ADDED_RESTRICT_BACKGROUND)
                             && readBooleanAttribute(in, ATTR_RESTRICT_BACKGROUND);
                 } else if (TAG_NETWORK_POLICY.equals(tag)) {
@@ -3266,13 +3102,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
                 Slog.w(TAG, "unable to update policy on UID " + uid);
             }
         }
-
-        // There is nothing to migrate if coming from pre-12, from nothing, or from a restore.
-        final boolean isMigratingFromAtLeastAndroid12 = version >= VERSION_SUPPORTED_CARRIER_USAGE;
-        if (!forRestore && lineageVersion < LINEAGE_VERSION_REINSTATED_POLICY_REJECT_ALL
-                && isMigratingFromAtLeastAndroid12) {
-            migrateToPolicyRejectAll();
-        }
     }
 
     /**
@@ -3422,7 +3251,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
     private void writeUidIndependentAttributes(TypedXmlSerializer out) throws IOException {
         out.startTag(null, TAG_POLICY_LIST);
         writeIntAttribute(out, ATTR_VERSION, VERSION_LATEST);
-        writeIntAttribute(out, ATTR_LINEAGE_VERSION, LINEAGE_VERSION_LATEST);
         writeBooleanAttribute(out, ATTR_RESTRICT_BACKGROUND, mRestrictBackground);
 
         // write all known network policies
@@ -3637,46 +3465,9 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
         }
     }
 
-    private static boolean isLockdownPolicy(final int policy) {
-        return (policy & POLICY_LOCKDOWN_VPN_MASK) == POLICY_LOCKDOWN_VPN;
-    }
-
-    @NonNull
-    private List<Range<Integer>> getUidsWithLockdownPolicy() {
-        var ranges = new ArrayList<Range<Integer>>();
-        synchronized (mUidRulesFirstLock) {
-            for (int i = 0; i < mUidPolicy.size(); i++) {
-                final int uid = mUidPolicy.keyAt(i);
-                final int uidPolicy = mUidPolicy.valueAt(i);
-                if (isLockdownPolicy(uidPolicy)) {
-                    ranges.add(new Range<>(uid, uid));
-                }
-            }
-        }
-        return ranges;
-    }
-
     @GuardedBy("mUidRulesFirstLock")
     private void setUidPolicyUncheckedUL(int uid, int oldPolicy, int policy, boolean persist) {
         setUidPolicyUncheckedUL(uid, policy, false);
-        final boolean wasLockdown = isLockdownPolicy(oldPolicy);
-        final boolean isLockdown = isLockdownPolicy(policy);
-        if (wasLockdown != isLockdown) {
-            try {
-                mConnManager.setRequireVpnForUids(isLockdown, List.of(new Range<>(uid, uid)));
-            } catch (RuntimeException e) {
-                Slog.wtf(TAG, "setUidPolicyUncheckedUL: Setting VPN " + (isLockdown ? "required "
-                        : "not required") + " failed for uid " + uid, e);
-            }
-        }
-
-        final long lastAllowedTransportsPacked = getAllowedTransportsPackedForUidPolicy(oldPolicy);
-        final long allowedTransportsPacked = getAllowedTransportsPackedForUidPolicy(policy);
-
-        if (lastAllowedTransportsPacked != allowedTransportsPacked) {
-            dispatchUidsAllowedTransportsUL(new int[] { uid },
-                    new long[] { allowedTransportsPacked });
-        }
 
         final boolean notifyApp;
         if (!isUidValidForAllowlistRulesUL(uid)) {
@@ -5216,9 +5007,8 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
 
     @GuardedBy("mUidRulesFirstLock")
     private int updateBlockedReasonsForRestrictedModeUL(int uid) {
-        final boolean isBlockedOnAllNetworks = isUidBlockedOnAllNetworks(uid);
         final boolean hasRestrictedModeAccess = hasRestrictedModeAccess(uid)
-                || !isBlockedOnAllNetworks;
+                || !isUidBlockedOnAllNetworks(uid);
         final int oldEffectiveBlockedReasons;
         final int newEffectiveBlockedReasons;
         final int uidRules;
@@ -5248,21 +5038,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
                     newEffectiveBlockedReasons, oldEffectiveBlockedReasons);
 
             postUidRulesChangedMsg(uid, uidRules);
-        }
-        // The result of this method is used solely to determine whether the UID belongs on the
-        // restricted mode allowlist. If the UID is blocked on all networks, that should never
-        // be the case. However, the blocked state that we assign here determines other things,
-        // like whether an app with ACCESS_NETWORK_STATE can actually see the active network.
-        // As of calyxos#1266, we have been working around this problem, but only for apps
-        // without the INTERNET permission, for which the user has no network toggle available.
-        // TODO: Now that we have decoupled the blocked state from a UID's actual placement on
-        // the restricted mode allowlist (via the lines below), consider looking into a workaround
-        // for apps that *do* have INTERNET permission but have their network toggle turned off,
-        // so that we do not slightly privilege apps with neither INTERNET nor toggle. We might
-        // not be able to do the same thing, though, or the firewall icon may not show such apps
-        // as blocked; further research required.
-        if (isBlockedOnAllNetworks) {
-            return BLOCKED_REASON_RESTRICTED_MODE;
         }
         return newEffectiveBlockedReasons;
     }
@@ -6338,15 +6113,6 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
         }
     }
 
-    private void dispatchUidsAllowedTransportsChanged(INetworkPolicyListener listener, int[] uids,
-            long[] allowedTransports) {
-        try {
-            listener.onAllowedTransportsChanged(uids, allowedTransports);
-        } catch (RemoteException ignored) {
-            // Ignore if there is an error sending the callback to the client.
-        }
-    }
-
     private void dispatchSubscriptionOverride(INetworkPolicyListener listener, int subId,
             int overrideMask, int overrideValue, int[] networkTypes) {
         try {
@@ -6478,13 +6244,9 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
                     final Boolean notifyApp = (Boolean) msg.obj;
                     // First notify internal listeners...
                     final int length = mListeners.beginBroadcast();
-                    final int[] uids = new int[] { uid };
-                    final long[] allowedTransports =
-                            new long[] { getAllowedTransportsPackedForUidPolicy(policy) };
                     for (int i = 0; i < length; i++) {
                         final INetworkPolicyListener listener = mListeners.getBroadcastItem(i);
                         dispatchUidPoliciesChanged(listener, uid, policy);
-                        dispatchUidsAllowedTransportsChanged(listener, uids, allowedTransports);
                     }
                     mListeners.finishBroadcast();
                     // ...then apps listening to ACTION_RESTRICT_BACKGROUND_CHANGED
@@ -7135,13 +6897,7 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
 
         mStatLogger.logDurationStat(Stats.IS_UID_NETWORKING_BLOCKED, startTime);
 
-        if (blockedReasons != BLOCKED_REASON_NONE) {
-            return true;
-        } else {
-            synchronized (mDisallowedUidsDenylist) {
-                return mDisallowedUidsDenylist.contains(uid);
-            }
-        }
+        return blockedReasons != BLOCKED_REASON_NONE;
     }
 
     @EnforcePermission(OBSERVE_NETWORK_POLICY)
