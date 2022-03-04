@@ -29,7 +29,6 @@
         android:title="@string/headset" />
 
     <com.android.systemui.tuner.StatusBarSwitch
-        android:icon="@drawable/ic_statusbar_firewall"
         android:key="firewall"
         android:title="@string/status_bar_firewall" />
 
@@ -108,10 +107,11 @@
         android:key="vpn"
         android:title="@string/legacy_vpn_name" />
 
-    <com.android.systemui.tuner.StatusBarSwitch
+    <com.android.systemui.tuner.BatteryPreference
         android:icon="@*android:drawable/ic_battery"
-        android:key="battery"
-        android:title="@string/battery" />
+        android:title="@string/battery"
+        android:summary="%s"
+        android:entries="@array/battery_options" />
 
     <com.android.systemui.tuner.StatusBarSwitch
         android:icon="@drawable/ic_statusbar_alarm"
@@ -120,10 +120,11 @@
 
     <!-- secure -->
 
-    <com.android.systemui.tuner.StatusBarSwitch
+    <com.android.systemui.tuner.ClockPreference
         android:icon="@drawable/ic_statusbar_clock"
-        android:key="clock"
-        android:title="@string/clock" />
+        android:title="@string/tuner_time"
+        android:summary="%s"
+        android:entries="@array/clock_options" />
 
     <com.android.systemui.tuner.TunerSwitch
         android:icon="@drawable/ic_statusbar_priority"
