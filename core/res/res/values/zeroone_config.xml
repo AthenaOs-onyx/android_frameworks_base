@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 ZeroOne OS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- ZeroOne's framework resources, apart from config.xml so LineageOS merges stay simple -->
+<resources>
+    <!-- Boost Framework: whether the framework sends BoostFramework's hints (perfd). Devices
+         with QTI's perf HAL turn it on in their framework overlay. -->
+    <bool name="config_supportsBoostFramework">false</bool>
+</resources>
