@@ -5519,6 +5519,12 @@ public final class Settings {
          * @hide
          */
         public static final String SYSTEM_ANIMATION_PRESET = "system_animation_preset";
+         * System-wide blur intensity setting (0-200%, default 100% for system default).
+         * Controls the intensity of blur effects throughout the system UI.
+         * 0% = no blur, 100% = system default, 200% = double intensity.
+         * @hide
+         */
+        public static final String BLUR_INTENSITY = "blur_intensity";
 
         /**
          * Quick Settings slider track thickness style:
