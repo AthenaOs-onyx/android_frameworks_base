@@ -337,6 +337,9 @@
     <string name="ax_dynamic_bar_sports_final">Final</string>
     <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
     <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
+
+    <!-- Screenshot -->
+    <string name="quick_settings_screenshot_label">Screenshot</string>
     <string name="ax_dynamic_bar_call">Call</string>
     <string name="ax_dynamic_bar_call_answer">Answer</string>
     <string name="ax_dynamic_bar_call_decline">Decline</string>
