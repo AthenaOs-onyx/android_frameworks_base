@@ -7459,6 +7459,39 @@ public final class Settings {
         public static final String STATUSBAR_COMBINED_NOTIF_COUNT = "statusbar_combined_notif_count";
 
         /**
+         * Status bar notification icon display mode:
+         * 0 = show individual icons, 1 = combined count, 2 = hidden, 3 = Pink Bean icons,
+         * 4 = app / colored icons.
+         * When unset, {@link #STATUSBAR_COMBINED_NOTIF_COUNT}, {@link #STATUSBAR_COLORED_ICONS}
+         * and {@link #STATUSBAR_PINKBEAN_NOTIFICATION_ICONS} are used for backward compatibility.
+         * @hide
+         */
+        public static final String STATUSBAR_NOTIFICATION_ICON_MODE =
+                "statusbar_notification_icon_mode";
+        /** @hide */
+        public static final int STATUSBAR_NOTIFICATION_ICON_MODE_ICONS = 0;
+        /** @hide */
+        public static final int STATUSBAR_NOTIFICATION_ICON_MODE_COUNT = 1;
+        /** @hide */
+        public static final int STATUSBAR_NOTIFICATION_ICON_MODE_HIDDEN = 2;
+        /** @hide */
+        public static final int STATUSBAR_NOTIFICATION_ICON_MODE_PINK_BEAN = 3;
+        /** @hide */
+        public static final int STATUSBAR_NOTIFICATION_ICON_MODE_APP_ICONS = 4;
+
+        /**
+         * Per-app refresh rate config
+         * @hide
+         */
+        public static final String REFRESH_RATE_CONFIG_CUSTOM = "refresh_rate_config_custom";
+
+        /**
+         * Force highest refresh rate in all apps
+         * @hide
+         */
+        public static final String EXTREME_REFRESH_RATE = "extreme_refresh_rate";
+
+        /**
          * IMPORTANT: If you add a new public settings you also have to add it to
          * PUBLIC_SETTINGS below. If the new setting is hidden you have to add
          * it to PRIVATE_SETTINGS below. Also add a validator that can validate
@@ -20576,6 +20609,12 @@ public final class Settings {
          * @hide
          */
         public static final String ONE_HANDED_KEYGUARD_SIDE = "one_handed_keyguard_side";
+
+        /**
+         * Whether refresh rate should be switched to 60Hz on power save mode.
+         * @hide
+         */
+        public static final String LOW_POWER_REFRESH_RATE = "low_power_rr_switch";
 
         /**
          * A list of uids that are allowed to use restricted networks.
