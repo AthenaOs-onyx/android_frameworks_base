@@ -2953,7 +2953,7 @@
     <!-- Whether to restrict auto-showing glanceable hub to wireless charging. -->
     <bool name="config_onlyShowGlanceableHubWhenWirelessChargingDefault">false</bool>
     <!-- Whether glanceable hub is enabled by default. -->
-    <bool name="config_glanceableHubEnabledByDefault">false</bool>
+    <bool name="config_glanceableHubEnabledByDefault">true</bool>
 
     <!-- Whether or not low light display behavior is enabled -->
     <bool name="config_lowLightDisplayBehaviorEnabledDefault">true</bool>
@@ -2987,7 +2987,7 @@
     <string-array name="config_loggable_dream_prefixes"></string-array>
 
     <!-- Whether to enable glanceable hub features on this device. -->
-    <bool name="config_glanceableHubEnabled">false</bool>
+    <bool name="config_glanceableHubEnabled">true</bool>
 
     <!-- ComponentName of a dream to show whenever the system would otherwise have
          gone to sleep.  When the PowerManager is asked to go to sleep, it will instead
@@ -8084,4 +8084,18 @@
 
     <!-- Whether to explicitly disable the Video capability over IWLAN when Wi-Fi Calling is turned off. -->
     <bool name="config_disable_video_capability_when_wfc_off">false</bool>
+    <!-- Whether telephony should explicitly allow data (PS attach) on every SIM slot when the
+         radio HAL is driven with the preferred-data-modem command. Some RILs otherwise disable
+         PS service on the slot that is not the preferred data modem and persist that in the
+         modem; on newer modem firmware such a slot can no longer attach to LTE/NR at all and
+         is left with 2G/3G circuit-switched service only. Enable on devices whose modem
+         supports PS attach on all slots (e.g. Google Tensor / Samsung Shannon). -->
+    <bool name="config_dsds_allow_data_all_slots">false</bool>
+
+    <!-- Whether 5G SA (N1 mode) stays allowed even when the carrier configuration does not list
+         SA in carrier_nr_availabilities_int_array. The modem only picks up a change of the N1
+         mode when it registers again, so a device that overrides the carrier's NR availabilities
+         at runtime would lose the first registration after a factory reset to LTE. Enable on
+         devices that force 5G SA for every carrier. -->
+    <bool name="config_force_nr_sa_allowed">false</bool>
 </resources>
