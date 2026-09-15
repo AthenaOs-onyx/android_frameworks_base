@@ -156,6 +156,8 @@ import com.android.server.LocalServices;
 import com.android.server.net.BaseNetworkObserver;
 import com.android.server.utils.LazyJniRegistrar;
 
+import com.android.server.axdualapps.AxDualAppsService;
+
 import libcore.io.IoUtils;
 
 import java.io.FileDescriptor;
@@ -2069,7 +2071,8 @@ public class Vpn {
             return;
         }
         if ((user.isRestricted() && user.restrictedProfileParentId == mUserId) ||
-                isGlobalVpn()) {
+                isGlobalVpn()
+                || (userId == AxDualAppsService.DUAL_APPS_USER_ID && mUserId == 0)) {
             synchronized(Vpn.this) {
                 final Set<Range<Integer>> existingRanges = mNetworkCapabilities.getUids();
                 if (existingRanges != null) {
@@ -2107,7 +2110,8 @@ public class Vpn {
             return;
         }
         if ((user.isRestricted() && user.restrictedProfileParentId == mUserId) ||
-                isGlobalVpn()) {
+                isGlobalVpn()
+                || (userId == AxDualAppsService.DUAL_APPS_USER_ID && mUserId == 0)) {
             synchronized(Vpn.this) {
                 final Set<Range<Integer>> existingRanges = mNetworkCapabilities.getUids();
                 if (existingRanges != null) {

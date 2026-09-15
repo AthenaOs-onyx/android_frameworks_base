@@ -73,6 +73,7 @@ import com.android.internal.content.ReferrerIntent;
 import com.android.internal.util.AdvancedAppSpoofUtils;
 import com.android.internal.util.PropImitationHooks;
 import com.android.internal.util.PerAppsPropsUtils;
+import com.android.internal.dualapps.AxDualAppsManager;
 
 import java.io.File;
 import java.lang.annotation.Retention;
@@ -2336,6 +2337,9 @@ public class Instrumentation {
         try {
             intent.migrateExtraStreamToClipData(who);
             intent.prepareToLeaveProcess(who);
+            if (AxDualAppsManager.get() != null) {
+                AxDualAppsManager.get().checkFromChooser(target, intent, userId);
+            }
             int result = ActivityTaskManager.getService()
                     .startActivityAsCaller(whoThread, who.getOpPackageName(), intent,
                             intent.resolveTypeIfNeeded(who.getContentResolver()),

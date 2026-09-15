@@ -66,6 +66,7 @@ import android.graphics.GraphicBuffer;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.net.Uri;
+import com.android.internal.dualapps.IAxDualAppsReceiver;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.IBinder;
@@ -1112,4 +1113,18 @@ interface IActivityManager {
     void setSandboxSpoofSettingEnabled(String packageName, String settingKey, boolean enabled, int userId);
     List<String> getSandboxEnabledSpoofSettings(String packageName, int userId);
     String getSandboxSpoofedSetting(String callingPackage, String settingName, int userId);
+
+    boolean isDualSpaceExists();
+    boolean isDualSpaceInitialized();
+    boolean isCloneProfile(int userId);
+    int getCloneProfileId();
+    void prepareDualSpace(in IAxDualAppsReceiver receiver);
+    void clearDualSpace(in IAxDualAppsReceiver receiver);
+    int installDualApp(String packageName, int callingUid);
+    void uninstallDualApp(String packageName, int callingUid, in IAxDualAppsReceiver receiver);
+    ParceledListSlice queryRecommendedAppList(in Intent intent, int flags);
+    ParceledListSlice queryAvailableAppList(in Intent intent, int flags);
+    List<String> queryAllowPackages();
+    List<String> queryHiddenPackages();
+    boolean isAuthorityRedirectedForDualAppsProfile(in String[] authorities);
 }
