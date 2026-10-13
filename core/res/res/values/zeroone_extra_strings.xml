@@ -38,5 +38,5 @@
     <string name="app_lock_credential_cleared">App Lock credential removed</string>
 
     <!-- GameSpace -->
-    <string name="gamespace_new_game_added"><xliff:g id="name" example="MyApp">%s</xliff:g> added to GameSpace</string>
+    <string name="gamespace_new_game_added"><xliff:g id="name" example="MyApp">%s</xliff:g> added to Pentas</string>
 </resources>
