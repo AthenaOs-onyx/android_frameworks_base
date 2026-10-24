@@ -118,6 +118,7 @@ import com.android.internal.protolog.ProtoLog;
 import com.android.internal.protolog.ProtoLogConfigurationServiceImpl;
 import com.android.internal.protolog.WmProtoLogGroups;
 import com.android.internal.util.ConcurrentUtils;
+import com.android.internal.util.VerifiedBootState;
 import com.android.internal.util.EmergencyAffordanceManager;
 import com.android.internal.util.FrameworkStatsLog;
 import com.android.internal.widget.ILockSettings;
@@ -1438,6 +1439,14 @@ public final class SystemServer implements Dumpable {
         // Manages Overlay packages
         t.traceBegin("StartOverlayManagerService");
         mSystemServiceManager.startService(new OverlayManagerService(mSystemContext));
+        t.traceEnd();
+
+        t.traceBegin("PublishTeeBootHash");
+        try {
+            VerifiedBootState.publishTeeBootHash();
+        } catch (Throwable e) {
+            Slog.e(TAG, "Failed to publish TEE vbmeta digest", e);
+        }
         t.traceEnd();
 
         // Manages Resources packages
