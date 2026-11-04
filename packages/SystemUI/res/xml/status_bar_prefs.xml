@@ -267,6 +267,12 @@
             android:title="@string/data_disabled_icon_title"
             sysui:defValue="true" />
 
+        <com.android.systemui.tuner.TunerSwitch
+            android:icon="@drawable/ic_settings_lte_to_4g"
+            android:key="system:status_bar_small_network_type"
+            android:title="@string/status_bar_small_network_type_title"
+            sysui:defValue="false" />
+
         <com.android.systemui.tuner.StatusBarSwitch
             android:icon="@drawable/ic_statusbar_roaming"
             android:key="roaming"

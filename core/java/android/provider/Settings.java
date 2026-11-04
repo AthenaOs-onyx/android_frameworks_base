@@ -7396,6 +7396,12 @@ public final class Settings {
         public static final String DATA_DISABLED_ICON = "data_disabled_icon";
 
         /**
+         * Whether to draw a small mobile network type icon over the signal icon
+         * @hide
+         */
+        public static final String STATUS_BAR_SMALL_NETWORK_TYPE = "status_bar_small_network_type";
+
+        /**
          * Whether to display 4G icon instead LTE
          * @hide
          */

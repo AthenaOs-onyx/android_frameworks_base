@@ -51,6 +51,7 @@
     <string name="quick_settings_preferred_network_unsupported">Não suportado</string>
     <!-- Data disabled icon -->
     <string name="data_disabled_icon_title">Ícone de dados desativado</string>
+    <string name="status_bar_small_network_type_title">Ícone pequeno do tipo de rede</string>
     <!-- 5G toggle in Internet Dialog -->
     <string name="enable_fiveg">Ativar 5G</string>
     <!-- 4G icon -->
