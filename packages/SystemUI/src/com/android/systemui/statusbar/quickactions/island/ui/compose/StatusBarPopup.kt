@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -65,21 +66,24 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.IslandActions
+import com.android.systemui.axdynamicbar.shared.IslandCardAction
 import com.android.systemui.axdynamicbar.ui.compose.AccordMediaSurface
+import com.android.systemui.axdynamicbar.ui.compose.AlarmExpanded
 import com.android.systemui.axdynamicbar.ui.compose.CallExpanded
 import com.android.systemui.axdynamicbar.ui.compose.MediaCard
 import com.android.systemui.axdynamicbar.ui.compose.PrimaryCard
+import com.android.systemui.statusbar.quickactions.island.liveactivity.ui.compose.LiveActivityPopup
 import com.android.systemui.axdynamicbar.ui.compose.PromotedOngoingExpanded
+import com.android.systemui.axdynamicbar.ui.compose.ScreenRecordExpanded
 import com.android.systemui.axdynamicbar.ui.compose.SportsExpanded
+import com.android.systemui.axdynamicbar.ui.compose.StopwatchExpanded
 import com.android.systemui.axdynamicbar.ui.compose.TorchExpanded
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.media.MediaSessionManager
 import com.android.systemui.res.R
-import com.android.systemui.statusbar.quickactions.island.alarm.ui.compose.AlarmPopup
 import com.android.systemui.statusbar.quickactions.island.media.ui.compose.LyricsCard
-import com.android.systemui.statusbar.quickactions.island.screenrecord.ui.compose.ScreenRecordPopup
-import com.android.systemui.statusbar.quickactions.island.stopwatch.ui.compose.StopwatchPopup
+import com.android.systemui.statusbar.quickactions.island.screenrecord.shared.model.ScreenRecordPopupModel
 import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.statusbar.quickactions.island.media.shared.model.MediaControlChipModel
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipModel
@@ -288,88 +292,76 @@ fun StatusBarPopup(
             }
         }
 
-        val mediaModel =
-            (viewModel.popupContent as? PopupContentModel.Media)?.model
-        val popupActions =
-            remember(islandActions, viewModel, mediaModel) {
-                object : IslandActions by islandActions {
-                    override fun collapseIsland() {
-                        viewModel.hidePopup()
-                        islandActions.collapseIsland()
-                    }
+        fun actionsFor(chip: PopupChipModel.Shown): IslandActions {
+            val mediaModel = (chip.popupContent as? PopupContentModel.Media)?.model
+            return object : IslandActions by islandActions {
+                override fun collapseIsland() {
+                    chip.hidePopup()
+                    islandActions.collapseIsland()
+                }
 
-                    override fun dismissEvent(event: IslandEvent) {
-                        if (event is IslandEvent.Torch) {
-                            turnOffFlashlightIfShown()
-                        }
-                        islandActions.dismissEvent(event)
-                        viewModel.hidePopup()
+                override fun dismissEvent(event: IslandEvent) {
+                    if (event is IslandEvent.Torch) {
+                        turnOffFlashlightIfShown()
                     }
+                    islandActions.dismissEvent(event)
+                    chip.hidePopup()
+                }
 
-                    override fun toggleTorch() {
-                        if (!turnOffFlashlightIfShown()) {
-                            islandActions.toggleTorch()
-                        }
-                    }
-
-                    override fun setTorchLevel(level: Int) {
-                        val content = viewModel.popupContent
-                        if (content is PopupContentModel.Flashlight) content.model.setLevel(level)
-                        else islandActions.setTorchLevel(level)
-                    }
-
-                    override fun setTorchLevelTemporary(level: Int) {
-                        val content = viewModel.popupContent
-                        if (content is PopupContentModel.Flashlight) {
-                            content.model.setLevelTemporary(level)
-                        } else {
-                            islandActions.setTorchLevelTemporary(level)
-                        }
-                    }
-
-                    override fun togglePlayPause() {
-                        mediaModel?.playOrPause?.action?.run()
-                            ?: islandActions.togglePlayPause()
-                    }
-
-                    override fun skipNext() {
-                        mediaModel?.nextAction?.action?.run()
-                            ?: islandActions.skipNext()
-                    }
-
-                    override fun skipPrev() {
-                        mediaModel?.previousAction?.action?.run()
-                            ?: islandActions.skipPrev()
-                    }
-
-                    override fun seekTo(position: Long) {
-                        mediaModel?.seekTo?.invoke(position)
-                            ?: islandActions.seekTo(position)
-                    }
-
-                    override fun openMediaApp() {
-                        mediaModel?.openApp?.invoke()
-                            ?: islandActions.openMediaApp()
-                    }
-
-                    override fun sendCustomAction(action: String) {
-                        mediaModel?.customActionFor(action)?.action?.run()
-                            ?: islandActions.sendCustomAction(action)
-                    }
-
-                    private fun turnOffFlashlightIfShown(): Boolean {
-                        val content = viewModel.popupContent
-                        if (content !is PopupContentModel.Flashlight) return false
-                        content.model.turnOff.invoke()
-                        return true
+                override fun toggleTorch() {
+                    if (!turnOffFlashlightIfShown()) {
+                        islandActions.toggleTorch()
                     }
                 }
-            }
 
-        val hapticsFactory =
-            remember(islandActions) {
-                islandActions.sliderHapticsViewModelFactory ?: unsupportedHapticsFactory()
+                override fun setTorchLevel(level: Int) {
+                    val content = chip.popupContent
+                    if (content is PopupContentModel.Flashlight) content.model.setLevel(level)
+                    else islandActions.setTorchLevel(level)
+                }
+
+                override fun setTorchLevelTemporary(level: Int) {
+                    val content = chip.popupContent
+                    if (content is PopupContentModel.Flashlight) {
+                        content.model.setLevelTemporary(level)
+                    } else {
+                        islandActions.setTorchLevelTemporary(level)
+                    }
+                }
+
+                override fun togglePlayPause() {
+                    mediaModel?.playOrPause?.action?.run() ?: islandActions.togglePlayPause()
+                }
+
+                override fun skipNext() {
+                    mediaModel?.nextAction?.action?.run() ?: islandActions.skipNext()
+                }
+
+                override fun skipPrev() {
+                    mediaModel?.previousAction?.action?.run() ?: islandActions.skipPrev()
+                }
+
+                override fun seekTo(position: Long) {
+                    mediaModel?.seekTo?.invoke(position) ?: islandActions.seekTo(position)
+                }
+
+                override fun openMediaApp() {
+                    mediaModel?.openApp?.invoke() ?: islandActions.openMediaApp()
+                }
+
+                override fun sendCustomAction(action: String) {
+                    mediaModel?.customActionFor(action)?.action?.run()
+                        ?: islandActions.sendCustomAction(action)
+                }
+
+                fun turnOffFlashlightIfShown(): Boolean {
+                    val content = chip.popupContent
+                    if (content !is PopupContentModel.Flashlight) return false
+                    content.model.turnOff.invoke()
+                    return true
+                }
             }
+        }
 
         DisposableEffect(popupView) {
             val listener =
@@ -403,7 +395,22 @@ fun StatusBarPopup(
                             this.transformOrigin = transformOrigin
                         }
             ) {
-                when (val popupContent = viewModel.popupContent) {
+                IslandPopupBody(viewModel, actionsFor(viewModel), mediaColor)
+            }
+        }
+    }
+}
+
+@Composable
+private fun IslandPopupBody(
+    chip: PopupChipModel.Shown,
+    popupActions: IslandActions,
+    mediaColor: Int,
+) {
+    val context = LocalContext.current
+    val hapticsFactory =
+        popupActions.sliderHapticsViewModelFactory ?: unsupportedHapticsFactory()
+    when (val popupContent = chip.popupContent) {
                     is PopupContentModel.Media -> {
                         val model = popupContent.model
                         val eventMedia =
@@ -460,7 +467,29 @@ fun StatusBarPopup(
                             }
                         }
                     }
-                    is PopupContentModel.ScreenRecord -> ScreenRecordPopup(model = popupContent.model)
+                    is PopupContentModel.ScreenRecord -> {
+                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
+                            PrimaryCard {
+                                when (val model = popupContent.model) {
+                                    is ScreenRecordPopupModel.Starting ->
+                                        ScreenRecordExpanded(
+                                            countdownSeconds = model.secondsUntilStarted,
+                                            startElapsedRealtimeMs = 0L,
+                                            onStop = null,
+                                        )
+                                    is ScreenRecordPopupModel.Recording ->
+                                        ScreenRecordExpanded(
+                                            countdownSeconds = null,
+                                            startElapsedRealtimeMs = model.startElapsedRealtimeMs,
+                                            onStop = {
+                                                model.stopRecording()
+                                                chip.hidePopup()
+                                            },
+                                        )
+                                }
+                            }
+                        }
+                    }
                     is PopupContentModel.LiveScore -> {
                         val model = popupContent.model
                         val eventSports =
@@ -509,8 +538,92 @@ fun StatusBarPopup(
                             }
                         }
                     }
-                    is PopupContentModel.Stopwatch -> StopwatchPopup(model = popupContent.model)
-                    is PopupContentModel.Alarm -> AlarmPopup(model = popupContent.model)
+                    is PopupContentModel.Stopwatch -> {
+                        val model = popupContent.model
+                        val startTimeMs =
+                            remember(model.baseElapsedRealtimeMs, model.isRunning) {
+                                val elapsedMs =
+                                    (android.os.SystemClock.elapsedRealtime() -
+                                            model.baseElapsedRealtimeMs)
+                                        .coerceAtLeast(0L)
+                                System.currentTimeMillis() - elapsedMs
+                            }
+                        val event =
+                            IslandEvent.Stopwatch(
+                                label =
+                                    model.subtitle?.takeIf { it.isNotBlank() } ?: model.title,
+                                startTimeMs = startTimeMs,
+                                isRunning = model.isRunning,
+                            )
+                        val openClock =
+                            stringResource(R.string.dynamic_island_open_clock_action)
+                        val cardActions =
+                            buildList {
+                                model.actions.forEach { action ->
+                                    add(
+                                        IslandCardAction(
+                                            label = action.label,
+                                            onClick = action.onClick,
+                                            emphasized = action.emphasized,
+                                        )
+                                    )
+                                }
+                                model.onOpen?.let { open ->
+                                    add(IslandCardAction(label = openClock, onClick = open))
+                                }
+                            }
+                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
+                            PrimaryCard {
+                                StopwatchExpanded(
+                                    event = event,
+                                    interactor = popupActions,
+                                    frozenElapsedText = model.elapsedTimeText,
+                                    cardActions = cardActions,
+                                )
+                            }
+                        }
+                    }
+                    is PopupContentModel.Alarm -> {
+                        val model = popupContent.model
+                        val event =
+                            IslandEvent.Alarm(
+                                label = model.title,
+                                triggerTimeMs = model.triggerTimeMs,
+                                isRinging = model.actions.isNotEmpty(),
+                            )
+                        val openClock =
+                            stringResource(R.string.dynamic_island_open_clock_action)
+                        val cardActions =
+                            buildList {
+                                model.actions.forEach { action ->
+                                    add(
+                                        IslandCardAction(
+                                            label = action.label,
+                                            onClick = action.onClick,
+                                            emphasized = action.emphasized,
+                                        )
+                                    )
+                                }
+                                model.onOpen?.let { open ->
+                                    add(IslandCardAction(label = openClock, onClick = open))
+                                }
+                            }
+                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
+                            PrimaryCard {
+                                AlarmExpanded(
+                                    event = event,
+                                    interactor = popupActions,
+                                    timeText = model.fullTimeText,
+                                    cardActions = cardActions,
+                                )
+                            }
+                        }
+                    }
+                    is PopupContentModel.LiveActivity -> {
+                        Box(modifier = Modifier.widthIn(min = 300.dp, max = 400.dp)) {
+                            PrimaryCard { LiveActivityPopup(model = popupContent.model) }
+                        }
+                    }
                     is PopupContentModel.PromotedOngoing -> {
                         Box(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
                             PrimaryCard {
@@ -529,9 +642,6 @@ fun StatusBarPopup(
                         }
                     }
                     PopupContentModel.None -> Unit
-                }
-            }
-        }
     }
 }
 
