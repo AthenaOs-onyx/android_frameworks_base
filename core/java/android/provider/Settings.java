@@ -7943,6 +7943,14 @@ public final class Settings {
         /**
          * These are all public system settings
          *
+         * Whether system dialogs and toasts should use background blur.
+         *   0 = disabled
+         *   1 = enabled (default)
+         * @hide
+         */
+        public static final String DIALOG_BLUR_ENABLED = "dialog_blur_enabled";
+
+        /**
          * @hide
          */
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
