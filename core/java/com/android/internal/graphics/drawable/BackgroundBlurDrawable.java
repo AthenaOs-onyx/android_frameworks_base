@@ -74,6 +74,10 @@ public final class BackgroundBlurDrawable extends Drawable {
     private float mCornerRadiusBRX;
     private float mCornerRadiusBRY;
     private int mAlpha = 255;
+    private boolean mUseDrawableAlphaForTint;
+    private int mOriginalColor = Color.TRANSPARENT;
+    private boolean mTintOverridden;
+    private int mOverrideTint;
 
     // Do not update from UiThread. This holds the latest position for this drawable. It is used
     // by the Aggregator from RenderThread to get the final position of the blur region sent to SF
@@ -115,15 +119,61 @@ public final class BackgroundBlurDrawable extends Drawable {
             return;
         }
 
-        canvas.drawPath(mRectPath, mPaint);
+        if (mUseDrawableAlphaForTint) {
+            final int tintAlpha = mPaint.getAlpha();
+            mPaint.setAlpha(Math.round(tintAlpha * getAlpha() / 255f));
+            try {
+                canvas.drawPath(mRectPath, mPaint);
+            } finally {
+                mPaint.setAlpha(tintAlpha);
+            }
+        } else {
+            canvas.drawPath(mRectPath, mPaint);
+        }
         canvas.drawRenderNode(mRenderNode);
     }
 
     /**
      * Color that will be alpha blended on top of the blur.
      */
+    public int getColor() {
+        return mPaint.getColor();
+    }
+
+    public int getOriginalColor() {
+        return mOriginalColor;
+    }
+
+    public int getBlurRadius() {
+        return mBlurRadius;
+    }
+
     public void setColor(@ColorInt int color) {
+        mOriginalColor = color;
+        updateColor();
+    }
+
+    public void setTintOverride(boolean enabled, @ColorInt int color) {
+        mTintOverridden = enabled;
+        mOverrideTint = color;
+        updateColor();
+    }
+
+    private void updateColor() {
+        final int color = mTintOverridden ? mOverrideTint : mOriginalColor;
+        if (mPaint.getColor() == color) return;
         mPaint.setColor(color);
+        invalidateSelf();
+    }
+
+    public boolean isUsingDrawableAlphaForTint() {
+        return mUseDrawableAlphaForTint;
+    }
+
+    public void setUseDrawableAlphaForTint(boolean useDrawableAlpha) {
+        if (mUseDrawableAlphaForTint == useDrawableAlpha) return;
+        mUseDrawableAlphaForTint = useDrawableAlpha;
+        invalidateSelf();
     }
 
     @Override
