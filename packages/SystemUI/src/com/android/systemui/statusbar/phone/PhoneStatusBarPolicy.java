@@ -29,9 +29,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
+import android.Manifest;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -649,27 +651,57 @@ public class PhoneStatusBarPolicy
                                 final int uid = ActivityTaskManager.getService()
                                         .getLastResumedActivityUid();
                                 if (uid != Process.INVALID_UID) {
-                                    mMainExecutor.execute(() -> {
-                                        boolean isLauncher = false;
-                                        List<ResolveInfo> homeActivities = mContext
-                                                .getPackageManager().queryIntentActivitiesAsUser(
-                                                        new Intent(Intent.ACTION_MAIN)
-                                                                .addCategory(Intent.CATEGORY_HOME)
-                                                                .addCategory(
-                                                                        Intent.CATEGORY_DEFAULT),
-                                                        PackageManager.ResolveInfoFlags.of(0),
-                                                        UserHandle.getUserId(uid));
-                                        for (ResolveInfo homeActivity : homeActivities) {
-                                            int homeUid =
-                                                    homeActivity.activityInfo.applicationInfo.uid;
-                                            if (uid == homeUid) {
-                                                isLauncher = true;
+                                    boolean requestsInternet = false;
+                                    PackageManager pm = mContext.getPackageManager();
+                                    String[] packages = pm.getPackagesForUid(uid);
+                                    if (packages != null) {
+                                        for (String pkg : packages) {
+                                            try {
+                                                PackageInfo pi = pm.getPackageInfo(
+                                                        pkg, PackageManager.GET_PERMISSIONS);
+                                                if (pi != null
+                                                        && pi.requestedPermissions != null) {
+                                                    for (String permission :
+                                                            pi.requestedPermissions) {
+                                                        if (Manifest.permission.INTERNET
+                                                                .equals(permission)) {
+                                                            requestsInternet = true;
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                            } catch (PackageManager.NameNotFoundException e) {
+                                                // Ignore
+                                            }
+                                            if (requestsInternet) {
                                                 break;
                                             }
                                         }
-                                        final boolean finalIsLauncher = isLauncher;
+                                    }
+                                    final boolean finalRequestsInternet = requestsInternet;
+                                    // Resolving the home activities is a binder call: keep it on
+                                    // this background executor rather than the main thread.
+                                    boolean isLauncher = false;
+                                    List<ResolveInfo> homeActivities = pm
+                                            .queryIntentActivitiesAsUser(
+                                                    new Intent(Intent.ACTION_MAIN)
+                                                            .addCategory(Intent.CATEGORY_HOME)
+                                                            .addCategory(Intent.CATEGORY_DEFAULT),
+                                                    PackageManager.ResolveInfoFlags.of(0),
+                                                    UserHandle.getUserId(uid));
+                                    for (ResolveInfo homeActivity : homeActivities) {
+                                        int homeUid =
+                                                homeActivity.activityInfo.applicationInfo.uid;
+                                        if (uid == homeUid) {
+                                            isLauncher = true;
+                                            break;
+                                        }
+                                    }
+                                    final boolean finalIsLauncher = isLauncher;
+                                    mMainExecutor.execute(() -> {
                                         final boolean showIcon;
                                         if (!finalIsLauncher
+                                                && finalRequestsInternet
                                                 && blocked
                                                 != ConnectivityManager.BLOCKED_REASON_NONE
                                                 && (!mKeyguardStateController.isShowing()
