@@ -5566,6 +5566,11 @@ public final class Settings {
          * @hide
          */
         public static final String EDGE_LIGHT_IN_GAME = "edge_light_in_game";
+         * Whether heads-up notifications use the same blurred, translucent background as the
+         * notification shade's rows (1, the default) or the opaque one (0).
+         * @hide
+         */
+        public static final String HEADS_UP_BLUR = "heads_up_blur";
 
         /**
          * The user selected min refresh rate in frames per second. If infinite, the user wants
@@ -13614,6 +13619,60 @@ public final class Settings {
         @Readable
         public static final String NIGHT_DISPLAY_LAST_ACTIVATED_TIME =
                 "night_display_last_activated_time";
+
+        /**
+         * Display color balance for the red channel, from 0 to 255.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_BALANCE_RED = "display_color_balance_red";
+
+        /**
+         * Display color balance for the green channel, from 0 to 255.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_BALANCE_GREEN = "display_color_balance_green";
+
+        /**
+         * Display color balance for the blue channel, from 0 to 255.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_BALANCE_BLUE = "display_color_balance_blue";
+
+        /**
+         * Display color temperature in Kelvin, from 3000 to 9000, defaults to 6500.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_TEMPERATURE = "display_color_temperature";
+
+        /**
+         * Display color saturation in int, from 0 to 200, defaults to 100.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_SATURATION = "display_color_saturation";
+
+        /**
+         * Display hue adjustment in degrees, from -180 to 180, defaults to 0.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_HUE = "display_color_hue";
+
+        /**
+         * Display picture contrast adjustment in int, from 50 to 200, defaults to 100.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_CONTRAST = "display_color_contrast";
+
+        /**
+         * Display picture brightness adjustment in int, from 50 to 200, defaults to 100.
+         * @hide
+         */
+        public static final String DISPLAY_COLOR_BRIGHTNESS = "display_color_brightness";
+
+        /**
+         * Control display engine mode.
+         * @hide
+         */
+        public static final String DISPLAY_ENGINE_MODE = "display_engine_mode";
 
         /**
          * Control whether display white balance is currently enabled.
