@@ -7840,6 +7840,31 @@ public final class Settings {
         public static final int STATUSBAR_NOTIFICATION_ICON_MODE_APP_ICONS = 4;
 
         /**
+         * Override max volume for {@link android.media.AudioSystem#STREAM_RING}.
+         * @hide
+         */
+        public static final String MAX_RING_VOLUME = "max_ring_volume";
+
+        /**
+         * Stores the default max volume for {@link android.media.AudioSystem#STREAM_RING}.
+         * @hide
+         */
+        public static final String DEFAULT_MAX_RING_VOLUME = "default_max_ring_volume";
+
+        /**
+         * Override max volume for {@link android.media.AudioSystem#STREAM_NOTIFICATION}.
+         * @hide
+         */
+        public static final String MAX_NOTIFICATION_VOLUME = "max_notification_volume";
+
+        /**
+         * Stores the default max volume for {@link android.media.AudioSystem#STREAM_NOTIFICATION}.
+         * @hide
+         */
+        public static final String DEFAULT_MAX_NOTIFICATION_VOLUME =
+                "default_max_notification_volume";
+
+        /**
          * Per-app refresh rate config
          * @hide
          */
