@@ -5490,6 +5490,13 @@ public final class Settings {
                 "display_color_mode_vendor_hint";
 
         /**
+         * System window/activity transition animation preset matching ZeroLauncher styles:
+         * "default", "coloros", "ios", "hyperos", "oneui", or "turbo".
+         * @hide
+         */
+        public static final String SYSTEM_ANIMATION_PRESET = "system_animation_preset";
+
+        /**
          * The user selected min refresh rate in frames per second. If infinite, the user wants
          * the highest possible refresh rate.
          *
