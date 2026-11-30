@@ -5519,6 +5519,8 @@ public final class Settings {
          * @hide
          */
         public static final String SYSTEM_ANIMATION_PRESET = "system_animation_preset";
+
+        /**
          * System-wide blur intensity setting (0-200%, default 100% for system default).
          * Controls the intensity of blur effects throughout the system UI.
          * 0% = no blur, 100% = system default, 200% = double intensity.
@@ -5559,6 +5561,8 @@ public final class Settings {
          * @hide
          */
         public static final String EDGE_LIGHT_IN_GAME = "edge_light_in_game";
+
+        /**
          * Whether heads-up notifications use the same blurred, translucent background as the
          * notification shade's rows (1, the default) or the opaque one (0).
          * @hide
@@ -14934,6 +14938,8 @@ public final class Settings {
          */
         @Readable
         public static final String ADVANCED_APP_SPOOF_CONFIG = "advanced_app_spoof_config";
+
+        /**
          * Control whether to hide ADB and Developer settings enable status.
          * @hide
          */
