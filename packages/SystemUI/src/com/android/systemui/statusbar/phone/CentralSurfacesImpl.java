@@ -135,7 +135,6 @@ import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.dagger.qualifiers.UiBackground;
 import com.android.systemui.demomode.DemoMode;
 import com.android.systemui.demomode.DemoModeController;
-import com.android.systemui.derpfest.RebootSuggestion;
 import com.android.systemui.edgelight.EdgeLightViewController;
 import com.android.systemui.emergency.EmergencyGesture;
 import com.android.systemui.emergency.EmergencyGestureModule.EmergencyGestureIntentFactory;
@@ -215,7 +214,6 @@ import com.android.systemui.statusbar.policy.DeviceProvisionedController;
 import com.android.systemui.statusbar.policy.DeviceProvisionedController.DeviceProvisionedListener;
 import com.android.systemui.statusbar.policy.ExtensionController;
 import com.android.systemui.statusbar.policy.FlashlightController;
-import com.android.systemui.statusbar.policy.GameSpaceManager;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
 import com.android.systemui.statusbar.policy.UserInfoControllerImpl;
 import com.android.systemui.surfaceeffects.core.ripple.RippleShader.RippleShape;
@@ -414,7 +412,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
     private final DemoModeController mDemoModeController;
     private final NotificationsController mNotificationsController;
     private final StatusBarHideIconsForBouncerManager mStatusBarHideIconsForBouncerManager;
-    private final RebootSuggestion mRebootSuggestion;
 
     /** Controller for the Shade. */
     private final ShadeSurface mShadeSurface;
@@ -444,7 +441,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
     private final EdgeLightViewController mEdgeLightViewController;
     private boolean mCustomOverlayHierarchyListenerInstalled;
 
-    private GameSpaceManager mGameSpaceManager;
 
     private final DisplayMetrics mDisplayMetrics;
 
@@ -788,7 +784,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         mActivityIntentHelper = new ActivityIntentHelper(mContext);
         mActivityTransitionAnimator = activityTransitionAnimator;
 
-        mGameSpaceManager = new GameSpaceManager(mContext, mKeyguardStateController);
 
         // TODO(b/190746471): Find a better home for this.
         DateTimeView.setReceiverHandler(timeTickHandler);
@@ -813,7 +808,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         mPulseViewController = pulseViewController;
         mEdgeLightViewController = edgeLightViewController;
 
-        mRebootSuggestion = new RebootSuggestion(mContext);
     }
 
     private void initBubbles(Bubbles bubbles) {
@@ -1478,12 +1472,6 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         }
         mBroadcastDispatcher.registerReceiver(
                 mBroadcastReceiver, filter, executor, UserHandle.ALL);
-        mGameSpaceManager.observe();
-    }
-
-    @Override
-    public GameSpaceManager getGameSpaceManager() {
-        return mGameSpaceManager;
     }
 
     protected QS createDefaultQSFragment() {

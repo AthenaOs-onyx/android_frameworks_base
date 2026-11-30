@@ -34,7 +34,6 @@ import com.android.systemui.navigationbar.views.NavigationBarView;
 import com.android.systemui.plugins.ActivityStarter.OnDismissAction;
 import com.android.systemui.shared.statusbar.phone.BarTransitions;
 import com.android.systemui.statusbar.notification.row.ExpandableNotificationRow;
-import com.android.systemui.statusbar.policy.GameSpaceManager;
 import com.android.systemui.util.Compile;
 
 import java.io.PrintWriter;
@@ -262,7 +261,6 @@ public interface CentralSurfaces extends Dumpable, LifecycleOwner, CoreStartable
     ActivityTransitionAnimator.Controller getAnimatorControllerFromNotification(
             ExpandableNotificationRow associatedView);
 
-    GameSpaceManager getGameSpaceManager();
 
     void brightnessControl(MotionEvent event);
 
