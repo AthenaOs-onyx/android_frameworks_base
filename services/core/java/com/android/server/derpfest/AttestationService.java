@@ -32,6 +32,7 @@ import com.android.internal.util.KeyboxChainGenerator;
 import com.android.internal.util.KeyboxChainGenerator.KeyGenParameters;
 import com.android.internal.util.KeyboxImitationHooks;
 import com.android.internal.util.KeyboxUtils;
+import com.android.internal.util.KeyProviderManager;
 import com.android.server.SystemService;
 
 import java.io.BufferedReader;
@@ -283,6 +284,16 @@ public final class AttestationService extends SystemService {
         @Override
         public boolean shouldUseKeybox(int targetUid) {
             enforceKeyboxQueryPermission(targetUid);
+            // Without a keybox keystore2 would generate the key twice (stripped, then attested)
+            // only to end up on the device attestation: send it there directly.
+            final long token = Binder.clearCallingIdentity();
+            try {
+                if (!KeyProviderManager.isKeyboxAvailable()) {
+                    return false;
+                }
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
             Context userContext = mContext.createContextAsUser(
                     UserHandle.of(UserHandle.getUserId(targetUid)), 0);
             String excluded = Settings.Secure.getString(

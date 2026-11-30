@@ -2525,6 +2525,14 @@ public class SettingsProvider extends ContentProvider {
                             "access secure settings " + settingName);
                 }
             }
+
+            // The attestation keybox holds a private key: system apps (Google Play services,
+            // where KeyboxImitationHooks runs) and system_server read it, other apps never.
+            // Their attestation is signed in keystore2 through AttestationService instead.
+            case Secure.KEYBOX_DATA -> throw new SecurityException(
+                    "Settings key: <" + settingName + "> is not readable by apps");
+
+            default -> {}
         }
         if (!ai.isInstantApp()) {
             return;
