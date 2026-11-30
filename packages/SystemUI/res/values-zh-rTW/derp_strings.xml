@@ -32,9 +32,7 @@
     <!-- Smartspace -->
     <string name="accessibility_next_alarm">下一個鬧鐘於 %s</string>
     <string name="accessibility_smartspace_page">第 %1$d 頁，共 %2$d 頁</string>
-    <string name="active_mode_content_description">%1$s 已開啟</string>
     <string name="generic_smartspace_concatenated_desc">%1$s, %2$s</string>
-    <string name="music_controls_no_title">無標題</string>
     <string name="smartspace_content_desc">At a glance (一覽)</string>
     <string name="smartspace_flight_qr_code">QR Code</string>
     <string name="smartspace_icu_date_pattern">EEEMMMd</string>

@@ -3,7 +3,6 @@
     <!-- Smartspace -->
     <string name="accessibility_next_alarm">Наступний будильник о %1$s</string>
     <string name="accessibility_smartspace_page">Сторінка %1$d з %2$d</string>
-    <string name="active_mode_content_description">%1$s увімкнено</string>
     <string name="by_artist">%1$s від %2$s</string>
     <!-- Data disabled icon -->
     <string name="data_disabled_icon_title">Значок вимкненої передачі даних</string>
@@ -24,7 +23,6 @@
     <string name="location_privacy_indicator_title">Індикатор приватності місцезнаходження</string>
     <!-- Privacy Indicator -->
     <string name="mic_camera_privacy_indicator_title">Індикатор приватності мікрофона та камери</string>
-    <string name="music_controls_no_title">Назва відсутня</string>
     <!-- Auto reboot Suggestion/Reminder -->
     <string name="notification_channel_reboot_suggestion">Пропозиція перезавантаження</string>
     <string name="notification_channel_reboot_suggestion_description">Сповіщення про пропозиції перезавантаження</string>
