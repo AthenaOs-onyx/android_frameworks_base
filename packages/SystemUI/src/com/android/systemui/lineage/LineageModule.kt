@@ -186,7 +186,6 @@ interface LineageModule {
         const val PREFERRED_NETWORK_TILE_SPEC = "preferred_network"
         const val PROFILES_TILE_SPEC = "profiles"
         const val READING_MODE_TILE_SPEC = "reading_mode"
-        const val REFRESH_RATE_TILE_SPEC = "refresh_rate"
         const val SCREENSHOT_TILE_SPEC = "screenshot"
         const val SOUND_TILE_SPEC = "sound"
         const val SYNC_TILE_SPEC = "sync"
@@ -404,21 +403,6 @@ interface LineageModule {
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.DISPLAY,
             )
-
-        @Provides
-        @IntoMap
-        @StringKey(REFRESH_RATE_TILE_SPEC)
-        fun provideRefreshRateTileConfig(uiEventLogger: QsEventLogger): QSTileConfig {
-            return QSTileConfig(
-                tileSpec = TileSpec.create(REFRESH_RATE_TILE_SPEC),
-                uiConfig = QSTileUIConfig.Resource(
-                    iconRes = R.drawable.ic_refresh_rate,
-                    labelRes = R.string.refresh_rate_tile_label
-                ),
-                instanceId = uiEventLogger.getNewInstanceId(),
-                category = TileCategory.DISPLAY
-            )
-        }
 
         @Provides
         @IntoMap
