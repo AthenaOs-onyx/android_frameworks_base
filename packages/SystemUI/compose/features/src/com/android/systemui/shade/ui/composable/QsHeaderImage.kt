@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.android.systemui.derpfest.header.QsHeaderImageViewModel
+import com.android.systemui.zeroone.header.QsHeaderImageViewModel
 import com.android.systemui.res.R
 import com.bosphere.fadingedgelayout.FadingEdgeLayout
 import kotlin.math.roundToInt

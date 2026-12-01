@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-package com.android.systemui.derpfest.logo;
+package com.android.systemui.zeroone.logo;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -142,7 +142,7 @@ public abstract class LogoImage extends ImageView implements DarkReceiver {
             case 0:
             default:
                 // Default DerpFest
-                drawable = mContext.getResources().getDrawable(R.drawable.ic_derp_logo);
+                drawable = mContext.getResources().getDrawable(R.drawable.ic_zeroone_logo);
                 break;
             case 1:
                 // Khloe
@@ -166,7 +166,7 @@ public abstract class LogoImage extends ImageView implements DarkReceiver {
                 break;
             case 6:
                 // DerpFest alternative
-                drawable = mContext.getResources().getDrawable(R.drawable.ic_derp_alt_logo);
+                drawable = mContext.getResources().getDrawable(R.drawable.ic_zeroone_alt_logo);
                 break;
             case 7:
                 drawable = mContext.getResources().getDrawable(R.drawable.ic_android_logo);

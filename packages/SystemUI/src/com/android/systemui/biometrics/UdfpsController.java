@@ -888,7 +888,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         mUseMtkGhbmDimming = mContext.getResources().getBoolean(
             com.android.systemui.res.R.bool.config_udfpsMtkGhbmDimming);
 
-        if (com.android.internal.util.derp.zeroUtils.isPackageInstalled(mContext,
+        if (com.android.internal.util.zeroone.zeroUtils.isPackageInstalled(mContext,
                 "org.derpfest.overlay.customization.udfps.animations")) {
             updateUdfpsAnimation();
             mConfigurationController.addCallback(mConfigurationListener);

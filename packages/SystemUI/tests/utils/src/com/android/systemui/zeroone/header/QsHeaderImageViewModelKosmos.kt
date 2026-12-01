@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package com.android.systemui.derpfest.header
+package com.android.systemui.zeroone.header
 
 import android.content.applicationContext
 import com.android.systemui.kosmos.Kosmos

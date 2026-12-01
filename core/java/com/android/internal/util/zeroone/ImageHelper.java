@@ -17,7 +17,7 @@
 * limitations under the License.
 */
 
-package com.android.internal.util.derpfest;
+package com.android.internal.util.zeroone;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;

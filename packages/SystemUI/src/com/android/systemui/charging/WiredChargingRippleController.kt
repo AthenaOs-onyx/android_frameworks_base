@@ -33,7 +33,7 @@ import com.android.internal.logging.UiEvent
 import com.android.internal.logging.UiEventLogger
 import com.android.settingslib.Utils
 import com.android.systemui.dagger.SysUISingleton
-import com.android.systemui.derpfest.charging.ZeroOneChargingAnimationView
+import com.android.systemui.zeroone.charging.ZeroOneChargingAnimationView
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry

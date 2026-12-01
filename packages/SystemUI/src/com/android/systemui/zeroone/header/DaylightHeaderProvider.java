@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.derpfest.header;
+package com.android.systemui.zeroone.header;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -52,7 +52,7 @@ import org.xmlpull.v1.XmlPullParserException;
 import org.xmlpull.v1.XmlPullParserFactory;
 
 import com.android.systemui.res.R;
-import com.android.internal.util.derp.zeroUtils;
+import com.android.internal.util.zeroone.zeroUtils;
 
 public class DaylightHeaderProvider implements
         StatusBarHeaderMachine.IStatusBarHeaderProvider {

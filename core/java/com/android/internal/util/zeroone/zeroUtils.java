@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-package com.android.internal.util.derp;
+package com.android.internal.util.zeroone;
 
 import static android.content.Context.NOTIFICATION_SERVICE;
 import static android.content.Context.VIBRATOR_SERVICE;

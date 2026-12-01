@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.internal.util.derpfest;
+package com.android.internal.util.zeroone;
 
 import android.content.res.Resources;
 import android.provider.Settings;

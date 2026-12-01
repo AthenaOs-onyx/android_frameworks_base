@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package com.android.server.derpfest;
+package com.android.server.zeroone;
 
 import android.content.Context;
 import com.android.server.SystemService;
 
-import com.android.internal.util.derpfest.DeviceConfigUtils;
+import com.android.internal.util.zeroone.DeviceConfigUtils;
 
 public class ZeroOneDeviceConfigService extends SystemService {
 

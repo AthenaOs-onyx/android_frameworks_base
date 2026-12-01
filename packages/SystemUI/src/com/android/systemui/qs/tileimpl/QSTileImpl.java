@@ -72,7 +72,7 @@ import com.android.systemui.qs.QSHost;
 import com.android.systemui.qs.QsEventLogger;
 import com.android.systemui.qs.logging.QSLogger;
 
-import org.derpfest.support.util.VibrationUtils;
+import org.zeroone.support.util.VibrationUtils;
 
 import java.io.PrintWriter;
 import java.util.Objects;

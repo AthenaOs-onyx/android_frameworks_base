@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package com.android.systemui.derpfest.charging
+package com.android.systemui.zeroone.charging
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator

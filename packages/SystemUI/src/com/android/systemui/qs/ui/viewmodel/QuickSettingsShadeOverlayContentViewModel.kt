@@ -25,7 +25,7 @@ import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.settingslib.volume.shared.model.AudioStream
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Main
-import com.android.systemui.derpfest.header.QsHeaderImageViewModel
+import com.android.systemui.zeroone.header.QsHeaderImageViewModel
 import com.android.systemui.desktop.domain.interactor.DesktopInteractor
 import com.android.systemui.development.ui.viewmodel.BuildNumberViewModel
 import com.android.systemui.keyguard.ui.transitions.BlurConfig

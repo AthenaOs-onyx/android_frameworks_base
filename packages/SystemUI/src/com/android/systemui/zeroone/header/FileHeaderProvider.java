@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.derpfest.header;
+package com.android.systemui.zeroone.header;
 
 import android.content.Context;
 import android.graphics.Bitmap;

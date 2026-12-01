@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-package com.android.systemui.derpfest.logo;
+package com.android.systemui.zeroone.logo;
 
 import android.content.Context;
 import android.util.AttributeSet;

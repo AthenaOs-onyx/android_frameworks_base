@@ -74,7 +74,7 @@ constructor(
 
     private val fingerprintDrawable: UdfpsIconDrawable = UdfpsFpIconDrawable(context)
 
-    private val packageInstalled = com.android.internal.util.derp.zeroUtils.isPackageInstalled(
+    private val packageInstalled = com.android.internal.util.zeroone.zeroUtils.isPackageInstalled(
         context, "org.derpfest.udfps.icons"
     )
 

@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.derpfest.header;
+package com.android.systemui.zeroone.header;
 
 import android.content.Context;
 import android.content.Intent;
@@ -32,7 +32,7 @@ import android.util.Log;
 import java.util.Calendar;
 
 import com.android.systemui.res.R;
-import com.android.internal.util.derp.zeroUtils;
+import com.android.internal.util.zeroone.zeroUtils;
 
 public class StaticHeaderProvider implements
         StatusBarHeaderMachine.IStatusBarHeaderProvider {
