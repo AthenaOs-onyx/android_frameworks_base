@@ -82,6 +82,7 @@ static const char APEX_BOOTANIMATION_FILE[] = "/apex/com.android.bootanimation/e
 // Boot animation style picked in ZeroOne Customizations, labeled
 // bootanim_system_prop so that Settings may set it and bootanim may read it.
 static const char ZEROONE_BOOTANIM_STYLE_PROP[] = "persist.bootanim.zeroone.style";
+static const char ZEROONE_BOOTANIM_THEME_PROP[] = "persist.bootanim.zeroone.theme";
 static const char OEM_SHUTDOWNANIMATION_FILE[] = "/oem/media/shutdownanimation.zip";
 static const char PRODUCT_SHUTDOWNANIMATION_FILE[] = "/product/media/shutdownanimation.zip";
 static const char SYSTEM_SHUTDOWNANIMATION_FILE[] = "/system/media/shutdownanimation.zip";
@@ -711,17 +712,23 @@ static bool isValidBootAnimationStyle(const std::string& style) {
 
 void BootAnimation::findBootAnimationFile() {
     ATRACE_CALL();
-    // Pixel bootloaders pass ro.boot.theme=1 for a dark boot animation and 0
-    // for a light one. Devices without that bootloader only record the night
-    // mode as persist.sys.theme, which UiModeManagerService sets to
-    // MODE_NIGHT_YES (2). An unset ro.boot.theme must not be treated as light,
-    // or a dark-theme user would always get the light file.
-    bool playDarkAnim = false;
-    const std::string bootTheme = android::base::GetProperty("ro.boot.theme", "");
-    if (!bootTheme.empty()) {
-        playDarkAnim = bootTheme == "1";
+    // ZeroOne: explicit background choice from ZeroOne Hub (dark = AMOLED black,
+    // light = white, auto/unset = follow system theme, defaulting to AMOLED black
+    // when neither ro.boot.theme nor persist.sys.theme is explicitly light).
+    bool playDarkAnim = true;
+    const std::string zerooneTheme = android::base::GetProperty(ZEROONE_BOOTANIM_THEME_PROP, "");
+    if (zerooneTheme == "dark") {
+        playDarkAnim = true;
+    } else if (zerooneTheme == "light") {
+        playDarkAnim = false;
     } else {
-        playDarkAnim = android::base::GetIntProperty("persist.sys.theme", 0) == 2;
+        const std::string bootTheme = android::base::GetProperty("ro.boot.theme", "");
+        if (!bootTheme.empty()) {
+            playDarkAnim = bootTheme == "1";
+        } else {
+            // MODE_NIGHT_NO is 1; MODE_NIGHT_YES is 2; unset (0) defaults to dark OLED.
+            playDarkAnim = android::base::GetIntProperty("persist.sys.theme", 0) != 1;
+        }
     }
     const std::string productBootanimationFile = PRODUCT_BOOTANIMATION_DIR +
         android::base::GetProperty("ro.product.bootanim.file", playDarkAnim ?
