@@ -273,6 +273,8 @@ public class DisplayModeDirector {
         // UDFPS observer registers a listener with SystemUI which might not be ready until the
         // system is fully booted.
         mUdfpsObserver.observe();
+        // Needs the task manager and the user's settings
+        new AppRefreshRateObserver(mContext, mHandler, mVotesStorage).observe();
     }
 
     /**

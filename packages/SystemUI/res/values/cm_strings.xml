@@ -132,4 +132,9 @@
 
     <!-- DNS QS Tile -->
     <string name="quick_settings_dns_no_hostname">Configure a DNS hostname via Settings first</string>
+
+    <!-- Refresh rate tile -->
+    <string name="quick_settings_zo_refresh_rate_label">Refresh rate</string>
+    <string name="quick_settings_zo_refresh_rate_auto">Auto</string>
+    <string name="quick_settings_zo_refresh_rate_value"><xliff:g id="rate" example="120">%1$d</xliff:g> Hz</string>
 </resources>
