@@ -1225,11 +1225,11 @@ public class ComputerEngine implements Computer {
         return getApplicationInfoInternalBody(packageName, flags, filterCallingUid, userId);
     }
 
-    public ParceledListSlice<PackageInfo> recreatePackageList(
-            int callingUid, Context context, int userId, ParceledListSlice<PackageInfo> list) {
+    public PackageInfoList recreatePackageList(
+            int callingUid, Context context, int userId, PackageInfoList list) {
         List<PackageInfo> appList = new ArrayList<>(list.getList());
         appList.removeIf(info -> isAppDetached(info.packageName, userId));
-        return new ParceledListSlice<>(appList);
+        return new PackageInfoList(appList);
     }
 
     public List<ApplicationInfo> recreateApplicationList(
