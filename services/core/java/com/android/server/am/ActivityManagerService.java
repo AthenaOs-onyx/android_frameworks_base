@@ -21413,8 +21413,6 @@ public class ActivityManagerService extends IActivityManager.Stub
                 uid, anrId, errorId, anrType, consumedTimeMs, timeoutMs, description);
     }
 
-    }
-
     /**
      * The app sandbox and dual apps calls change what other apps can see and open, so only the
      * system (SystemUI, the system uid apps) may make them.
