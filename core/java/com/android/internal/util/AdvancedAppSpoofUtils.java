@@ -784,12 +784,10 @@ public final class AdvancedAppSpoofUtils {
         if (TextUtils.isEmpty(value)) return;
         try {
             final Field f = Build.class.getDeclaredField(name);
-            f.setAccessible(true);
-            f.set(null, value);
-            f.setAccessible(false);
+            StaticFieldWriter.set(f, value);
         } catch (NoSuchFieldException e) {
             dlog("Build." + name + " not found");
-        } catch (IllegalAccessException e) {
+        } catch (ReflectiveOperationException | RuntimeException e) {
             Log.w(TAG, "Cannot set Build." + name, e);
         }
     }

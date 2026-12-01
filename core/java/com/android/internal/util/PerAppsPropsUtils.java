@@ -383,10 +383,8 @@ public final class PerAppsPropsUtils {
         try {
             dlog("Defining prop " + key + " to " + value.toString());
             Field field = Build.class.getDeclaredField(key);
-            field.setAccessible(true);
-            field.set(null, value);
-            field.setAccessible(false);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
+            StaticFieldWriter.set(field, value);
+        } catch (ReflectiveOperationException | RuntimeException e) {
             Log.e(TAG, "Failed to set prop " + key, e);
         }
     }
