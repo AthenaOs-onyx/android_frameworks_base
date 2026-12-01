@@ -120,6 +120,7 @@ import com.android.systemui.dump.DumpManager
 import com.android.systemui.initOnBackPressedDispatcherOwner
 import com.android.systemui.keyboard.shortcut.ui.composable.InteractionsConfig
 import com.android.systemui.keyboard.shortcut.ui.composable.ProvideShortcutHelperIndication
+import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.lifecycle.setSnapshotBinding
 import com.android.systemui.log.table.TableLogBuffer
@@ -1017,6 +1018,10 @@ constructor(
                         ) {
                             val zeroOnePreset = rememberZeroOneQsPreset()
                             if (zeroOnePreset != ZeroOneQsPreset.DEFAULT && !viewModel.qsMediaInRow) {
+                                val editButtonViewModel =
+                                    rememberViewModel("ZeroOneControlCenter-editButton") {
+                                        viewModel.editModeButtonViewModelFactory.create()
+                                    }
                                 ZeroOneControlCenterLayout(
                                     preset = zeroOnePreset,
                                     containerViewModel = containerViewModel,
@@ -1031,6 +1036,11 @@ constructor(
                                                     .create()
                                             )
                                     },
+                                    qsMediaHost = viewModel.qsMediaHost,
+                                    qsMediaVisible = viewModel.qsMediaVisible,
+                                    qsExpansion = { viewModel.expansionState.progress },
+                                    onEditClick = editButtonViewModel::onButtonClick,
+                                    isEditButtonAllowed = editButtonViewModel.isEditButtonVisible,
                                     listening = isListening,
                                     useSharedElements = true,
                                     modifier = Modifier.fillMaxWidth(),
@@ -1535,6 +1545,7 @@ private fun ContentScope.MediaObject(
                 modifier = modifier.requiredHeightIn(min = Media.DEFAULT_HEIGHT),
                 factory = {
                     mediaHost.hostView.apply {
+                        (parent as? ViewGroup)?.removeView(this)
                         layoutParams =
                             FrameLayout.LayoutParams(
                                 FrameLayout.LayoutParams.MATCH_PARENT,

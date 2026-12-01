@@ -20,6 +20,8 @@ import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -39,6 +41,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,6 +80,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +100,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.PI
 import kotlin.math.sin
 import androidx.core.graphics.drawable.toBitmap
@@ -103,14 +108,15 @@ import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.modifiers.thenIf
-import com.android.systemui.animation.Expandable as SysUiExpandable
-import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon as SysUiIcon
 import com.android.systemui.common.shared.model.asImageBitmap
 import com.android.systemui.common.ui.compose.Icon as SysUiComposeIcon
+import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.media.controls.ui.view.MediaHost
 import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
 import com.android.systemui.media.remedia.shared.model.MediaSessionState
+import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.media.remedia.ui.viewmodel.MediaCardViewModel
 import com.android.systemui.media.remedia.ui.viewmodel.MediaNavigationViewModel
@@ -137,6 +143,7 @@ import com.android.systemui.shade.ui.composable.dualShadePart
 import com.android.systemui.shade.ui.composable.dualShadePress
 import com.android.systemui.statusbar.util.MediaSessionTrackHelper
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -157,6 +164,11 @@ fun ContentScope.ZeroOneControlCenterLayout(
     mediaUiBehavior: MediaUiBehavior,
     onVolumeSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    qsMediaHost: MediaHost? = null,
+    qsMediaVisible: Boolean = false,
+    qsExpansion: () -> Float = { 1f },
+    onEditClick: () -> Unit = { containerViewModel.editModeViewModel.startEditing() },
+    isEditButtonAllowed: Boolean = true,
     listening: () -> Boolean = { true },
     useSharedElements: Boolean = false,
 ) {
@@ -166,7 +178,8 @@ fun ContentScope.ZeroOneControlCenterLayout(
     val heroTiles = remember(allTiles) { allTiles.take(2) }
     val gridTiles = remember(allTiles) { if (allTiles.size > 2) allTiles.drop(2) else emptyList() }
     val detailsViewModel = containerViewModel.detailsViewModel
-    val showEditButton = rememberQsSystemBoolSetting(Settings.System.QS_SHOW_EDIT_BUTTON, true)
+    val showEditButton =
+        isEditButtonAllowed && rememberQsSystemBoolSetting(Settings.System.QS_SHOW_EDIT_BUTTON, true)
 
     // Keep all tiles subscribed to live QSTile callbacks while QS is visible.
     TileListener(allTiles, listening)
@@ -224,15 +237,37 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     .dualShadePart(rank = 1.2f, key = "zo_cc_bento_row"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Left: Full-bleed Bento Media Card (takes remaining width ~230-244dp)
-            ZeroOneBentoMediaCard(
-                spec = spec,
-                mediaViewModelFactory = mediaViewModelFactory,
-                mediaUiBehavior = mediaUiBehavior,
-                listening = listening,
-                onVolumeSettingsClicked = onVolumeSettingsClicked,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
+            // Left: Full-bleed Bento Media Card (takes remaining width ~234-248dp)
+            // Wrap in Media.Elements.MediaCarousel for Compose ReMedia shared-element morphing,
+            // and pass qsMediaHost + qsExpansion for smooth legacy MediaHierarchyManager tracking.
+            val mediaSlotMod = Modifier.weight(1f).fillMaxHeight()
+            if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
+                Element(Media.Elements.MediaCarousel, mediaSlotMod) {
+                    ZeroOneBentoMediaCard(
+                        spec = spec,
+                        mediaViewModelFactory = mediaViewModelFactory,
+                        mediaUiBehavior = mediaUiBehavior,
+                        listening = listening,
+                        onVolumeSettingsClicked = onVolumeSettingsClicked,
+                        qsMediaHost = qsMediaHost,
+                        qsMediaVisible = qsMediaVisible,
+                        qsExpansion = qsExpansion,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                ZeroOneBentoMediaCard(
+                    spec = spec,
+                    mediaViewModelFactory = mediaViewModelFactory,
+                    mediaUiBehavior = mediaUiBehavior,
+                    listening = listening,
+                    onVolumeSettingsClicked = onVolumeSettingsClicked,
+                    qsMediaHost = qsMediaHost,
+                    qsMediaVisible = qsMediaVisible,
+                    qsExpansion = qsExpansion,
+                    modifier = mediaSlotMod,
+                )
+            }
 
             // Right: Slender Vertical Brightness + Volume Capsule Sliders (56-60dp each)
             Row(
@@ -280,14 +315,13 @@ fun ContentScope.ZeroOneControlCenterLayout(
         }
 
         // 3. Paginated 4-Column Control Center Tile Grid
-        if (gridTiles.isNotEmpty()) {
-            val rowsPerPage =
-                if (showLabels) spec.gridRowsWithLabels else spec.gridRowsIconOnly
-            val pageSize = (spec.gridColumns * rowsPerPage).coerceAtLeast(4)
-            val pages = remember(gridTiles, pageSize) { gridTiles.chunked(pageSize) }
-            val pagerState = rememberPagerState(initialPage = 0) { pages.size.coerceAtLeast(1) }
-            val dualShadeMotion = LocalDualShadeMotion.current
+        val rowsPerPage = if (showLabels) spec.gridRowsWithLabels else spec.gridRowsIconOnly
+        val pageSize = (spec.gridColumns * rowsPerPage).coerceAtLeast(4)
+        val pages = remember(gridTiles, pageSize) { gridTiles.chunked(pageSize) }
+        val pagerState = rememberPagerState(initialPage = 0) { pages.size.coerceAtLeast(1) }
+        val dualShadeMotion = LocalDualShadeMotion.current
 
+        if (gridTiles.isNotEmpty()) {
             LaunchedEffect(listening, pagerState) {
                 snapshotFlow { listening() }
                     .collect { active ->
@@ -357,21 +391,21 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     }
                 }
             }
+        }
 
-            // 4. Preset-Styled Pager Footer (Page Dots Pill + Edit Shortcut)
-            if (pages.size > 1 || showEditButton) {
-                ZeroOneControlCenterFooter(
-                    spec = spec,
-                    pagerState = pagerState,
-                    pageCount = pages.size,
-                    showEditButton = showEditButton,
-                    onEditClick = { containerViewModel.editModeViewModel.startEditing() },
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .padding(top = 2.dp)
-                            .dualShadePart(rank = 6f, key = "zo_cc_footer"),
-                )
-            }
+        // 4. Preset-Styled Pager Footer (Page Dots Pill + Edit Shortcut)
+        if (pages.size > 1 || showEditButton) {
+            ZeroOneControlCenterFooter(
+                spec = spec,
+                pagerState = pagerState,
+                pageCount = pages.size,
+                showEditButton = showEditButton,
+                onEditClick = onEditClick,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(top = 2.dp)
+                        .dualShadePart(rank = 6f, key = "zo_cc_footer"),
+            )
         }
     }
 }
@@ -435,13 +469,12 @@ private fun ZeroOneHeroConnectivityPill(
         uiState.secondaryLabel?.takeIf { it.isNotBlank() }
             ?: if (isActive) "On" else "Off"
 
-    val expandable =
-        if (dynamicTargetResolutionEnabled()) tile.expandable
-        else remember { SysUiExpandable(mutableSetOf()) }
+    // Dedicated local ExpandableController so dialog/activity launches always originate from this
+    // hero pill's exact on-screen bounds instead of colliding with always-composed QQS tiles.
+    val expandableController = rememberExpandableController(color = { animatedBg }, shape = shape)
 
     Expandable(
-        expandable = expandable,
-        controller = rememberExpandableController(color = { Color.Transparent }, shape = shape),
+        controller = expandableController,
         modifier =
             modifier
                 .height(68.dp)
@@ -499,7 +532,7 @@ private fun ZeroOneHeroConnectivityPill(
                         stateDescription = uiState.accessibilityUiState.stateDescription
                         role = Role.Button
                     }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -544,9 +577,9 @@ private fun ZeroOneHeroConnectivityPill(
                     style =
                         TextStyle(
                             color = titleColor,
-                            fontSize = 13.5.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            lineHeight = 16.sp,
+                            lineHeight = 17.sp,
                         ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -556,7 +589,7 @@ private fun ZeroOneHeroConnectivityPill(
                     style =
                         TextStyle(
                             color = subtitleColor,
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Normal,
                             lineHeight = 14.sp,
                         ),
@@ -575,10 +608,15 @@ private fun ZeroOneBentoMediaCard(
     mediaUiBehavior: MediaUiBehavior,
     listening: () -> Boolean,
     onVolumeSettingsClicked: () -> Unit,
+    qsMediaHost: MediaHost?,
+    qsMediaVisible: Boolean,
+    qsExpansion: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(spec.mediaCorner)
+    val attachLegacyHost =
+        !MediaControlsInComposeFlag.isEnabled && qsMediaHost != null && qsMediaVisible
 
     Box(
         modifier =
@@ -598,6 +636,29 @@ private fun ZeroOneBentoMediaCard(
                     else Modifier.background(spec.mediaCardBg, shape)
                 )
     ) {
+        if (attachLegacyHost && qsMediaHost != null) {
+            // Attach qsMediaHost.hostView at exact Bento slot bounds so MediaHierarchyManager
+            // smoothly animates Notification Shade <-> QS media player and tracks swipe-up 1:1.
+            DisposableEffect(qsMediaHost) {
+                qsMediaHost.expandedMatchesParentHeight = true
+                onDispose { qsMediaHost.expandedMatchesParentHeight = false }
+            }
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = {
+                    qsMediaHost.hostView.apply {
+                        (parent as? ViewGroup)?.removeView(this)
+                        layoutParams =
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                            )
+                    }
+                },
+                onReset = {},
+            )
+        }
+
         if (MediaControlsInComposeFlag.isEnabled) {
             val mediaViewModel: MediaViewModel =
                 rememberViewModel("ZeroOneBentoMedia.vm") {
@@ -640,15 +701,28 @@ private fun ZeroOneBentoMediaCard(
             } else {
                 ZeroOneLegacyOrIdleMediaCard(
                     spec = spec,
+                    listening = listening,
                     onVolumeSettingsClicked = onVolumeSettingsClicked,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         } else {
+            // When legacy MediaHierarchyManager is guiding a transition (0f < qsExpansion < 1f),
+            // let the real overlay player glide cleanly into/out of this slot and cross-fade our
+            // crisp Bento media card in once docked (0.76..1.0) so there is zero double-card ghosting.
             ZeroOneLegacyOrIdleMediaCard(
                 spec = spec,
+                listening = listening,
                 onVolumeSettingsClicked = onVolumeSettingsClicked,
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier.fillMaxSize().graphicsLayer {
+                        alpha =
+                            if (attachLegacyHost) {
+                                ((qsExpansion() - 0.76f) / 0.24f).coerceIn(0f, 1f)
+                            } else {
+                                1f
+                            }
+                    },
             )
         }
 
@@ -689,8 +763,8 @@ private fun ZeroOneLiveMediaCardPage(
         if (hasArt) Color(0xFF101216)
         else (card.colorScheme?.onPrimary ?: Color(0xFF101216))
     val primaryInk = if (hasArt) Color.White else spec.mediaContentPrimary
-    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.74f) else spec.mediaContentSecondary
-    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.36f) else spec.mediaContentPrimary.copy(alpha = 0.12f)
+    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.80f) else spec.mediaContentSecondary
+    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.48f) else spec.mediaContentPrimary.copy(alpha = 0.14f)
 
     val isPlaying = card.playPauseAction?.state == MediaSessionState.Playing
     val playCorner by animateDpAsState(
@@ -735,9 +809,9 @@ private fun ZeroOneLiveMediaCardPage(
                         Modifier.fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to schemeBg.copy(alpha = 0.36f),
-                                    0.48f to schemeBg.copy(alpha = 0.58f),
-                                    1.0f to schemeBg.copy(alpha = 0.90f),
+                                    0.0f to Color.Black.copy(alpha = 0.44f),
+                                    0.46f to Color.Black.copy(alpha = 0.64f),
+                                    1.0f to Color.Black.copy(alpha = 0.92f),
                                 )
                             )
                 )
@@ -960,6 +1034,7 @@ private fun ZeroOneLiveMediaCardPage(
 @Composable
 private fun ZeroOneLegacyOrIdleMediaCard(
     spec: ZeroOneCcStyleSpec,
+    listening: () -> Boolean,
     onVolumeSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -967,6 +1042,7 @@ private fun ZeroOneLegacyOrIdleMediaCard(
     val view = LocalView.current
     val helper = remember(context) { MediaSessionTrackHelper.getInstance(context) }
     var revision by remember { mutableIntStateOf(0) }
+    var progressTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(helper) {
         val listener =
@@ -1007,19 +1083,32 @@ private fun ZeroOneLegacyOrIdleMediaCard(
 
     val isPlaying = playbackState?.state == PlaybackState.STATE_PLAYING
     val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    LaunchedEffect(isPlaying, durationMs, listening) {
+        if (!isPlaying || durationMs <= 0L) return@LaunchedEffect
+        while (true) {
+            delay(1000L)
+            if (listening()) {
+                progressTick++
+            }
+        }
+    }
     val progress =
-        if (durationMs > 0L && playbackState != null) {
-            val basePos = playbackState.position.coerceAtLeast(0L)
-            val livePos =
-                if (isPlaying && playbackState.lastPositionUpdateTime > 0L) {
-                    val delta = (SystemClock.elapsedRealtime() - playbackState.lastPositionUpdateTime).coerceAtLeast(0L)
-                    basePos + (delta * playbackState.playbackSpeed).toLong()
-                } else {
-                    basePos
-                }
-            (livePos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-        } else {
-            -1f
+        remember(playbackState, durationMs, isPlaying, progressTick) {
+            if (durationMs > 0L && playbackState != null) {
+                val basePos = playbackState.position.coerceAtLeast(0L)
+                val livePos =
+                    if (isPlaying && playbackState.lastPositionUpdateTime > 0L) {
+                        val delta =
+                            (SystemClock.elapsedRealtime() - playbackState.lastPositionUpdateTime)
+                                .coerceAtLeast(0L)
+                        basePos + (delta * playbackState.playbackSpeed).toLong()
+                    } else {
+                        basePos
+                    }
+                (livePos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+            } else {
+                -1f
+            }
         }
 
     val appIconBitmap = remember(controller.packageName) {
@@ -1030,8 +1119,8 @@ private fun ZeroOneLegacyOrIdleMediaCard(
 
     val hasArt = artBitmap != null
     val primaryInk = if (hasArt) Color.White else spec.mediaContentPrimary
-    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.74f) else spec.mediaContentSecondary
-    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.36f) else spec.mediaContentPrimary.copy(alpha = 0.12f)
+    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.80f) else spec.mediaContentSecondary
+    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.48f) else spec.mediaContentPrimary.copy(alpha = 0.14f)
     val playBtnColor = if (hasArt) Color.White.copy(alpha = 0.94f) else spec.mediaAccentTint
     val playIconTint = Color(0xFF101216)
     val playCorner by animateDpAsState(
@@ -1042,7 +1131,9 @@ private fun ZeroOneLegacyOrIdleMediaCard(
 
     Box(
         modifier =
-            modifier.clickable {
+            modifier
+                .background(if (hasArt) Color(0xFF12141B) else spec.mediaCardBg.copy(alpha = 1f))
+                .clickable {
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 runCatching {
                     val opts =
@@ -1067,9 +1158,9 @@ private fun ZeroOneLegacyOrIdleMediaCard(
                     Modifier.fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 0.34f),
-                                0.50f to Color.Black.copy(alpha = 0.56f),
-                                1.0f to Color.Black.copy(alpha = 0.88f),
+                                0.0f to Color.Black.copy(alpha = 0.44f),
+                                0.46f to Color.Black.copy(alpha = 0.64f),
+                                1.0f to Color.Black.copy(alpha = 0.92f),
                             )
                         )
             )
@@ -1510,9 +1601,10 @@ private fun ZeroOneControlCenterTile(
             spec.cardAmbientShadowColor
         }
 
-    val expandable =
-        if (dynamicTargetResolutionEnabled()) tile.expandable
-        else remember { SysUiExpandable(mutableSetOf()) }
+    // Dedicated local ExpandableController so activity/dialog transitions expand directly from
+    // this tile's exact bounds rather than a stale always-composed QQS tile.
+    val expandableController =
+        rememberExpandableController(color = { animatedBg }, shape = resolvedShape)
 
     Column(
         modifier = modifier,
@@ -1520,9 +1612,7 @@ private fun ZeroOneControlCenterTile(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Expandable(
-            expandable = expandable,
-            controller =
-                rememberExpandableController(color = { Color.Transparent }, shape = resolvedShape),
+            controller = expandableController,
             modifier =
                 Modifier.size(tileSize)
                     .thenIf(spec.cardShadowElevation > 0.dp) {
@@ -1643,7 +1733,7 @@ private fun ZeroOneControlCenterFooter(
     val editShape = RoundedCornerShape(spec.footerEditCorner)
 
     Row(
-        modifier = modifier.height(38.dp),
+        modifier = modifier.defaultMinSize(minHeight = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -1654,7 +1744,8 @@ private fun ZeroOneControlCenterFooter(
         if (pageCount > 1) {
             Row(
                 modifier =
-                    Modifier.clip(CircleShape)
+                    Modifier.dualShadeControlGesture()
+                        .clip(CircleShape)
                         .background(spec.footerPillBg)
                         .thenIf(spec.footerPillBorder != null) {
                             Modifier.border(
@@ -1667,7 +1758,7 @@ private fun ZeroOneControlCenterFooter(
                             val next = (pagerState.currentPage + 1) % pageCount
                             scope.launch { pagerState.animateScrollToPage(next) }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1695,51 +1786,59 @@ private fun ZeroOneControlCenterFooter(
             }
         }
 
-        // Right: Clean text-only "Edit" / "Ubah" pill button (no icon)
+        // Right: Clean text-only "Edit" / "Ubah" pill button (no icon) with generous 44dp hit target
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (showEditButton) {
                 Box(
                     modifier =
-                        Modifier.height(32.dp)
-                            .thenIf(spec.cardShadowElevation > 0.dp) {
-                                Modifier.shadow(
-                                    elevation = spec.cardShadowElevation * 0.7f,
-                                    shape = editShape,
-                                    ambientColor = spec.cardAmbientShadowColor,
-                                    spotColor = spec.cardAmbientShadowColor,
-                                )
-                            }
-                            .clip(editShape)
-                            .background(spec.footerPillBg, editShape)
-                            .thenIf(spec.footerPillBorder != null) {
-                                Modifier.border(
-                                    spec.footerPillBorder!!.width,
-                                    spec.footerPillBorder.brush,
-                                    editShape,
-                                )
-                            }
+                        Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
+                            .dualShadeControlGesture()
+                            .sysuiResTag("qs_edit_mode_button")
                             .clickable {
                                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                 onEditClick()
                             }
-                            .padding(horizontal = 15.dp)
                             .semantics {
                                 contentDescription = editLabel
                                 role = Role.Button
                             },
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
-                    BasicText(
-                        text = editLabel,
-                        style =
-                            TextStyle(
-                                color = spec.footerIconTint,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.2.sp,
-                            ),
-                        maxLines = 1,
-                    )
+                    Box(
+                        modifier =
+                            Modifier.height(34.dp)
+                                .thenIf(spec.cardShadowElevation > 0.dp) {
+                                    Modifier.shadow(
+                                        elevation = spec.cardShadowElevation * 0.7f,
+                                        shape = editShape,
+                                        ambientColor = spec.cardAmbientShadowColor,
+                                        spotColor = spec.cardAmbientShadowColor,
+                                    )
+                                }
+                                .clip(editShape)
+                                .background(spec.footerPillBg, editShape)
+                                .thenIf(spec.footerPillBorder != null) {
+                                    Modifier.border(
+                                        spec.footerPillBorder!!.width,
+                                        spec.footerPillBorder.brush,
+                                        editShape,
+                                    )
+                                }
+                                .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = editLabel,
+                            style =
+                                TextStyle(
+                                    color = spec.footerIconTint,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.2.sp,
+                                ),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
