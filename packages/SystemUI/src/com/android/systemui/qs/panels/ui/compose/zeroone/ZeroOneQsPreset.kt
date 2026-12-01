@@ -24,7 +24,7 @@ import com.android.compose.settings.rememberSecureIntSetting
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.QSTileBorder
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.TileColors
 
-/** Settings.Secure key selecting the ZeroOne Control Center preset (0..5). */
+/** Settings.Secure key selecting the ZeroOne Control Center preset (0..8). */
 const val ZEROONE_QS_CC_STYLE_KEY = "zeroone_qs_cc_style"
 
 /**
@@ -53,7 +53,16 @@ enum class ZeroOneQsPreset(val id: Int) {
     IOS_GLASS(4),
 
     /** OriginOS 6: Vibrant Monet-tinted bento cards, vertical capsules, and squircle tile grid. */
-    ORIGIN_OS(5);
+    ORIGIN_OS(5),
+
+    /** ZeroOne Prism: Smoked obsidian / frosted porcelain glass, Circle->Squircle morph, solar & acoustic sliders. */
+    ZEROONE_PRISM(6),
+
+    /** Material 3 Expressive: Rich Monet tonal surfaces, bold hero card morph, wavy media scrubber. */
+    M3_EXPRESSIVE(7),
+
+    /** Soft Depth Modern UI: Tactile spatial elevation, recessed slider wells, satin ceramic surfaces. */
+    SOFT_DEPTH(8);
 
     companion object {
         fun fromId(id: Int): ZeroOneQsPreset = entries.firstOrNull { it.id == id } ?: DEFAULT
@@ -152,6 +161,20 @@ data class ZeroOneCcStyleSpec(
     val footerDotActive: Color,
     val footerDotInactive: Color,
     val footerIconTint: Color,
+    // Expressive & Soft Depth extensions (backwards-compatible defaults for classic presets)
+    val heroActiveCorner: Dp = heroPillCorner,
+    val heroIconActiveCorner: Dp = 22.dp,
+    val tileActiveCorner: Dp? = null,
+    val tileInactiveCorner: Dp? = null,
+    val volumeSliderFillBg: Color = sliderFillBg,
+    val volumeSliderFillBrush: Brush? = sliderFillBrush,
+    val sliderFillInset: Dp = 0.dp,
+    val sliderFillTopCorner: Dp = 0.dp,
+    val useWavyMediaProgress: Boolean = false,
+    val cardShadowElevation: Dp = 0.dp,
+    val cardAmbientShadowColor: Color = Color.Black,
+    val activeTileShadowColor: Color = Color.Transparent,
+    val footerEditCorner: Dp = 99.dp,
 )
 
 /** Resolves the complete visual tokens for [preset], adapting cleanly to dark and light themes. */
@@ -189,7 +212,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderCorner = 29.dp,
                 sliderWidth = 58.dp,
                 tileShape = CircleShape,
-                tileSize = 56.dp,
+                tileSize = 66.dp,
                 bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -282,7 +305,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderCorner = 27.dp,
                 sliderWidth = 58.dp,
                 tileShape = CircleShape,
-                tileSize = 54.dp,
+                tileSize = 64.dp,
                 bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -356,7 +379,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderCorner = 22.dp,
                 sliderWidth = 56.dp,
                 tileShape = CircleShape,
-                tileSize = 56.dp,
+                tileSize = 66.dp,
                 bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -447,7 +470,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderCorner = 30.dp,
                 sliderWidth = 60.dp,
                 tileShape = CircleShape,
-                tileSize = 58.dp,
+                tileSize = 66.dp,
                 bentoHeight = 174.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -528,8 +551,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 mediaCorner = 24.dp,
                 sliderCorner = 25.dp,
                 sliderWidth = 58.dp,
-                tileShape = RoundedCornerShape(18.dp),
-                tileSize = 54.dp,
+                tileShape = RoundedCornerShape(21.dp),
+                tileSize = 64.dp,
                 bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -583,6 +606,359 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 footerDotActive = scheme.primary,
                 footerDotInactive = if (isDark) Color.White.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.24f),
                 footerIconTint = if (isDark) Color.White else Color(0xFF161A20),
+            )
+        }
+
+        ZeroOneQsPreset.ZEROONE_PRISM -> {
+            // ZeroOne Prism (#6): Smoked Obsidian (dark) / Frosted Porcelain (light) prism glass
+            // with diagonal specular rims, Circle->Luminous Monet Squircle spring morph, and
+            // Solar Glow (Brightness) + Acoustic Glow (Volume) slender 56dp vertical sliders.
+            val obsidianBg =
+                if (isDark) Color(0xFF0B0E16).copy(alpha = 0.80f)
+                else Color.White.copy(alpha = 0.74f)
+            val prismAccentTop = lerp(scheme.primary, Color(0xFF80B8FF), 0.35f)
+            val prismAccentBottom = lerp(scheme.primary, Color(0xFF4A82F5), 0.40f)
+            val prismActiveBrush = Brush.linearGradient(listOf(prismAccentTop, prismAccentBottom))
+            val prismHeroActiveBrush =
+                if (isDark) {
+                    Brush.horizontalGradient(
+                        listOf(
+                            prismAccentBottom.copy(alpha = 0.36f),
+                            Color(0xFF0C101A).copy(alpha = 0.86f),
+                        )
+                    )
+                } else {
+                    Brush.horizontalGradient(
+                        listOf(
+                            lerp(Color(0xFFDBEAFE), scheme.primaryContainer, 0.45f).copy(alpha = 0.94f),
+                            Color.White.copy(alpha = 0.88f),
+                        )
+                    )
+                }
+            val prismRim = ZeroOneBorderSpec(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    if (isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.32f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.16f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.94f),
+                            Color.White.copy(alpha = 0.36f),
+                            Color.White.copy(alpha = 0.72f),
+                        )
+                    }
+                ),
+            )
+            val prismActiveRim = ZeroOneBorderSpec(
+                width = 1.15.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        prismAccentTop.copy(alpha = if (isDark) 0.58f else 0.44f),
+                        Color.White.copy(alpha = if (isDark) 0.14f else 0.30f),
+                    )
+                ),
+            )
+            val solarFillBrush = Brush.verticalGradient(listOf(Color(0xFFFFF9E6), Color(0xFFFFD970)))
+            val acousticFillBrush = Brush.verticalGradient(listOf(Color(0xFFF5FAFF), Color(0xFF96D0FF)))
+            val onPrismActive = if (isDark) Color(0xFF06101F) else Color.White
+
+            ZeroOneCcStyleSpec(
+                preset = preset,
+                heroPillCorner = 30.dp,
+                heroActiveCorner = 30.dp,
+                heroIconActiveCorner = 15.dp,
+                mediaCorner = 28.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
+                tileShape = CircleShape,
+                tileActiveCorner = 22.dp,
+                tileInactiveCorner = 33.dp,
+                tileSize = 66.dp,
+                bentoHeight = 174.dp,
+                gridColumns = 4,
+                gridRowsWithLabels = 3,
+                gridRowsIconOnly = 4,
+                heroUsesIconDisc = true,
+                heroActiveBg = obsidianBg,
+                heroActiveBrush = prismHeroActiveBrush,
+                heroInactiveBg = obsidianBg,
+                heroInactiveBrush = null,
+                heroActiveBorder = prismActiveRim,
+                heroInactiveBorder = prismRim,
+                heroIconDiscActiveBg = prismAccentBottom,
+                heroIconDiscInactiveBg =
+                    if (isDark) Color.White.copy(alpha = 0.11f)
+                    else Color(0xFF0F172A).copy(alpha = 0.08f),
+                heroIconActiveTint = onPrismActive,
+                heroIconInactiveTint = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                heroTitleActive = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                heroTitleInactive = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+                heroSubtitleActive =
+                    if (isDark) lerp(prismAccentTop, Color.White, 0.20f)
+                    else lerp(scheme.primary, Color(0xFF2563EB), 0.40f),
+                heroSubtitleInactive = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                mediaCardBg = obsidianBg,
+                mediaCardBrush = null,
+                mediaCardBorder = prismRim,
+                mediaContentPrimary = if (isDark) Color.White else Color(0xFF0F172A),
+                mediaContentSecondary = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                mediaAccentTint = if (isDark) Color.White else prismAccentBottom,
+                sliderTrackBg =
+                    if (isDark) Color(0xFF0B0E16).copy(alpha = 0.84f)
+                    else Color(0xFF1E293B).copy(alpha = 0.14f),
+                sliderTrackBrush = null,
+                sliderFillBg = Color(0xFFFFE599),
+                sliderFillBrush = solarFillBrush,
+                volumeSliderFillBg = Color(0xFFBAE0FF),
+                volumeSliderFillBrush = acousticFillBrush,
+                sliderBorder = prismRim,
+                brightnessIconOnFill = Color(0xFFB45309),
+                brightnessIconOnTrack = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
+                volumeIconOnFill = Color(0xFF0F172A),
+                volumeIconOnTrack = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                sliderIconBadgeBg = null,
+                tileActiveBg = prismAccentBottom,
+                tileActiveBrush = prismActiveBrush,
+                tileInactiveBg = obsidianBg,
+                tileInactiveBrush = null,
+                tileUnavailableBg = obsidianBg.copy(alpha = 0.45f),
+                tileActiveIcon = onPrismActive,
+                tileInactiveIcon = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.30f),
+                tileActiveBorder = prismActiveRim,
+                tileInactiveBorder = prismRim,
+                tileLabelColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                footerPillBg = obsidianBg,
+                footerPillBorder = prismRim,
+                footerDotActive = if (isDark) Color.White else prismAccentBottom,
+                footerDotInactive = if (isDark) Color.White.copy(alpha = 0.34f) else Color(0xFF0F172A).copy(alpha = 0.26f),
+                footerIconTint = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+                footerEditCorner = 99.dp,
+            )
+        }
+
+        ZeroOneQsPreset.M3_EXPRESSIVE -> {
+            // Material 3 Expressive (#7): Rich Monet tonal surfaces (no translucent glass),
+            // bold Hero pill->squircle shift, Primary (Brightness) + Tertiary (Volume) tonal
+            // squircle sliders, wavy media scrubber, and Circle->16dp Expressive Squircle tiles.
+            val tonalSurface =
+                if (isDark) scheme.surfaceContainerHigh
+                else scheme.surfaceContainerLowest
+            val sliderTrackTonal =
+                if (isDark) scheme.surfaceContainerHigh
+                else scheme.surfaceContainerHighest
+            val editBorder = ZeroOneBorderSpec(
+                width = 1.dp,
+                brush = SolidColor(scheme.primary.copy(alpha = 0.38f)),
+            )
+
+            ZeroOneCcStyleSpec(
+                preset = preset,
+                heroPillCorner = 34.dp,
+                heroActiveCorner = 20.dp,
+                heroIconActiveCorner = 14.dp,
+                mediaCorner = 30.dp,
+                sliderCorner = 22.dp,
+                sliderWidth = 56.dp,
+                sliderFillTopCorner = 14.dp,
+                tileShape = CircleShape,
+                tileActiveCorner = 18.dp,
+                tileInactiveCorner = 33.dp,
+                tileSize = 66.dp,
+                bentoHeight = 174.dp,
+                gridColumns = 4,
+                gridRowsWithLabels = 3,
+                gridRowsIconOnly = 4,
+                heroUsesIconDisc = true,
+                heroActiveBg = scheme.primary,
+                heroActiveBrush = null,
+                heroInactiveBg = tonalSurface,
+                heroInactiveBrush = null,
+                heroActiveBorder = null,
+                heroInactiveBorder = null,
+                heroIconDiscActiveBg = scheme.primaryContainer,
+                heroIconDiscInactiveBg = scheme.surfaceContainerHighest,
+                heroIconActiveTint = scheme.onPrimaryContainer,
+                heroIconInactiveTint = scheme.onSurface,
+                heroTitleActive = scheme.onPrimary,
+                heroTitleInactive = scheme.onSurface,
+                heroSubtitleActive = scheme.onPrimary.copy(alpha = 0.84f),
+                heroSubtitleInactive = scheme.onSurfaceVariant,
+                mediaCardBg = tonalSurface,
+                mediaCardBrush = null,
+                mediaCardBorder = null,
+                mediaContentPrimary = scheme.onSurface,
+                mediaContentSecondary = scheme.onSurfaceVariant,
+                mediaAccentTint = scheme.primary,
+                useWavyMediaProgress = true,
+                sliderTrackBg = sliderTrackTonal,
+                sliderTrackBrush = null,
+                sliderFillBg = scheme.primary,
+                sliderFillBrush = null,
+                volumeSliderFillBg = scheme.tertiary,
+                volumeSliderFillBrush = null,
+                sliderBorder = null,
+                brightnessIconOnFill = scheme.onPrimary,
+                brightnessIconOnTrack = scheme.onSurface,
+                volumeIconOnFill = scheme.onTertiary,
+                volumeIconOnTrack = scheme.onSurface,
+                sliderIconBadgeBg = null,
+                tileActiveBg = scheme.primary,
+                tileActiveBrush = null,
+                tileInactiveBg = tonalSurface,
+                tileInactiveBrush = null,
+                tileUnavailableBg = tonalSurface.copy(alpha = 0.48f),
+                tileActiveIcon = scheme.onPrimary,
+                tileInactiveIcon = scheme.onSurface,
+                tileUnavailableIcon = scheme.onSurfaceVariant.copy(alpha = 0.36f),
+                tileActiveBorder = null,
+                tileInactiveBorder = null,
+                tileLabelColor = scheme.onSurface,
+                footerPillBg = if (isDark) scheme.surfaceContainerHighest else scheme.primaryContainer,
+                footerPillBorder = editBorder,
+                footerDotActive = scheme.primary,
+                footerDotInactive = scheme.onSurfaceVariant.copy(alpha = 0.34f),
+                footerIconTint = if (isDark) scheme.onSurface else scheme.onPrimaryContainer,
+                footerEditCorner = 13.dp,
+            )
+        }
+
+        ZeroOneQsPreset.SOFT_DEPTH -> {
+            // Soft Depth Modern UI (#8): Tactile spatial elevation — Velvet Slate (dark) &
+            // Ceramic Cloud (light) with top-light falloff gradients, hairline top specular bevel,
+            // hardware-accelerated soft ambient shadow, recessed slider wells with 4dp floating
+            // ceramic fill pills, and elevated 23dp satin squircle tiles.
+            val softSurfaceBg = if (isDark) Color(0xFF1D2331) else Color(0xFFF9FBFE)
+            val softSurfaceBrush = Brush.verticalGradient(
+                if (isDark) listOf(Color(0xFF252D3D), Color(0xFF171C28))
+                else listOf(Color(0xFFFFFFFF), Color(0xFFF1F5FB))
+            )
+            val softWellBrush = Brush.verticalGradient(
+                if (isDark) listOf(Color(0xFF0A0E16), Color(0xFF161C28))
+                else listOf(Color(0xFFD2DDEB), Color(0xFFE3EBF5))
+            )
+            val softRim = ZeroOneBorderSpec(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    if (isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.04f),
+                            Color.Black.copy(alpha = 0.28f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.98f),
+                            Color.White.copy(alpha = 0.30f),
+                            Color(0xFFCBD5E1).copy(alpha = 0.50f),
+                        )
+                    }
+                ),
+            )
+            val satinTop = lerp(Color(0xFF7DD3FC), scheme.primary, 0.28f)
+            val satinBottom = lerp(Color(0xFF3B82F6), scheme.primary, 0.35f)
+            val satinActiveBrush = Brush.linearGradient(listOf(satinTop, satinBottom))
+            val softActiveRim = ZeroOneBorderSpec(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isDark) 0.36f else 0.72f),
+                        satinBottom.copy(alpha = 0.25f),
+                    )
+                ),
+            )
+            val softHeroActiveRim = ZeroOneBorderSpec(
+                width = 1.1.dp,
+                brush = SolidColor(satinTop.copy(alpha = if (isDark) 0.38f else 0.32f)),
+            )
+            val brightCeramicBrush = Brush.verticalGradient(
+                if (isDark) listOf(Color(0xFFFFFFFF), Color(0xFFFDE68A))
+                else listOf(Color(0xFFFFFFFF), Color(0xFFF3F6FC))
+            )
+            val volCeramicBrush = Brush.verticalGradient(
+                if (isDark) listOf(Color(0xFFFFFFFF), Color(0xFFBAE6FD))
+                else listOf(Color(0xFFFFFFFF), Color(0xFFF3F6FC))
+            )
+            val onSatin = if (isDark) Color(0xFF082F49) else Color.White
+
+            ZeroOneCcStyleSpec(
+                preset = preset,
+                heroPillCorner = 26.dp,
+                heroActiveCorner = 26.dp,
+                heroIconActiveCorner = 16.dp,
+                mediaCorner = 28.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
+                sliderFillInset = 4.dp,
+                tileShape = RoundedCornerShape(23.dp),
+                tileSize = 66.dp,
+                bentoHeight = 174.dp,
+                gridColumns = 4,
+                gridRowsWithLabels = 3,
+                gridRowsIconOnly = 4,
+                heroUsesIconDisc = true,
+                heroActiveBg = softSurfaceBg,
+                heroActiveBrush = softSurfaceBrush,
+                heroInactiveBg = softSurfaceBg,
+                heroInactiveBrush = softSurfaceBrush,
+                heroActiveBorder = softHeroActiveRim,
+                heroInactiveBorder = softRim,
+                heroIconDiscActiveBg = satinBottom,
+                heroIconDiscInactiveBg = if (isDark) Color(0xFF0D121B) else Color(0xFFD8E2EF),
+                heroIconActiveTint = onSatin,
+                heroIconInactiveTint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                heroTitleActive = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                heroTitleInactive = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+                heroSubtitleActive = if (isDark) satinTop else Color(0xFF2563EB),
+                heroSubtitleInactive = if (isDark) Color(0xFF64748B) else Color(0xFF64748B),
+                mediaCardBg = softSurfaceBg,
+                mediaCardBrush = softSurfaceBrush,
+                mediaCardBorder = softRim,
+                mediaContentPrimary = if (isDark) Color.White else Color(0xFF0F172A),
+                mediaContentSecondary = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                mediaAccentTint = if (isDark) Color.White else Color(0xFF2563EB),
+                sliderTrackBg = if (isDark) Color(0xFF0E131D) else Color(0xFFD9E3F0),
+                sliderTrackBrush = softWellBrush,
+                sliderFillBg = Color.White,
+                sliderFillBrush = brightCeramicBrush,
+                volumeSliderFillBg = Color.White,
+                volumeSliderFillBrush = volCeramicBrush,
+                sliderBorder = ZeroOneBorderSpec(
+                    width = 0.85.dp,
+                    brush = SolidColor(
+                        if (isDark) Color.White.copy(alpha = 0.08f)
+                        else Color.White.copy(alpha = 0.72f)
+                    ),
+                ),
+                brightnessIconOnFill = if (isDark) Color(0xFF92400E) else Color(0xFFD97706),
+                brightnessIconOnTrack = if (isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
+                volumeIconOnFill = if (isDark) Color(0xFF0F172A) else Color(0xFF2563EB),
+                volumeIconOnTrack = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                sliderIconBadgeBg = null,
+                tileActiveBg = satinBottom,
+                tileActiveBrush = satinActiveBrush,
+                tileInactiveBg = softSurfaceBg,
+                tileInactiveBrush = softSurfaceBrush,
+                tileUnavailableBg = softSurfaceBg.copy(alpha = 0.48f),
+                tileActiveIcon = onSatin,
+                tileInactiveIcon = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.28f),
+                tileActiveBorder = softActiveRim,
+                tileInactiveBorder = softRim,
+                tileLabelColor = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                footerPillBg = softSurfaceBg,
+                footerPillBorder = softRim,
+                footerDotActive = if (isDark) satinTop else Color(0xFF2563EB),
+                footerDotInactive = if (isDark) Color.White.copy(alpha = 0.28f) else Color(0xFF64748B).copy(alpha = 0.40f),
+                footerIconTint = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                cardShadowElevation = if (isDark) 7.dp else 5.dp,
+                cardAmbientShadowColor = if (isDark) Color(0xFF020409) else Color(0xFF1E293B),
+                activeTileShadowColor = satinBottom,
+                footerEditCorner = 99.dp,
             )
         }
 
@@ -723,4 +1099,7 @@ fun zeroOneHorizontalSliderCorner(preset: ZeroOneQsPreset): Dp? =
         ZeroOneQsPreset.HYPER_OS -> 18.dp
         ZeroOneQsPreset.IOS_GLASS -> 26.dp
         ZeroOneQsPreset.ORIGIN_OS -> 20.dp
+        ZeroOneQsPreset.ZEROONE_PRISM -> 26.dp
+        ZeroOneQsPreset.M3_EXPRESSIVE -> 20.dp
+        ZeroOneQsPreset.SOFT_DEPTH -> 26.dp
     }

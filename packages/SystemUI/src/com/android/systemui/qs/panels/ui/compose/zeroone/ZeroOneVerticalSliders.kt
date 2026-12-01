@@ -174,6 +174,7 @@ fun ZeroOneVerticalBrightnessSlider(
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
         isDragging = isDragging,
+        isVolume = false,
         spec = spec,
         iconRes = iconRes,
         iconTint = iconColor,
@@ -337,6 +338,7 @@ private fun ZeroOneVerticalVolumeSliderVm(
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
         isDragging = isDragging,
+        isVolume = true,
         spec = spec,
         iconRes = iconRes,
         iconTint = iconColor,
@@ -444,6 +446,7 @@ private fun ZeroOneVerticalVolumeSliderFallback(
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
         isDragging = isDragging,
+        isVolume = true,
         spec = spec,
         iconRes = volumeIconForFraction(displayFraction),
         iconTint = iconColor,
@@ -498,6 +501,7 @@ private fun ZeroOneVerticalCapsuleSlider(
     autoIndicatorActive: Boolean,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    isVolume: Boolean = false,
     onDragStart: (Float) -> Unit,
     onDragFraction: (Float) -> Unit,
     onDragEnd: () -> Unit,
@@ -596,31 +600,64 @@ private fun ZeroOneVerticalCapsuleSlider(
                 }
     ) {
         // Active bottom-up fill clipped smoothly inside the slender capsule
+        val fillBrush = if (isVolume) spec.volumeSliderFillBrush else spec.sliderFillBrush
+        val fillColor = if (isVolume) spec.volumeSliderFillBg else spec.sliderFillBg
+        val inset = spec.sliderFillInset
+        val fillShape =
+            when {
+                inset > 0.dp -> RoundedCornerShape((spec.sliderCorner - inset).coerceAtLeast(10.dp))
+                spec.sliderFillTopCorner > 0.dp ->
+                    RoundedCornerShape(
+                        topStart = spec.sliderFillTopCorner,
+                        topEnd = spec.sliderFillTopCorner,
+                    )
+                else -> RoundedCornerShape(0.dp)
+            }
+        val grabColor =
+            if (spec.preset == ZeroOneQsPreset.M3_EXPRESSIVE) {
+                iconTint.copy(alpha = grabBarAlpha * 1.15f)
+            } else {
+                Color(0xFF14161A).copy(alpha = grabBarAlpha)
+            }
+
         Box(
             modifier =
-                Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(fraction.coerceIn(0f, 1f))
-                    .then(
-                        if (spec.sliderFillBrush != null) {
-                            Modifier.background(spec.sliderFillBrush)
-                        } else {
-                            Modifier.background(spec.sliderFillBg)
-                        }
-                    )
+                Modifier.fillMaxSize()
+                    .thenIf(inset > 0.dp) { Modifier.padding(inset) }
         ) {
-            // Subtle tactile waterline grab-bar just below the top of the fill
-            if (grabBarAlpha > 0.01f) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 7.dp)
-                            .width(18.dp)
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF14161A).copy(alpha = grabBarAlpha))
-                )
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                        .clip(fillShape)
+                        .then(
+                            if (fillBrush != null) {
+                                Modifier.background(fillBrush, fillShape)
+                            } else {
+                                Modifier.background(fillColor, fillShape)
+                            }
+                        )
+            ) {
+                // Subtle tactile waterline grab-bar just below the top of the fill
+                if (grabBarAlpha > 0.01f) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 7.dp)
+                                .width(
+                                    if (spec.preset == ZeroOneQsPreset.M3_EXPRESSIVE) 22.dp
+                                    else 18.dp
+                                )
+                                .height(
+                                    if (spec.preset == ZeroOneQsPreset.M3_EXPRESSIVE) 3.5.dp
+                                    else 3.dp
+                                )
+                                .clip(CircleShape)
+                                .background(grabColor)
+                    )
+                }
             }
         }
 
@@ -653,8 +690,11 @@ private fun ZeroOneVerticalCapsuleSlider(
         ) {
             val pct = (fraction * 100f).roundToInt().coerceIn(0, 100)
             val pctColor =
-                if (fraction > 0.84f) Color(0xFF14161A).copy(alpha = 0.82f)
-                else Color.White.copy(alpha = 0.88f)
+                if (fraction > 0.84f) iconTint.copy(alpha = 0.88f)
+                else {
+                    if (isVolume) spec.volumeIconOnTrack.copy(alpha = 0.90f)
+                    else spec.brightnessIconOnTrack.copy(alpha = 0.90f)
+                }
             BasicText(
                 text = "$pct%",
                 style =

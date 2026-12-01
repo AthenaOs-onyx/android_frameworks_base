@@ -23,7 +23,9 @@ import android.view.KeyEvent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,15 +67,23 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -82,8 +93,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.core.graphics.drawable.toBitmap
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
@@ -283,51 +297,61 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     }
             }
 
-            HorizontalPager(
-                state = pagerState,
+            BoxWithConstraints(
                 modifier =
-                    Modifier.fillMaxWidth().dualShadePart(rank = 2.4f, key = "zo_cc_tile_pager"),
-                pageSpacing = 12.dp,
-                beyondViewportPageCount = 1,
-                verticalAlignment = Alignment.Top,
-            ) { pageIndex ->
-                val pageTiles = pages.getOrElse(pageIndex) { emptyList() }
-                val tileRows = remember(pageTiles, spec.gridColumns) {
-                    pageTiles.chunked(spec.gridColumns)
-                }
-                Column(
+                    Modifier.fillMaxWidth().dualShadePart(rank = 2.4f, key = "zo_cc_tile_pager")
+            ) {
+                val cols = spec.gridColumns.coerceAtLeast(1)
+                val maxPerTile = ((maxWidth - (12.dp * (cols - 1))) / cols).coerceAtLeast(52.dp)
+                val effectiveTileSize = spec.tileSize.coerceAtMost(maxPerTile)
+
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 14.dp),
-                ) {
-                    tileRows.forEach { rowTiles ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            rowTiles.forEach { tile ->
-                                val itemMod = Modifier.weight(1f)
-                                if (useSharedElements) {
-                                    Element(tile.spec.toElementKey(), itemMod) {
+                    pageSpacing = 12.dp,
+                    beyondViewportPageCount = 1,
+                    verticalAlignment = Alignment.Top,
+                ) { pageIndex ->
+                    val pageTiles = pages.getOrElse(pageIndex) { emptyList() }
+                    val tileRows = remember(pageTiles, cols) {
+                        pageTiles.chunked(cols)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 14.dp),
+                    ) {
+                        tileRows.forEach { rowTiles ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                rowTiles.forEach { tile ->
+                                    val itemMod = Modifier.width(effectiveTileSize)
+                                    if (useSharedElements) {
+                                        Element(tile.spec.toElementKey(), itemMod) {
+                                            ZeroOneControlCenterTile(
+                                                tile = tile,
+                                                spec = spec,
+                                                tileSize = effectiveTileSize,
+                                                showLabel = showLabels,
+                                                detailsViewModel = detailsViewModel,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    } else {
                                         ZeroOneControlCenterTile(
                                             tile = tile,
                                             spec = spec,
+                                            tileSize = effectiveTileSize,
                                             showLabel = showLabels,
                                             detailsViewModel = detailsViewModel,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = itemMod,
                                         )
                                     }
-                                } else {
-                                    ZeroOneControlCenterTile(
-                                        tile = tile,
-                                        spec = spec,
-                                        showLabel = showLabels,
-                                        detailsViewModel = detailsViewModel,
-                                        modifier = itemMod,
-                                    )
                                 }
-                            }
-                            repeat(spec.gridColumns - rowTiles.size) {
-                                Spacer(Modifier.weight(1f))
+                                repeat(cols - rowTiles.size) {
+                                    Spacer(Modifier.width(effectiveTileSize))
+                                }
                             }
                         }
                     }
@@ -374,7 +398,19 @@ private fun ZeroOneHeroConnectivityPill(
     val isActive = uiState.visualState == STATE_ACTIVE
     val isDualTarget = uiState.handlesToggleClick
     val isClickable = uiState.handlesMainClick
-    val shape = RoundedCornerShape(spec.heroPillCorner)
+    val heroCorner by
+        animateDpAsState(
+            targetValue = if (isActive) spec.heroActiveCorner else spec.heroPillCorner,
+            animationSpec = spring(dampingRatio = 0.70f, stiffness = 420f),
+            label = "HeroPillCorner",
+        )
+    val heroIconCorner by
+        animateDpAsState(
+            targetValue = if (isActive) spec.heroIconActiveCorner else 22.dp,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f),
+            label = "HeroIconCorner",
+        )
+    val shape = RoundedCornerShape(heroCorner)
     val interactionSource = remember { MutableInteractionSource() }
 
     val targetBg = if (isActive) spec.heroActiveBg else spec.heroInactiveBg
@@ -409,6 +445,14 @@ private fun ZeroOneHeroConnectivityPill(
         modifier =
             modifier
                 .height(68.dp)
+                .thenIf(spec.cardShadowElevation > 0.dp) {
+                    Modifier.shadow(
+                        elevation = spec.cardShadowElevation,
+                        shape = shape,
+                        ambientColor = spec.cardAmbientShadowColor,
+                        spotColor = spec.cardAmbientShadowColor,
+                    )
+                }
                 .dualShadePress(interactionSource)
                 .dualShadeControlGesture()
                 .clip(shape)
@@ -459,11 +503,12 @@ private fun ZeroOneHeroConnectivityPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Left icon / toggle disc
+            // Left icon / toggle disc (morphs circle -> squircle when preset requests it)
+            val iconBadgeShape = RoundedCornerShape(heroIconCorner)
             val iconModifier =
                 if (spec.heroUsesIconDisc || isDualTarget) {
                     Modifier.size(44.dp)
-                        .clip(CircleShape)
+                        .clip(iconBadgeShape)
                         .background(discBg)
                         .thenIf(isDualTarget) {
                             Modifier.combinedClickable(
@@ -538,6 +583,14 @@ private fun ZeroOneBentoMediaCard(
     Box(
         modifier =
             modifier
+                .thenIf(spec.cardShadowElevation > 0.dp) {
+                    Modifier.shadow(
+                        elevation = spec.cardShadowElevation,
+                        shape = shape,
+                        ambientColor = spec.cardAmbientShadowColor,
+                        spotColor = spec.cardAmbientShadowColor,
+                    )
+                }
                 .dualShadeControlGesture()
                 .clip(shape)
                 .then(
@@ -833,21 +886,14 @@ private fun ZeroOneLiveMediaCardPage(
                 ) {
                     val nav = card.navigation
                     if (nav is MediaNavigationViewModel.Showing) {
-                        Box(
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .height(3.dp)
-                                    .clip(CircleShape)
-                                    .background(primaryInk.copy(alpha = 0.22f))
-                        ) {
-                            Box(
-                                modifier =
-                                    Modifier.fillMaxWidth(nav.progress.coerceIn(0f, 1f))
-                                        .fillMaxHeight()
-                                        .clip(CircleShape)
-                                        .background(primaryInk.copy(alpha = 0.92f))
-                            )
-                        }
+                        ZeroOneMediaProgressBar(
+                            progress = nav.progress.coerceIn(0f, 1f),
+                            activeColor =
+                                if (spec.useWavyMediaProgress) Color(0xFFEADDFF)
+                                else primaryInk.copy(alpha = 0.92f),
+                            trackColor = primaryInk.copy(alpha = 0.24f),
+                            wavy = spec.useWavyMediaProgress,
+                        )
                     }
 
                     Row(
@@ -1112,21 +1158,14 @@ private fun ZeroOneLegacyOrIdleMediaCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (progress >= 0f) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .height(3.dp)
-                                .clip(CircleShape)
-                                .background(primaryInk.copy(alpha = 0.22f))
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier.fillMaxWidth(progress)
-                                    .fillMaxHeight()
-                                    .clip(CircleShape)
-                                    .background(primaryInk.copy(alpha = 0.92f))
-                        )
-                    }
+                    ZeroOneMediaProgressBar(
+                        progress = progress,
+                        activeColor =
+                            if (spec.useWavyMediaProgress) Color(0xFFEADDFF)
+                            else primaryInk.copy(alpha = 0.92f),
+                        trackColor = primaryInk.copy(alpha = 0.24f),
+                        wavy = spec.useWavyMediaProgress,
+                    )
                 }
 
                 Row(
@@ -1319,9 +1358,84 @@ private fun MediaTransportIconButton(
 }
 
 @Composable
+private fun ZeroOneMediaProgressBar(
+    progress: Float,
+    activeColor: Color,
+    trackColor: Color,
+    wavy: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    if (!wavy) {
+        Box(
+            modifier =
+                modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(trackColor)
+        ) {
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth(clamped)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(activeColor)
+            )
+        }
+        return
+    }
+
+    // M3 Expressive wavy squiggle progress bar + vertical pill playhead
+    Canvas(modifier = modifier.fillMaxWidth().height(12.dp)) {
+        val midY = size.height / 2f
+        val strokePx = 2.6.dp.toPx()
+        val ampPx = 2.6.dp.toPx()
+        val waveLenPx = 14.dp.toPx()
+        val endX = (size.width * clamped).coerceIn(0f, size.width)
+
+        if (endX > strokePx) {
+            val path = Path().apply {
+                moveTo(0f, midY)
+                var x = 0f
+                val step = 2f
+                while (x <= endX) {
+                    val phase = (x / waveLenPx) * (2.0 * PI)
+                    val y = midY + (sin(phase).toFloat() * ampPx)
+                    lineTo(x, y)
+                    x += step
+                }
+            }
+            drawPath(
+                path = path,
+                color = activeColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+        }
+
+        val trackStart = (endX + 5.dp.toPx()).coerceAtMost(size.width)
+        if (trackStart < size.width) {
+            drawLine(
+                color = trackColor,
+                start = Offset(trackStart, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        val headW = 3.2.dp.toPx()
+        val headH = size.height * 0.85f
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset((endX - headW / 2f).coerceIn(0f, size.width - headW), (size.height - headH) / 2f),
+            size = Size(headW, headH),
+            cornerRadius = CornerRadius(headW / 2f, headW / 2f),
+        )
+    }
+}
+
+@Composable
 private fun ZeroOneControlCenterTile(
     tile: TileViewModel,
     spec: ZeroOneCcStyleSpec,
+    tileSize: Dp,
     showLabel: Boolean,
     detailsViewModel: DetailsViewModel?,
     modifier: Modifier = Modifier,
@@ -1374,6 +1488,28 @@ private fun ZeroOneControlCenterTile(
             label = "CcTileIconTint",
         )
 
+    val resolvedShape =
+        if (spec.tileActiveCorner != null && spec.tileInactiveCorner != null) {
+            val animatedCorner by
+                animateDpAsState(
+                    targetValue =
+                        if (isActive) spec.tileActiveCorner
+                        else spec.tileInactiveCorner.coerceAtMost(tileSize / 2f),
+                    animationSpec = spring(dampingRatio = 0.66f, stiffness = 420f),
+                    label = "CcTileCornerMorph",
+                )
+            RoundedCornerShape(animatedCorner)
+        } else {
+            spec.tileShape
+        }
+
+    val shadowColor =
+        if (isActive && spec.activeTileShadowColor != Color.Transparent) {
+            spec.activeTileShadowColor
+        } else {
+            spec.cardAmbientShadowColor
+        }
+
     val expandable =
         if (dynamicTargetResolutionEnabled()) tile.expandable
         else remember { SysUiExpandable(mutableSetOf()) }
@@ -1386,18 +1522,26 @@ private fun ZeroOneControlCenterTile(
         Expandable(
             expandable = expandable,
             controller =
-                rememberExpandableController(color = { Color.Transparent }, shape = spec.tileShape),
+                rememberExpandableController(color = { Color.Transparent }, shape = resolvedShape),
             modifier =
-                Modifier.size(spec.tileSize)
+                Modifier.size(tileSize)
+                    .thenIf(spec.cardShadowElevation > 0.dp) {
+                        Modifier.shadow(
+                            elevation = spec.cardShadowElevation,
+                            shape = resolvedShape,
+                            ambientColor = shadowColor,
+                            spotColor = shadowColor,
+                        )
+                    }
                     .dualShadePress(interactionSource)
                     .dualShadeControlGesture()
-                    .clip(spec.tileShape)
+                    .clip(resolvedShape)
                     .then(
-                        if (bgBrush != null) Modifier.background(bgBrush, spec.tileShape)
-                        else Modifier.background(animatedBg, spec.tileShape)
+                        if (bgBrush != null) Modifier.background(bgBrush, resolvedShape)
+                        else Modifier.background(animatedBg, resolvedShape)
                     )
                     .thenIf(borderSpec != null) {
-                        Modifier.border(borderSpec!!.width, borderSpec.brush, spec.tileShape)
+                        Modifier.border(borderSpec!!.width, borderSpec.brush, resolvedShape)
                     },
             useModifierBasedImplementation = true,
         ) { exp ->
@@ -1460,7 +1604,7 @@ private fun ZeroOneControlCenterTile(
                 SmallTileContent(
                     iconProvider = { resolveTileIcon(icon) },
                     color = iconTint,
-                    size = { 23.dp },
+                    size = { 25.dp },
                 )
             }
         }
@@ -1472,13 +1616,13 @@ private fun ZeroOneControlCenterTile(
                     TextStyle(
                         color = spec.tileLabelColor,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         lineHeight = 13.sp,
                     ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
             )
         }
     }
@@ -1495,46 +1639,16 @@ private fun ZeroOneControlCenterFooter(
 ) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    val editLabel = stringResource(R.string.qs_edit_edit_tab)
+    val editShape = RoundedCornerShape(spec.footerEditCorner)
 
     Row(
-        modifier = modifier.height(40.dp),
+        modifier = modifier.height(38.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Left: Edit pill button (matches OxygenOS / HyperOS control center bottom bar)
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (showEditButton) {
-                Box(
-                    modifier =
-                        Modifier.size(36.dp)
-                            .clip(CircleShape)
-                            .background(spec.footerPillBg)
-                            .thenIf(spec.footerPillBorder != null) {
-                                Modifier.border(
-                                    spec.footerPillBorder!!.width,
-                                    spec.footerPillBorder.brush,
-                                    CircleShape,
-                                )
-                            }
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                                onEditClick()
-                            }
-                            .semantics {
-                                contentDescription = "Edit quick settings"
-                                role = Role.Button
-                            },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_edit),
-                        contentDescription = null,
-                        tint = spec.footerIconTint,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            }
-        }
+        // Left spacer balances the centered page dots
+        Spacer(Modifier.weight(1f))
 
         // Center: Animated capsule page dots pill
         if (pageCount > 1) {
@@ -1581,8 +1695,54 @@ private fun ZeroOneControlCenterFooter(
             }
         }
 
-        // Right spacer balances the centered dots
-        Spacer(Modifier.weight(1f))
+        // Right: Clean text-only "Edit" / "Ubah" pill button (no icon)
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            if (showEditButton) {
+                Box(
+                    modifier =
+                        Modifier.height(32.dp)
+                            .thenIf(spec.cardShadowElevation > 0.dp) {
+                                Modifier.shadow(
+                                    elevation = spec.cardShadowElevation * 0.7f,
+                                    shape = editShape,
+                                    ambientColor = spec.cardAmbientShadowColor,
+                                    spotColor = spec.cardAmbientShadowColor,
+                                )
+                            }
+                            .clip(editShape)
+                            .background(spec.footerPillBg, editShape)
+                            .thenIf(spec.footerPillBorder != null) {
+                                Modifier.border(
+                                    spec.footerPillBorder!!.width,
+                                    spec.footerPillBorder.brush,
+                                    editShape,
+                                )
+                            }
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                onEditClick()
+                            }
+                            .padding(horizontal = 15.dp)
+                            .semantics {
+                                contentDescription = editLabel
+                                role = Role.Button
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = editLabel,
+                        style =
+                            TextStyle(
+                                color = spec.footerIconTint,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.2.sp,
+                            ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
