@@ -10,13 +10,13 @@ import com.android.server.SystemService;
 
 import com.android.internal.util.derpfest.DeviceConfigUtils;
 
-public class DerpFestDeviceConfigService extends SystemService {
+public class ZeroOneDeviceConfigService extends SystemService {
 
-    private static final String TAG = "DerpFestDeviceConfigService";
+    private static final String TAG = "ZeroOneDeviceConfigService";
 
     private final Context mContext;
 
-    public DerpFestDeviceConfigService(Context context) {
+    public ZeroOneDeviceConfigService(Context context) {
         super(context);
         mContext = context;
     }

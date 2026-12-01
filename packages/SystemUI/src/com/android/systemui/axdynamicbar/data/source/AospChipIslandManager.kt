@@ -17,7 +17,7 @@
 package com.android.systemui.axdynamicbar.data.source
 
 import com.android.systemui.axdynamicbar.domain.AospChipAbsorptionPolicy
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarChipsRefiner
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarChipsRefiner
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.dagger.SysUISingleton
 import javax.inject.Inject
@@ -39,7 +39,7 @@ data class AospChipSnapshot(
 
 @SysUISingleton
 class AospChipIslandManager @Inject constructor(
-    private val refiner: AxDynamicBarChipsRefiner,
+    private val refiner: ZeroDynamicBarChipsRefiner,
     private val policy: AospChipAbsorptionPolicy,
 ) {
     val snapshot: Flow<AospChipSnapshot> =

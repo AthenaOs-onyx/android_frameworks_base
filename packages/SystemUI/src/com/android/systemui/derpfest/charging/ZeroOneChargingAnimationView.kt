@@ -27,7 +27,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-class DerpFestChargingAnimationView @JvmOverloads constructor(
+class ZeroOneChargingAnimationView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {

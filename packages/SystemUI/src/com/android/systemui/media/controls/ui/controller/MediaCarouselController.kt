@@ -79,7 +79,7 @@ import com.android.systemui.util.boundsOnScreen
 import com.android.systemui.util.concurrency.DelayableExecutor
 import com.android.systemui.util.settings.GlobalSettings
 import com.android.systemui.util.settings.SecureSettings
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
 import com.android.systemui.axdynamicbar.domain.allowsStockLockscreenMediaPlayer
 import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
 import com.android.systemui.util.time.SystemClock
@@ -549,7 +549,7 @@ constructor(
                     .observerFlow(UserHandle.USER_ALL, Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN)
                     .onStart { emit(Unit) },
                 secureSettings
-                    .observerFlow(UserHandle.USER_ALL, AxDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
+                    .observerFlow(UserHandle.USER_ALL, ZeroDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
                     .onStart { emit(Unit) },
             ) { _, _ -> }
                 .map { getMediaLockScreenSetting() }

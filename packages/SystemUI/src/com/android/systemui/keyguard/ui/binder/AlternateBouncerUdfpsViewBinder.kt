@@ -33,7 +33,7 @@ import com.android.systemui.keyguard.ui.view.DeviceEntryIconView
 import com.android.systemui.keyguard.ui.viewmodel.AlternateBouncerUdfpsIconViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
-import com.android.internal.util.derp.derpUtils
+import com.android.internal.util.derp.zeroUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +50,7 @@ object AlternateBouncerUdfpsViewBinder {
         val fgIconView = view.iconView
         val bgView = view.bgView
 
-        val packageInstalled = derpUtils.isPackageInstalled(
+        val packageInstalled = zeroUtils.isPackageInstalled(
             view.context, "org.derpfest.udfps.icons"
         )
 

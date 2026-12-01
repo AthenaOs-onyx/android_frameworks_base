@@ -29,7 +29,7 @@ import android.os.SystemClock
 import android.os.UserHandle
 import androidx.compose.runtime.snapshotFlow
 import com.android.systemui.ActivityIntentHelper
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon as UiIcon
 import com.android.systemui.dagger.SysUISingleton
@@ -96,7 +96,7 @@ constructor(
     private val activityIntentHelper: ActivityIntentHelper,
     private val lockscreenUserManager: NotificationLockscreenUserManager,
     private val keyguardStateController: KeyguardStateController,
-    private val axDynamicBarSettings: AxDynamicBarSettings,
+    private val axDynamicBarSettings: ZeroDynamicBarSettings,
 ) {
     private val isEnabled = MutableStateFlow(false)
     private val isDynamicIslandEnabled = MutableStateFlow(false)

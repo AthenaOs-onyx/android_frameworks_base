@@ -48,7 +48,7 @@ import dagger.Subcomponent;
         SystemUICoreStartableModule.class,
         SysUIUnfoldModule.class,
         WallpaperModule.class,
-        DerpStartableModule.class})
+        ZeroStartableModule.class})
 public interface ReferenceSysUIComponent extends SysUIComponent {
 
     /**

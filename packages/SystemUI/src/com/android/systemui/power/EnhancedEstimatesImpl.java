@@ -6,7 +6,7 @@ import android.net.Uri;
 import android.util.KeyValueListParser;
 import android.util.Log;
 
-import com.android.internal.util.derp.derpUtils;
+import com.android.internal.util.derp.zeroUtils;
 import com.android.settingslib.fuelgauge.Estimate;
 import com.android.settingslib.fuelgauge.EstimateKt;
 import com.android.settingslib.utils.PowerUtil;
@@ -48,7 +48,7 @@ public final class EnhancedEstimatesImpl implements EnhancedEstimates {
 
     @Override
     public boolean isHybridNotificationEnabled() {
-        if (!derpUtils.isPackageInstalled(mContext, TURBO_PACKAGE, false /* ignoreState */)) {
+        if (!zeroUtils.isPackageInstalled(mContext, TURBO_PACKAGE, false /* ignoreState */)) {
             return false;
         }
         updateFlags();

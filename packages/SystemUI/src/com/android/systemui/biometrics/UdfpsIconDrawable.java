@@ -34,7 +34,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.res.ResourcesCompat;
 
-import com.android.internal.util.derp.derpUtils;
+import com.android.internal.util.derp.zeroUtils;
 import com.android.systemui.res.R;
 
 /**
@@ -72,7 +72,7 @@ public abstract class UdfpsIconDrawable extends Drawable {
     }
 
     private void init() {
-        if (derpUtils.isPackageInstalled(mContext, udfpsResourcesPackage)) {
+        if (zeroUtils.isPackageInstalled(mContext, udfpsResourcesPackage)) {
             try {
                 PackageManager pm = mContext.getPackageManager();
                 udfpsRes = pm.getResourcesForApplication(udfpsResourcesPackage);

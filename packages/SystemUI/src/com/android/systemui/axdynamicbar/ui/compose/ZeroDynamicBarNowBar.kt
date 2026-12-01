@@ -69,8 +69,8 @@ import com.android.systemui.axdynamicbar.shared.statusBarDynamicChipFill
 import com.android.systemui.axdynamicbar.shared.iconKeyFor
 import com.android.systemui.axdynamicbar.shared.textKeyFor
 import com.android.systemui.axdynamicbar.shared.toScaledBitmap
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipState
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipState
+import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
 import kotlin.math.abs
 
 private val NowBarShape = ShapeXl
@@ -79,9 +79,9 @@ private val NowBarMaxWidth = 200.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AxDynamicBarNowBar(
-    state: AxDynamicBarChipState?,
-    viewModel: AxDynamicBarChipViewModel,
+fun ZeroDynamicBarNowBar(
+    state: ZeroDynamicBarChipState?,
+    viewModel: ZeroDynamicBarChipViewModel,
 ) {
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val motionScheme = MaterialTheme.motionScheme
@@ -260,7 +260,7 @@ private fun AlertPillContent(event: IslandEvent, contentColor: Color) {
 private fun EventPillContent(
     event: IslandEvent,
     contentColor: Color,
-    chipState: AxDynamicBarChipState,
+    chipState: ZeroDynamicBarChipState,
 ) {
     val motionScheme = MaterialTheme.motionScheme
 

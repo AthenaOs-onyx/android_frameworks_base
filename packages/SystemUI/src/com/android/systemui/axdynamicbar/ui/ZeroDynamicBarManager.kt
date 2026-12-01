@@ -5,11 +5,11 @@ import com.android.systemui.dagger.SysUISingleton
 import javax.inject.Inject
 
 @SysUISingleton
-class AxDynamicBarManager
+class ZeroDynamicBarManager
 @Inject
 constructor(
-    private val viewModel: AxDynamicBarChipViewModel,
-    private val expandedPanel: AxDynamicBarExpandedPanel,
+    private val viewModel: ZeroDynamicBarChipViewModel,
+    private val expandedPanel: ZeroDynamicBarExpandedPanel,
 ) : CoreStartable {
 
     override fun start() {

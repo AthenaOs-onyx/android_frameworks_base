@@ -23,7 +23,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 val Kosmos.axDynamicBarSettings by Fixture {
-    mock<AxDynamicBarSettings>().apply {
+    mock<ZeroDynamicBarSettings>().apply {
         whenever(this.areLyricsShowingOnLockscreen).thenReturn(MutableStateFlow(false))
     }
 }

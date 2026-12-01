@@ -61,9 +61,9 @@ import java.util.ArrayList;
  * Some custom utilities
  * @hide
  */
-public class derpUtils {
+public class zeroUtils {
 
-    private static final String TAG = "derpUtils";
+    private static final String TAG = "zeroUtils";
 
     /**
      * @hide

@@ -32,7 +32,7 @@ import android.util.Log;
 import java.util.Calendar;
 
 import com.android.systemui.res.R;
-import com.android.internal.util.derp.derpUtils;
+import com.android.internal.util.derp.zeroUtils;
 
 public class StaticHeaderProvider implements
         StatusBarHeaderMachine.IStatusBarHeaderProvider {
@@ -109,7 +109,7 @@ public class StaticHeaderProvider implements
         if (mRes == null || mPackageName == null) {
             return null;
         }
-        if (!derpUtils.isPackageInstalled(mContext, mPackageName)) {
+        if (!zeroUtils.isPackageInstalled(mContext, mPackageName)) {
             Log.w(TAG, "Header pack image " + mImage + " no longer available");
             mDrawable = null;
             mRes = null;

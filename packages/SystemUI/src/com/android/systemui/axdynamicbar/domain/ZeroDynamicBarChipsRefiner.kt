@@ -32,8 +32,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 
 @SysUISingleton
-class AxDynamicBarChipsRefiner @Inject constructor(
-    private val settings: AxDynamicBarSettings,
+class ZeroDynamicBarChipsRefiner @Inject constructor(
+    private val settings: ZeroDynamicBarSettings,
     private val policy: AospChipAbsorptionPolicy,
 ) : OngoingActivityChipsRefiner {
 

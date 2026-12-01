@@ -21,8 +21,8 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.LatencyTester
 import com.android.systemui.SliceBroadcastRelayHandler
 import com.android.systemui.accessibility.Magnification
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarChipsRefiner
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarManager
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarChipsRefiner
+import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarManager
 import com.android.systemui.back.domain.interactor.BackActionInteractor
 import com.android.systemui.biometrics.BiometricNotificationService
 import com.android.systemui.bouncer.domain.startable.BouncerStartable
@@ -344,10 +344,10 @@ abstract class SystemUICoreStartableModule {
 
     @Binds
     @IntoMap
-    @ClassKey(AxDynamicBarManager::class)
-    abstract fun bindAxDynamicBarManager(impl: AxDynamicBarManager): CoreStartable
+    @ClassKey(ZeroDynamicBarManager::class)
+    abstract fun bindZeroDynamicBarManager(impl: ZeroDynamicBarManager): CoreStartable
 
     @Binds
     @IntoSet
-    abstract fun bindDynamicBarChipsRefiner(impl: AxDynamicBarChipsRefiner): OngoingActivityChipsRefiner
+    abstract fun bindDynamicBarChipsRefiner(impl: ZeroDynamicBarChipsRefiner): OngoingActivityChipsRefiner
 }

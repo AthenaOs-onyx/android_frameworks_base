@@ -1,7 +1,7 @@
 package com.android.systemui.axdynamicbar.ui
 
 import com.android.systemui.animation.Expandable
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarInteractor
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import com.android.systemui.biometrics.AuthController
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class AxDynamicBarChipState(
+data class ZeroDynamicBarChipState(
     val event: IslandEvent,
     val eventCount: Int,
     val pinnedIndex: Int,
@@ -42,17 +42,17 @@ data class KeyguardBatteryInfo(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @SysUISingleton
-class AxDynamicBarChipViewModel
+class ZeroDynamicBarChipViewModel
 @Inject
 constructor(
     @Application private val applicationScope: CoroutineScope,
-    val interactor: AxDynamicBarInteractor,
+    val interactor: ZeroDynamicBarInteractor,
     batteryInteractor: BatteryInteractor,
     private val batteryController: BatteryController,
     authController: AuthController,
     udfpsOverlayInteractor: UdfpsOverlayInteractor,
-    val keyguardExpansion: AxDynamicBarKeyguardExpansion,
-    val statusBarExpansion: AxDynamicBarStatusBarExpansion,
+    val keyguardExpansion: ZeroDynamicBarKeyguardExpansion,
+    val statusBarExpansion: ZeroDynamicBarStatusBarExpansion,
     private val keyguardIndicationController: KeyguardIndicationController,
 ) {
     val isLowUdfps: StateFlow<Boolean> =
@@ -67,7 +67,7 @@ constructor(
             .distinctUntilChanged()
             .stateIn(applicationScope, SharingStarted.Eagerly, false)
 
-    val chipState: StateFlow<AxDynamicBarChipState?> =
+    val chipState: StateFlow<ZeroDynamicBarChipState?> =
         combine(
                 interactor.uiState,
                 interactor.isOnKeyguard,
@@ -98,7 +98,7 @@ constructor(
                         ?: filteredEvents.firstOrNull()
                         ?: alert
                         ?: return@combine null
-                AxDynamicBarChipState(
+                ZeroDynamicBarChipState(
                     event = topEvent,
                     eventCount = filteredEvents.filter { it !is IslandEvent.Notification }.size,
                     pinnedIndex = filteredEvents.indexOf(topEvent).coerceAtLeast(0),

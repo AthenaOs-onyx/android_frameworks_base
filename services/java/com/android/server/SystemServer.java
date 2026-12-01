@@ -156,7 +156,7 @@ import com.android.server.broadcastradio.BroadcastRadioService;
 import com.android.server.camera.CameraServiceProxy;
 import com.android.server.clipboard.ClipboardService;
 import com.android.server.derpfest.AttestationService;
-import com.android.server.derpfest.DerpFestDeviceConfigService;
+import com.android.server.derpfest.ZeroOneDeviceConfigService;
 import com.android.server.companion.CompanionDeviceManagerService;
 import com.android.server.companion.datatransfer.continuity.TaskContinuityManagerService;
 import com.android.server.companion.virtual.VirtualDeviceManagerService;
@@ -2926,9 +2926,9 @@ public final class SystemServer implements Dumpable {
             // AttestationService
             t.traceBegin("AttestationService");
             mSystemServiceManager.startService(AttestationService.class);
-            // DerpFestDeviceConfigService
+            // ZeroOneDeviceConfigService
             t.traceBegin("StartDerpFestDeviceConfigService");
-            mSystemServiceManager.startService(DerpFestDeviceConfigService.class);
+            mSystemServiceManager.startService(ZeroOneDeviceConfigService.class);
             t.traceEnd();
 
             if (context.getResources().getBoolean(R.bool.config_dozeAlwaysOnDisplayAvailable)) {

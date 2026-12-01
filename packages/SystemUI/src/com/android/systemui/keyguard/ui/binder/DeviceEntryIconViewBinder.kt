@@ -37,7 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
-import com.android.internal.util.derp.derpUtils
+import com.android.internal.util.derp.zeroUtils
 import com.android.systemui.Flags
 import com.android.systemui.Flags.enableLockscreenBlur
 import com.android.systemui.biometrics.UdfpsIconDrawable
@@ -97,7 +97,7 @@ object DeviceEntryIconViewBinder {
     ): DisposableHandle {
         val disposables = DisposableHandles()
 
-        val packageInstalled = derpUtils.isPackageInstalled(
+        val packageInstalled = zeroUtils.isPackageInstalled(
             view.context, "org.derpfest.udfps.icons"
         )
 

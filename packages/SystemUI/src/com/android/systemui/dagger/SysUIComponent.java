@@ -90,7 +90,7 @@ import javax.inject.Provider;
         SystemUIModule.class,
         SystemUICoreStartableModule.class,
         WallpaperModule.class,
-        DerpStartableModule.class})
+        ZeroStartableModule.class})
 public interface SysUIComponent {
 
     /**

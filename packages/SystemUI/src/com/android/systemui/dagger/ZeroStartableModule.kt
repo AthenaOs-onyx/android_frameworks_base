@@ -13,7 +13,7 @@ import dagger.multibindings.IntoMap
 
 /** DerpFest-specific [CoreStartable] bindings. */
 @Module
-abstract class DerpStartableModule {
+abstract class ZeroStartableModule {
     @Binds
     @IntoMap
     @ClassKey(NetworkSpeedController::class)

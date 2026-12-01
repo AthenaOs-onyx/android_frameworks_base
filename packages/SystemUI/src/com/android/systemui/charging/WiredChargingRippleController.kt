@@ -33,7 +33,7 @@ import com.android.internal.logging.UiEvent
 import com.android.internal.logging.UiEventLogger
 import com.android.settingslib.Utils
 import com.android.systemui.dagger.SysUISingleton
-import com.android.systemui.derpfest.charging.DerpFestChargingAnimationView
+import com.android.systemui.derpfest.charging.ZeroOneChargingAnimationView
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
@@ -201,7 +201,7 @@ constructor(
         if (chargingAnimStyle == 1) {
             startStockRipple()
         } else if (chargingAnimStyle >= 2) {
-            startDerpFestAnimation()
+            startZeroOneAnimation()
         }
     }
 
@@ -228,8 +228,8 @@ constructor(
         uiEventLogger.log(WiredChargingRippleEvent.CHARGING_RIPPLE_PLAYED)
     }
 
-    private fun startDerpFestAnimation() {
-        val animView = DerpFestChargingAnimationView(context)
+    private fun startZeroOneAnimation() {
+        val animView = ZeroOneChargingAnimationView(context)
         val params =
             WindowManager.LayoutParams().apply {
                 width = WindowManager.LayoutParams.MATCH_PARENT

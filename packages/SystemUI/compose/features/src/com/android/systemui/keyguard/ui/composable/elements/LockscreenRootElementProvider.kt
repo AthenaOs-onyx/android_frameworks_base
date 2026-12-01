@@ -34,7 +34,7 @@ import com.android.compose.animation.scene.BaseContentScope
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementContentScope
 import com.android.compose.modifiers.thenIf
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarKeyguardExpansion
+import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarKeyguardExpansion
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.keyguard.ui.composable.LockscreenTouchHandling
 import com.android.systemui.keyguard.ui.composable.modifier.burnInAware
@@ -75,7 +75,7 @@ constructor(
     private val keyguardClockViewModel: KeyguardClockViewModel,
     private val ambientBounds: LockscreenAmbientBounds,
     private val wallpaperFocalAreaRepository: WallpaperFocalAreaRepository,
-    private val keyguardExpansion: AxDynamicBarKeyguardExpansion,
+    private val keyguardExpansion: ZeroDynamicBarKeyguardExpansion,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy { listOf(RootElement()) }
 

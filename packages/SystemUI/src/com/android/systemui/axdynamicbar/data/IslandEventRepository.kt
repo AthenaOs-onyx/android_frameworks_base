@@ -9,7 +9,7 @@ import com.android.systemui.axdynamicbar.data.source.MediaIslandManager
 import com.android.systemui.axdynamicbar.data.source.NotificationIslandManager
 import com.android.systemui.axdynamicbar.data.source.SystemIslandManager
 import com.android.systemui.axdynamicbar.data.source.TorchIslandManager
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.dagger.SysUISingleton
 import javax.inject.Inject
@@ -32,7 +32,7 @@ constructor(
     val torch: TorchIslandManager,
     val biometric: BiometricIslandManager,
     val aospChip: AospChipIslandManager,
-    private val settings: AxDynamicBarSettings,
+    private val settings: ZeroDynamicBarSettings,
 ) {
     companion object {
         private const val TAG = "IslandEventRepository"

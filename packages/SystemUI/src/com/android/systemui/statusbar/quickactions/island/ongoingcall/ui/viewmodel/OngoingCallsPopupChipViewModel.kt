@@ -7,7 +7,7 @@ package com.android.systemui.statusbar.quickactions.island.ongoingcall.ui.viewmo
 
 import android.content.Context
 import androidx.compose.runtime.getValue
-import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
+import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarInteractor
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
@@ -33,7 +33,7 @@ class OngoingCallsPopupChipViewModel
 @AssistedInject
 constructor(
     @Application private val context: Context,
-    private val axDynamicBarInteractor: AxDynamicBarInteractor,
+    private val axDynamicBarInteractor: ZeroDynamicBarInteractor,
 ) : IslandChipViewModel, ExclusiveActivatable() {
     private val hydrator = Hydrator("OngoingCallsPopupChipViewModel.hydrator")
 

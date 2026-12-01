@@ -103,8 +103,8 @@ import com.android.systemui.scene.ui.view.WindowRootView
 import com.android.systemui.shade.ui.composable.VariableDayDate
 import com.android.systemui.statusbar.StatusBarAlwaysUseRegionSampling
 import com.android.systemui.axdynamicbar.model.IslandEvent
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
-import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarChip
+import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.compose.ZeroDynamicBarChip
 import com.android.systemui.statusbar.quickactions.island.ui.compose.CallMinWidth
 import com.android.systemui.statusbar.chips.ui.compose.OngoingActivityChips
 import com.android.systemui.statusbar.core.NewStatusBarIcons
@@ -183,7 +183,7 @@ constructor(
     private val keyguardStateController: KeyguardStateController,
     private val headsUpManager: HeadsUpManager,
     private val mediaHierarchyManager: MediaHierarchyManager,
-    private val axDynamicBarChipViewModel: AxDynamicBarChipViewModel,
+    private val axDynamicBarChipViewModel: ZeroDynamicBarChipViewModel,
     private val networkSpeedController: NetworkSpeedController,
 ) {
     fun create(root: ViewGroup, andThen: (ViewGroup) -> Unit): ComposeView {
@@ -254,7 +254,7 @@ fun StatusBarRoot(
     keyguardStateController: KeyguardStateController? = null,
     headsUpManager: HeadsUpManager? = null,
     mediaHierarchyManager: MediaHierarchyManager? = null,
-    axDynamicBarChipViewModel: AxDynamicBarChipViewModel,
+    axDynamicBarChipViewModel: ZeroDynamicBarChipViewModel,
     networkSpeedController: NetworkSpeedController? = null,
     onViewCreated: (ViewGroup) -> Unit,
     modifier: Modifier = Modifier,
@@ -547,7 +547,7 @@ private fun addStartSideComposable(
     statusBarViewModel: HomeStatusBarViewModel,
     iconViewStore: NotificationIconContainerViewBinder.IconViewStore?,
     appHandlesViewModel: AppHandlesViewModel,
-    axDynamicBarChipViewModel: AxDynamicBarChipViewModel,
+    axDynamicBarChipViewModel: ZeroDynamicBarChipViewModel,
     context: Context,
 ) {
     val startSideExceptHeadsUp =
@@ -676,7 +676,7 @@ private fun addStartSideComposable(
                     val dynamicBarMaxWidth =
                         if (callOnBar) maxOf(chipsMaxWidth, CallMinWidth)
                         else chipsMaxWidth.coerceAtLeast(25.dp)
-                    AxDynamicBarChip(
+                    ZeroDynamicBarChip(
                         viewModel = axDynamicBarChipViewModel,
                         modifier = Modifier.widthIn(max = dynamicBarMaxWidth),
                     )
