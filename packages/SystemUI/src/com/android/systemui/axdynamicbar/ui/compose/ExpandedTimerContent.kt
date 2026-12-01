@@ -85,21 +85,28 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
     }
     val progress = if (event.endTimeMs > 0L) remainingMs.toFloat() / totalMs else 0f
     val obsidian = LocalObsidianIsland.current
-    val accent = if (obsidian) ObsidianSky else style.accent
+    val accent = if (obsidian) ObsidianAmber else style.accent
 
     ExpandedCardLayout(
         accentColor = accent,
         iconBackground = !obsidian,
         icon = {
-            val ringSize = if (obsidian) 40.dp else 44.dp
-            Box(modifier = Modifier.size(ringSize), contentAlignment = Alignment.Center) {
+            val ringSize = 44.dp
+            Box(
+                modifier =
+                    Modifier
+                        .size(ringSize)
+                        .clip(CircleShape)
+                        .background(if (obsidian) accent.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
                 Canvas(Modifier.size(ringSize)) {
                     drawArc(
-                        color = accent.copy(alpha = if (obsidian) 0.22f else AlphaSubtle),
+                        color = accent.copy(alpha = if (obsidian) 0.24f else AlphaSubtle),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
                         topLeft = Offset.Zero,
                         size = Size(size.width, size.height),
                     )
@@ -108,31 +115,34 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
                         startAngle = -90f,
                         sweepAngle = 360f * progress.coerceIn(0f, 1f),
                         useCenter = false,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
                         topLeft = Offset.Zero,
                         size = Size(size.width, size.height),
                     )
                 }
-                style.icon?.let { Icon(it, null, tint = accent, modifier = Modifier.size(if (obsidian) 18.dp else 22.dp)) }
+                style.icon?.let { Icon(it, null, tint = accent, modifier = Modifier.size(18.dp)) }
             }
         },
         title = {
             Text(
                 event.label.ifEmpty { stringResource(style.labelRes) },
-                color = SubtleGray,
-                style = MaterialTheme.typography.labelSmall,
+                color = if (obsidian) androidx.compose.ui.graphics.Color(0xFFFDE68A) else SubtleGray,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = if (obsidian) FontWeight.SemiBold else FontWeight.Normal,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (event.endTimeMs > 0L) {
                 Text(
                     if (event.isPaused) stringResource(R.string.ax_dynamic_bar_paused) else formatCountdownLong(remainingMs),
-                    color = if (event.isPaused) SubtleGray else if (obsidian) ObsidianOnCard else accent,
+                    color = if (event.isPaused) SubtleGray else accent,
                     style =
                         if (obsidian) {
                             MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace,
                             )
                         } else {
@@ -151,11 +161,11 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
         trailing = {
             if (obsidian && event.actions.isEmpty()) {
                 CircleButton(
-                    color = DestructiveBg,
-                    size = 38.dp,
+                    color = ObsidianIconBtnBg,
+                    size = 36.dp,
                     onClick = { interactor.dismissEvent(event) },
                 ) {
-                    Icon(Icons.Filled.Close, null, tint = OnDestructiveText, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Close, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
                 }
             } else if (event.isPaused) {
                 StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)

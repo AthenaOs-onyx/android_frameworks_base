@@ -134,9 +134,9 @@ internal fun ChargingExpanded(event: IslandEvent.Charging) {
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(7.dp)
+                        .height(8.dp)
                         .clip(ShapeChip)
-                        .background(Color.White.copy(alpha = 0.10f)),
+                        .background(Color.White.copy(alpha = 0.12f)),
             ) {
                 Box(
                     modifier =
@@ -146,7 +146,11 @@ internal fun ChargingExpanded(event: IslandEvent.Charging) {
                             .clip(ShapeChip)
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(emerald.copy(alpha = 0.85f), emerald)
+                                    if (event.isPowerSave) {
+                                        listOf(Color(0xFFF59E0B), ObsidianAmber)
+                                    } else {
+                                        listOf(Color(0xFF22C55E), Color(0xFF86EFAC))
+                                    }
                                 )
                             ),
                 )
@@ -190,6 +194,40 @@ internal fun ChargingExpanded(event: IslandEvent.Charging) {
 }
 
 @Composable
+private fun ObsidianBudPill(
+    label: String,
+    level: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.60f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Text(
+            text = "$level%",
+            color = color,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 internal fun BluetoothExpanded(event: IslandEvent.Bluetooth, interactor: IslandActions) {
     val artwork = event.deviceImage
     val earbuds =
@@ -212,6 +250,117 @@ internal fun BluetoothExpanded(event: IslandEvent.Bluetooth, interactor: IslandA
             },
         )
     val showSingleBattery = earbuds.isEmpty() && event.caseBatteryLevel == null
+    if (LocalObsidianIsland.current) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(ObsidianAccent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val image = artwork ?: event.deviceIcon
+                    if (image != null) {
+                        Image(
+                            bitmap = image.toScaledBitmap(28.dp),
+                            contentDescription =
+                                event.deviceTypeLabel.ifEmpty {
+                                    stringResource(R.string.ax_dynamic_bar_bluetooth_device)
+                                },
+                            modifier = Modifier.size(28.dp),
+                        )
+                    } else {
+                        Icon(
+                            Icons.Filled.Bluetooth,
+                            contentDescription = null,
+                            tint = Color(0xFF93C5FD),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = event.deviceName,
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = event.deviceTypeLabel.ifEmpty { stringResource(R.string.ax_dynamic_bar_connected) },
+                        color = ObsidianSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (showSingleBattery && event.batteryLevel >= 0) {
+                    val battColor = if (event.batteryLevel > 20) ObsidianEmerald else ObsidianCrimson
+                    Box(
+                        modifier =
+                            Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(ObsidianPillBg)
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "${event.batteryLevel}%",
+                            color = battColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                }
+            }
+
+            if (earbuds.isNotEmpty() || event.caseBatteryLevel != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    event.leftBatteryLevel?.let { lvl ->
+                        ObsidianBudPill(
+                            label = "L",
+                            level = lvl,
+                            color = if (lvl > 20) ObsidianEmerald else ObsidianCrimson,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    event.rightBatteryLevel?.let { lvl ->
+                        ObsidianBudPill(
+                            label = "R",
+                            level = lvl,
+                            color = if (lvl > 20) ObsidianEmerald else ObsidianCrimson,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    event.caseBatteryLevel?.let { lvl ->
+                        ObsidianBudPill(
+                            label = stringResource(R.string.ax_dynamic_bar_earbuds_case),
+                            level = lvl,
+                            color = if (lvl > 20) Color(0xFF93C5FD) else ObsidianCrimson,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     ExpandedCardLayout(
         accentColor = BlueAccent,
         iconSize = if (artwork != null) 56.dp else 44.dp,

@@ -27,6 +27,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -97,6 +100,7 @@ import com.android.systemui.statusbar.quickactions.island.media.shared.model.Med
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipModel
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupContentModel
 import com.android.systemui.statusbar.util.MediaSessionTrackHelper
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -120,28 +124,31 @@ fun StatusBarPopup(
 ) {
     val context = LocalContext.current
     val density = Density(context)
-    val yOffsetPx = with(density) { dimensionResource(R.dimen.status_bar_height).roundToPx() }
+    // Anchor right around the top camera cutout like iOS Dynamic Island (~6dp from top edge),
+    // never floating below the status bar.
+    val topMarginPx = with(density) { 6.dp.roundToPx() }
     val sideGapPx = with(density) { 4.dp.roundToPx() }
-    val sideMarginPx = with(density) { 4.dp.roundToPx() }
-    val slideInPx = with(density) { 24.dp.toPx() }
-    val slideOutPx = with(density) { 16.dp.toPx() }
+    val sideMarginPx = with(density) { 8.dp.roundToPx() }
+    val slideInPx = with(density) { 20.dp.toPx() }
+    val slideOutPx = with(density) { 14.dp.toPx() }
+    val collapseThresholdPx = with(density) { 40.dp.toPx() }
     val enterOffset =
         when (sideEdge?.edge) {
             null,
-            DynamicIslandEdge.TOP -> Offset(0f, -24f)
+            DynamicIslandEdge.TOP -> Offset.Zero
             DynamicIslandEdge.LEFT -> Offset(-slideInPx, 0f)
             DynamicIslandEdge.RIGHT -> Offset(slideInPx, 0f)
         }
     val exitOffset =
         when (sideEdge?.edge) {
             null,
-            DynamicIslandEdge.TOP -> Offset(0f, -16f)
+            DynamicIslandEdge.TOP -> Offset.Zero
             DynamicIslandEdge.LEFT -> Offset(-slideOutPx, 0f)
             DynamicIslandEdge.RIGHT -> Offset(slideOutPx, 0f)
         }
     IslandPopupWindow(
         sideEdge = sideEdge,
-        yOffsetPx = yOffsetPx,
+        topMarginPx = topMarginPx,
         chipBoundsInScreen = chipBoundsInScreen,
         sideGapPx = sideGapPx,
         sideMarginPx = sideMarginPx,
@@ -230,14 +237,14 @@ fun StatusBarPopup(
                         scaleX.animateTo(
                             targetValue = 1f,
                             animationSpec =
-                                spring(dampingRatio = 0.78f, stiffness = 420f),
+                                spring(dampingRatio = 0.72f, stiffness = 390f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
                             animationSpec =
-                                spring(dampingRatio = 0.80f, stiffness = 420f),
+                                spring(dampingRatio = 0.74f, stiffness = 390f),
                         )
                     }
                     launch {
@@ -245,8 +252,8 @@ fun StatusBarPopup(
                             targetValue = 0f,
                             animationSpec =
                                 spring(
-                                    dampingRatio = 0.82f,
-                                    stiffness = 460f,
+                                    dampingRatio = 0.78f,
+                                    stiffness = 420f,
                                 ),
                         )
                     }
@@ -255,12 +262,12 @@ fun StatusBarPopup(
                             targetValue = 0f,
                             animationSpec =
                                 spring(
-                                    dampingRatio = 0.82f,
-                                    stiffness = 460f,
+                                    dampingRatio = 0.78f,
+                                    stiffness = 420f,
                                 ),
                         )
                     }
-                    launch { alpha.animateTo(1f, animationSpec = tween(140)) }
+                    launch { alpha.animateTo(1f, animationSpec = tween(85)) }
                 }
             } else if (!isVisible) {
                 coroutineScope {
@@ -393,13 +400,34 @@ fun StatusBarPopup(
             CompositionLocalProvider(LocalDismissSwipeLock provides swipeLock) {
                 Box(
                     modifier =
-                        Modifier.padding(8.dp)
+                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             .wrapContentSize()
                             .animateContentSize(
-                                animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
+                                animationSpec = spring(dampingRatio = 0.76f, stiffness = 420f),
                             )
                             .onGloballyPositioned { coordinates ->
                                 popupBoundsInScreen = coordinates.boundsInScreen(popupView)
+                            }
+                            .pointerInput(collapseThresholdPx) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    var change = down
+                                    while (change.pressed) {
+                                        change =
+                                            awaitPointerEvent().changes.firstOrNull {
+                                                it.id == down.id
+                                            } ?: break
+                                        val delta = change.position - down.position
+                                        if (
+                                            -delta.y >= collapseThresholdPx &&
+                                                -delta.y > abs(delta.x) * 1.3f
+                                        ) {
+                                            change.consume()
+                                            viewModel.hidePopup()
+                                            break
+                                        }
+                                    }
+                                }
                             }
                             .graphicsLayer {
                                 this.scaleX = scaleX.value
@@ -419,7 +447,7 @@ fun StatusBarPopup(
                         val pagerState =
                             rememberPagerState(initialPage = initialIdx) { stackedChips.size }
                         Column(
-                            modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth),
+                            modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -496,7 +524,7 @@ private fun IslandPopupBody(
                                 (!model.lyrics.isNullOrBlank() ||
                                     !model.syncedLyrics.isNullOrBlank() ||
                                     model.timedLyrics.isNotEmpty())
-                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             MediaCard(
                                 event = eventMedia,
                                 interactor = popupActions,
@@ -505,7 +533,7 @@ private fun IslandPopupBody(
                         }
                     }
                     is PopupContentModel.ScreenRecord -> {
-                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard(accent = ObsidianCrimson) {
                                 when (val model = popupContent.model) {
                                     is ScreenRecordPopupModel.Starting ->
@@ -550,7 +578,7 @@ private fun IslandPopupBody(
                                     key = model.key,
                                 )
                             }
-                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard {
                                 SportsExpanded(event = eventSports, interactor = popupActions)
                             }
@@ -565,7 +593,7 @@ private fun IslandPopupBody(
                                     maxLevel = model.maxLevel ?: -1,
                                 )
                             }
-                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard(accent = ObsidianAmber) {
                                 TorchExpanded(
                                     event = eventTorch,
@@ -609,7 +637,7 @@ private fun IslandPopupBody(
                                     add(IslandCardAction(label = openClock, onClick = open))
                                 }
                             }
-                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard(accent = ObsidianEmerald) {
                                 StopwatchExpanded(
                                     event = event,
@@ -645,7 +673,7 @@ private fun IslandPopupBody(
                                     add(IslandCardAction(label = openClock, onClick = open))
                                 }
                             }
-                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard(accent = ObsidianAmber) {
                                 AlarmExpanded(
                                     event = event,
@@ -657,7 +685,7 @@ private fun IslandPopupBody(
                         }
                     }
                     is PopupContentModel.PromotedOngoing -> {
-                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
+                        Box(modifier = Modifier.widthIn(min = 336.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard {
                                 PromotedOngoingExpanded(
                                     event = popupContent.event,
@@ -703,23 +731,26 @@ internal fun LayoutCoordinates.boundsInScreen(view: View): Rect {
 @Composable
 private fun IslandPopupWindow(
     sideEdge: DynamicIslandCutoutEdge?,
-    yOffsetPx: Int,
+    topMarginPx: Int,
     chipBoundsInScreen: Rect?,
     sideGapPx: Int,
     sideMarginPx: Int,
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // Disable system-bar clipping so the expanded iOS-style Dynamic Island capsule anchors
+    // directly around the top camera cutout instead of floating below the status bar.
     val properties =
         PopupProperties(
             focusable = true,
             dismissOnBackPress = true,
             dismissOnClickOutside = true,
+            clippingEnabled = false,
         )
     val edge = sideEdge
     if (edge != null && edge.edge != DynamicIslandEdge.TOP) {
         val positionProvider =
-            remember(edge.edge, chipBoundsInScreen, sideGapPx, sideMarginPx, yOffsetPx) {
+            remember(edge.edge, chipBoundsInScreen, sideGapPx, sideMarginPx, topMarginPx) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
                         anchorBounds: IntRect,
@@ -730,10 +761,6 @@ private fun IslandPopupWindow(
                         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
                         val chip = chipBoundsInScreen
                         if (chip != null) {
-                            // The anchor is the turned pill, whose parent-reported bounds are not
-                            // reliable, so place against the pill's own on-screen bounds. The
-                            // popup window is parented to the full-screen island window, so these
-                            // are its coordinates.
                             val x =
                                 when (edge.edge) {
                                     DynamicIslandEdge.RIGHT ->
@@ -750,7 +777,7 @@ private fun IslandPopupWindow(
                         }
                         val x =
                             (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, maxX)
-                        return IntOffset(x, anchorBounds.top + yOffsetPx)
+                        return IntOffset(x, topMarginPx)
                     }
                 }
             }
@@ -761,9 +788,37 @@ private fun IslandPopupWindow(
             content = content,
         )
     } else {
+        val topCenterProvider =
+            remember(chipBoundsInScreen, topMarginPx, sideMarginPx) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize,
+                    ): IntOffset {
+                        val maxX =
+                            (windowSize.width - popupContentSize.width - sideMarginPx)
+                                .coerceAtLeast(0)
+                        val centerX =
+                            chipBoundsInScreen?.center?.x?.roundToInt()
+                                ?: (windowSize.width / 2)
+                        val x =
+                            (centerX - popupContentSize.width / 2)
+                                .coerceIn(sideMarginPx.coerceAtMost(maxX), maxX)
+                        val chipTop = chipBoundsInScreen?.top?.roundToInt()
+                        val y =
+                            if (chipTop != null) {
+                                (chipTop - topMarginPx).coerceAtLeast(topMarginPx)
+                            } else {
+                                topMarginPx
+                            }
+                        return IntOffset(x, y)
+                    }
+                }
+            }
         Popup(
-            alignment = Alignment.TopCenter,
-            offset = IntOffset(x = 0, y = yOffsetPx),
+            popupPositionProvider = topCenterProvider,
             onDismissRequest = onDismissRequest,
             properties = properties,
             content = content,

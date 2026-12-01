@@ -54,6 +54,9 @@ class AxDynamicBarSettings @Inject constructor(
     private val _chipStyle = MutableStateFlow(0)
     val chipStyle: StateFlow<Int> = _chipStyle.asStateFlow()
 
+    private val _isDynamicIslandEnabled = MutableStateFlow(false)
+    val isDynamicIslandEnabled: StateFlow<Boolean> = _isDynamicIslandEnabled.asStateFlow()
+
     private val _isDynamicIslandOngoingActive = MutableStateFlow(false)
     val isDynamicIslandOngoingActive: StateFlow<Boolean> = _isDynamicIslandOngoingActive.asStateFlow()
 
@@ -189,6 +192,7 @@ class AxDynamicBarSettings @Inject constructor(
             secureSettings.getIntForUser(KEY_CHIP_STYLE, 0, UserHandle.USER_CURRENT)
 
         val diEnabled = systemSettings.getIntForUser(Settings.System.STATUS_BAR_SHOW_DYNAMIC_ISLAND, 0, UserHandle.USER_CURRENT) == 1
+        _isDynamicIslandEnabled.value = diEnabled
         val ongoingEnabled = systemSettings.getIntForUser(Settings.System.STATUS_BAR_DYNAMIC_ISLAND_ONGOING_ACTIVITIES, 1, UserHandle.USER_CURRENT) == 1
         _isDynamicIslandOngoingActive.value = diEnabled && ongoingEnabled
 
@@ -222,7 +226,8 @@ class AxDynamicBarSettings @Inject constructor(
     }
 
     fun isNotificationEventsActive(): Boolean =
-        _isEnabled.value && "notification" !in _disabledEventTypes.value
+        (_isEnabled.value && "notification" !in _disabledEventTypes.value) ||
+            _isDynamicIslandEnabled.value
 
     fun isKeyguardBiometricUnlockEventsActive(): Boolean =
         _isEnabled.value && _isKeyguardEnabled.value &&

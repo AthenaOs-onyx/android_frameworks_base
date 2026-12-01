@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.SceneKey
@@ -91,8 +92,11 @@ import com.android.systemui.axdynamicbar.shared.DarkCard
 import com.android.systemui.axdynamicbar.shared.surfaceBlur
 import com.android.systemui.axdynamicbar.shared.GreenAccent
 import com.android.systemui.axdynamicbar.shared.LocalObsidianIsland
+import com.android.systemui.axdynamicbar.shared.ObsidianAccent
 import com.android.systemui.axdynamicbar.shared.ObsidianBg
 import com.android.systemui.axdynamicbar.shared.ObsidianCapsuleShape
+import com.android.systemui.axdynamicbar.shared.ObsidianOnAccent
+import com.android.systemui.axdynamicbar.shared.ObsidianSky
 import com.android.systemui.axdynamicbar.shared.OnCardText
 import com.android.systemui.axdynamicbar.shared.RedAccent
 import com.android.systemui.axdynamicbar.shared.ShapeCard
@@ -232,12 +236,12 @@ fun NotificationAlertCard(
         onDispose { interactor.onNotificationAlertInteractionEnd() }
     }
 
-    val auraColor = remember(accent) { accent.copy(alpha = 0.22f) }
+    val auraColor = remember(accent) { accent.copy(alpha = 0.24f) }
     val rimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.18f),
-                Color.White.copy(alpha = 0.06f),
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.09f),
             )
         )
     }
@@ -259,18 +263,18 @@ fun NotificationAlertCard(
                         onEnd = { gesturePressed = false },
                     )
                 }
-                .shadow(18.dp, ObsidianCapsuleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .shadow(24.dp, ObsidianCapsuleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(ObsidianCapsuleShape)
                 .background(ObsidianBg)
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(auraColor, Color.Transparent),
-                            center = Offset(size.width * 0.18f, 0f),
-                            radius = size.width * 0.70f,
+                            center = Offset(size.width * 0.20f, 0f),
+                            radius = size.width * 0.62f,
                         ),
-                        radius = size.width * 0.70f,
-                        center = Offset(size.width * 0.18f, 0f),
+                        radius = size.width * 0.62f,
+                        center = Offset(size.width * 0.20f, 0f),
                     )
                 }
                 .border(1.dp, rimBrush, ObsidianCapsuleShape),
@@ -352,26 +356,21 @@ private fun ContentScope.CompactScene(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = SpaceXxl, vertical = SpaceMd),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpaceSm),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            notification.appIcon?.let { icon ->
-                Image(
-                    bitmap = icon.toScaledBitmap(SizeIconSm),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .element(AlertCardElements.AppIcon)
-                        .size(SizeIconSm)
-                        .clip(ShapeSm),
-                )
-            }
-            Row(
+            NotifAvatar(
+                notification = notification,
+                accent = accent,
+                size = 34.dp,
+                modifier = Modifier.element(AlertCardElements.AppIcon),
+            )
+            Column(
                 modifier = Modifier
                     .element(AlertCardElements.CompactLabel)
                     .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(SpaceSm),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 val label = notification.senderName
                     ?: notification.title
@@ -387,15 +386,12 @@ private fun ContentScope.CompactScene(
                 val preview = notification.text ?: notification.title ?: ""
                 if (preview.isNotEmpty() && preview != label) {
                     Text(
-                        "· $preview",
+                        preview,
                         color = SubtleGray,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
             }
             ExpandChip(
@@ -442,124 +438,107 @@ private fun ContentScope.CardScene(
             color = Color.Transparent,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(SpaceXxl),
-                verticalArrangement = Arrangement.spacedBy(SpaceLg),
+            val appTag =
+                if (notification.isGroupConversation && notification.conversationTitle != null) {
+                    "${notification.appName} · ${notification.conversationTitle}"
+                } else {
+                    notification.appName
+                }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SpaceSm),
-                ) {
-                    notification.appIcon?.let { icon ->
-                        Image(
-                            bitmap = icon.toScaledBitmap(SizeIconSm),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .element(AlertCardElements.AppIcon)
-                                .size(SizeIconSm)
-                                .clip(ShapeSm),
-                        )
-                    }
-                    Text(
-                        if (notification.isGroupConversation && notification.conversationTitle != null)
-                            "${notification.appName} · ${notification.conversationTitle}"
-                        else
-                            notification.appName.ifEmpty { notification.senderName ?: "" },
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                Box(modifier = Modifier.element(AlertCardElements.AppIcon)) {
+                    NotifAvatar(
+                        notification = notification,
+                        accent = accent,
+                        size = 40.dp,
+                        modifier = Modifier.element(AlertCardElements.Avatar),
                     )
-                    if (isCall) {
-                        CallActions(notification, interactor, onDismiss)
-                    }
-                    if (!showReply && !isCall) {
-                        val expandMod = Modifier.element(AlertCardElements.CardExpand)
-                        if (initiallyCompact) {
-                            ExpandChip(Icons.Filled.ExpandLess, accent, onCollapseToCompact, expandMod)
-                        } else if (hasExpandableContent) {
-                            ExpandChip(
-                                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                accent,
-                                onExpandToggle,
-                                expandMod,
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        val sender = notification.senderName ?: notification.title ?: notification.appName
+                        Text(
+                            sender,
+                            color = Color.White,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).element(AlertCardElements.SenderName),
+                        )
+                        if (appTag.isNotEmpty() && appTag != sender) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                appTag,
+                                color = Color.White.copy(alpha = 0.48f),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(SpaceLg),
-                ) {
-                    NotifAvatar(
-                        notification,
-                        accent,
-                        SizeCompactIcon,
-                        Modifier.element(AlertCardElements.Avatar),
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(SpaceXs),
-                    ) {
-                        val sender = notification.senderName ?: notification.appName
-                        Text(
-                            sender,
-                            color = OnCardText,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.element(AlertCardElements.SenderName),
-                        )
-
-                        if (expanded) {
-                            if (hasTitleAndBody) {
-                                Text(
-                                    title!!,
-                                    color = OnCardText,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    body!!,
-                                    color = SubtleGray,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 8,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                val preview = body ?: title ?: ""
-                                if (preview.isNotEmpty()) {
-                                    Text(
-                                        preview,
-                                        color = SubtleGray,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 10,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
+                    if (expanded) {
+                        if (hasTitleAndBody) {
+                            Text(
+                                title!!,
+                                color = Color.White.copy(alpha = 0.92f),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                body!!,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         } else {
                             val preview = body ?: title ?: ""
                             if (preview.isNotEmpty()) {
                                 Text(
                                     preview,
-                                    color = SubtleGray,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    maxLines = 5,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
+                    } else {
+                        val preview = body ?: title ?: ""
+                        if (preview.isNotEmpty()) {
+                            Text(
+                                preview,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
+                }
 
+                if (isCall) {
+                    CallActions(notification, interactor, onDismiss)
+                } else {
                     notification.notificationImage?.let { img ->
                         Image(
                             bitmap = img.toScaledBitmap(ThumbnailSize),
@@ -577,8 +556,8 @@ private fun ContentScope.CardScene(
         if (!isCall && !showReply && hasActions) {
             Box(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = SpaceXxl)
-                    .padding(bottom = SpaceXxl),
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 14.dp),
             ) {
                 AlertActions(
                     notification = notification,
@@ -610,15 +589,14 @@ private fun NotifAvatar(
     modifier: Modifier = Modifier,
 ) {
     val icon = notification.senderIcon ?: notification.appIcon
-    val isRound = notification.isConversation && notification.senderIcon != null
 
     if (notification.isConversation && notification.senderIcon != null && notification.appIcon != null) {
         Box(modifier = modifier) {
-            BadgedContactIcon(icon!!, notification.appIcon!!, size, (size.value * 0.44f).dp, true)
+            BadgedContactIcon(icon!!, notification.appIcon!!, size, (size.value * 0.42f).dp, true)
         }
     } else if (icon != null) {
         Box(
-            modifier = modifier.size(size).clip(if (isRound) CircleShape else ShapeIconMedium),
+            modifier = modifier.size(size).clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -630,10 +608,12 @@ private fun NotifAvatar(
         }
     } else {
         Box(
-            modifier = modifier.size(size).clip(ShapeIconMedium).background(accent.copy(alpha = AlphaSubtle)),
+            modifier = modifier.size(size).clip(CircleShape).background(
+                Brush.linearGradient(listOf(ObsidianSky, ObsidianAccent))
+            ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Notifications, null, tint = accent, modifier = Modifier.size(SizeIconSm))
+            Icon(Icons.Filled.Notifications, null, tint = Color.White, modifier = Modifier.size(SizeIconSm))
         }
     }
 }
@@ -652,25 +632,14 @@ private fun AlertActions(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SpaceMd),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (reply != null) {
-            AlertActionPill(
-                label = reply.label.toString(),
-                icon = Icons.AutoMirrored.Filled.Reply,
-                contentColor = chipContentColorOn(accent),
-                backgroundColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onReplyClick,
-            )
-        }
         appActions.forEach { action ->
             AlertActionPill(
                 label = action.label.toString(),
-                contentColor = accent,
-                backgroundColor = accent.copy(alpha = AlphaIconBg),
-                modifier = Modifier.weight(1f),
+                contentColor = Color.White,
+                backgroundColor = Color.White.copy(alpha = 0.12f),
                 onClick = {
                     try { action.action.actionIntent?.sendWithBal(context) }
                     catch (_: PendingIntent.CanceledException) {}
@@ -678,20 +647,13 @@ private fun AlertActions(
                 },
             )
         }
-        Surface(
-            onClick = onDismiss,
-            shape = CircleShape,
-            color = accent.copy(alpha = AlphaIconBg),
-            modifier = Modifier.size(38.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(38.dp)) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    tint = accent,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+        if (reply != null) {
+            AlertActionPill(
+                label = reply.label.toString(),
+                contentColor = ObsidianOnAccent,
+                backgroundColor = ObsidianAccent,
+                onClick = onReplyClick,
+            )
         }
     }
 }
@@ -707,17 +669,17 @@ private fun AlertActionPill(
 ) {
     Surface(onClick = onClick, shape = ShapeChip, color = backgroundColor, modifier = modifier) {
         Row(
-            modifier = Modifier.height(38.dp).padding(horizontal = 14.dp),
+            modifier = Modifier.height(32.dp).padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpaceSm, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = contentColor, modifier = Modifier.size(16.dp))
+                Icon(icon, null, tint = contentColor, modifier = Modifier.size(14.dp))
             }
             Text(
                 label,
                 color = contentColor,
-                style = MaterialTheme.typography.labelMedium,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -879,35 +841,51 @@ private fun ReplyField(
 
     Row(
         modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = SpaceLg, vertical = SpaceMd)
-            .height(40.dp)
-            .clip(ShapeChip)
-            .background(DarkCard),
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicTextField(
-            value = replyText,
-            onValueChange = { replyText = it },
+        Box(
             modifier = Modifier.weight(1f)
-                .padding(horizontal = SpaceLg)
-                .focusRequester(focusRequester)
-                .onFocusChanged {
-                    interactor.onFocusableRequested?.invoke(it.isFocused)
-                    onFocusChange(it.isFocused)
+                .height(34.dp)
+                .clip(ShapeChip)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), ShapeChip)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = replyText,
+                onValueChange = { replyText = it },
+                modifier = Modifier.fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged {
+                        interactor.onFocusableRequested?.invoke(it.isFocused)
+                        onFocusChange(it.isFocused)
+                    },
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                ),
+                singleLine = true,
+                cursorBrush = SolidColor(ObsidianAccent),
+                decorationBox = { inner ->
+                    if (replyText.isEmpty()) {
+                        Text(
+                            reply.label.toString(),
+                            color = Color.White.copy(alpha = 0.45f),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    inner()
                 },
-            textStyle = MaterialTheme.typography.bodySmall.copy(color = OnCardText),
-            singleLine = true,
-            cursorBrush = SolidColor(accent),
-            decorationBox = { inner ->
-                if (replyText.isEmpty()) {
-                    Text(reply.label.toString(), color = SubtleGray, style = MaterialTheme.typography.bodySmall)
-                }
-                inner()
-            },
-        )
-        if (replyText.isNotEmpty()) {
-            Surface(
-                onClick = {
+            )
+        }
+        Surface(
+            onClick = {
+                if (replyText.isNotEmpty()) {
                     val intent = Intent().apply {
                         val results = Bundle().apply {
                             putCharSequence(reply.remoteInput.resultKey, replyText)
@@ -919,16 +897,23 @@ private fun ReplyField(
                     replyText = ""
                     interactor.onFocusableRequested?.invoke(false)
                     onSent()
-                },
-                shape = CircleShape,
-                color = accent,
-                modifier = Modifier.size(32.dp).padding(SpaceXs),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.Send, null, tint = chipContentColorOn(accent), modifier = Modifier.size(14.dp))
                 }
+            },
+            shape = ShapeChip,
+            color = ObsidianAccent.copy(alpha = if (replyText.isNotEmpty()) 1f else 0.45f),
+            modifier = Modifier.height(34.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 13.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = null,
+                    tint = ObsidianOnAccent,
+                    modifier = Modifier.size(15.dp),
+                )
             }
-            Spacer(Modifier.width(SpaceXs))
         }
     }
 }

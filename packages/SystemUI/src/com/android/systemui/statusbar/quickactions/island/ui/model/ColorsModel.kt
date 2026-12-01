@@ -103,10 +103,10 @@ sealed interface ColorsModel {
             colorScheme.onPrimary
     }
 
-    /** A dark, pill-shaped treatment for the centered dynamic island. */
+    /** A Fluid Obsidian (#06070A) pill treatment for the centered Dynamic Island 2.0. */
     data object DynamicIsland : ColorsModel {
-        private val baseBackground = Color(0xE6000000)
-        private val expandedBackground = Color(0xF2000000)
+        private val baseBackground = Color(0xFF06070A)
+        private val expandedBackground = Color(0xFF06070A)
 
         @Composable
         override fun chipBackground(isPopupShown: Boolean, colorScheme: ColorScheme): Color =
@@ -114,11 +114,11 @@ sealed interface ColorsModel {
 
         @Composable
         override fun chipContent(isPopupShown: Boolean, colorScheme: ColorScheme): Color =
-            Color.White
+            Color(0xFFF6F8FF)
 
         @Composable
         override fun chipOutline(isPopupShown: Boolean, colorScheme: ColorScheme): Color =
-            Color.White.copy(alpha = if (isPopupShown) 0.18f else 0.10f)
+            Color.White.copy(alpha = if (isPopupShown) 0.14f else 0.10f)
 
         @Composable
         override fun icon(

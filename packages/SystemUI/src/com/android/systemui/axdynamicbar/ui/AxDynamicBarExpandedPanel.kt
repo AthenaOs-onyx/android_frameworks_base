@@ -304,7 +304,8 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
     val isLargeScreen = Utilities.isLargeScreen(LocalContext.current)
 
     val largeScreenExtra = if (isLargeScreen) 4.dp else 0.dp
-    val topPad = if (hasCutout) largeScreenExtra
+    // Anchor flush around the top camera cutout like iOS Dynamic Island (~6dp from screen top)
+    val topPad = if (hasCutout) 6.dp + largeScreenExtra
         else with(density) { statusBarHeightPx.toDp() } + largeScreenExtra
     val chipState by viewModel.chipState.collectAsStateWithLifecycle()
     val isExpanded by viewModel.isExpanded.collectAsStateWithLifecycle()
@@ -340,25 +341,17 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
     AnimatedVisibility(
         visibleState = expandedVisible,
         enter =
-            fadeIn(tween(150)) +
-                slideInVertically(
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
-                    initialOffsetY = { -it / 6 },
-                ) +
+            fadeIn(tween(95)) +
                 scaleIn(
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 440f),
-                    initialScale = 0.62f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 390f),
+                    initialScale = 0.46f,
                     transformOrigin = origin,
                 ),
         exit =
-            fadeOut(tween(150)) +
-                slideOutVertically(
-                    animationSpec = tween(180),
-                    targetOffsetY = { -it / 8 },
-                ) +
+            fadeOut(tween(130)) +
                 scaleOut(
-                    animationSpec = tween(180),
-                    targetScale = 0.66f,
+                    animationSpec = tween(160),
+                    targetScale = 0.52f,
                     transformOrigin = origin,
                 ),
     ) {
@@ -414,21 +407,17 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
     AnimatedVisibility(
         visibleState = notifVisible,
         enter =
-            fadeIn(tween(160)) +
-                slideInVertically(
-                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
-                    initialOffsetY = { -it / 6 },
-                ) +
+            fadeIn(tween(100)) +
                 scaleIn(
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 440f),
-                    initialScale = 0.68f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 390f),
+                    initialScale = 0.50f,
                     transformOrigin = origin,
                 ),
         exit =
-            fadeOut(tween(150)) +
+            fadeOut(tween(130)) +
                 scaleOut(
-                    animationSpec = tween(180),
-                    targetScale = 0.70f,
+                    animationSpec = tween(160),
+                    targetScale = 0.56f,
                     transformOrigin = origin,
                 ),
     ) {

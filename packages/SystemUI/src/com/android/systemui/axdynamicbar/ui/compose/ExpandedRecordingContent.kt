@@ -71,7 +71,7 @@ internal fun AudioRecordingExpanded(
     }
 
     val obsidian = LocalObsidianIsland.current
-    val recAccent = if (obsidian) ObsidianCrimson else style.accent
+    val recAccent = if (obsidian) ObsidianCoral else style.accent
 
     ExpandedCardLayout(
         accentColor = recAccent,
@@ -82,16 +82,25 @@ internal fun AudioRecordingExpanded(
             }
         },
         title = {
-            Text(event.appName.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.appName.ifEmpty { stringResource(style.labelRes) },
+                color = if (obsidian) androidx.compose.ui.graphics.Color(0xFFFDA4AF) else SubtleGray,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp,
+                    fontWeight = if (obsidian) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (!isSaved) {
                 Text(
                     formatElapsedTime(elapsedMs),
-                    color = if (obsidian) ObsidianOnCard else recAccent,
+                    color = if (obsidian) androidx.compose.ui.graphics.Color.White else recAccent,
                     style =
                         if (obsidian) {
                             MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace,
                             )
                         } else {

@@ -56,8 +56,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.shared.ObsidianActiveTintBg
+import com.android.systemui.axdynamicbar.shared.ObsidianActiveTintFg
 import com.android.systemui.axdynamicbar.shared.ObsidianBg
 import com.android.systemui.axdynamicbar.shared.ObsidianCapsuleShape
+import com.android.systemui.axdynamicbar.shared.ObsidianIconBtnBg
 import com.android.systemui.axdynamicbar.shared.ObsidianMaxWidth
 import com.android.systemui.axdynamicbar.shared.ObsidianOnCard
 import com.android.systemui.axdynamicbar.shared.ObsidianSecondary
@@ -67,10 +70,12 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.island.shared.toSendAction
 import kotlinx.coroutines.delay
 
-private val CallButtonSize = 40.dp
-private val CallIncomingButtonSize = 42.dp
-private val CallEndRed = Color(0xFFFF453A)
-private val CallAnswerGreen = Color(0xFF32D74B)
+private val CallButtonSize = 36.dp
+private val CallIncomingButtonSize = 40.dp
+private val CallEndRed = Color(0xFFEF4444)
+private val CallAnswerGreen = Color(0xFF22C55E)
+private val CallMintText = Color(0xFF4ADE80)
+private val CallOnAnswerGreen = Color(0xFF052E16)
 
 /** Compact Fluid Obsidian Capsule for incoming and ongoing calls. */
 @Composable
@@ -84,14 +89,12 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
     val onMute = event.controls.mute.toSendAction()
     val onOpen = event.sbn.notification.contentIntent.toSendAction()
 
-    val aura = remember(incoming) {
-        (if (incoming) CallAnswerGreen else CallAnswerGreen).copy(alpha = 0.22f)
-    }
+    val aura = remember { CallAnswerGreen.copy(alpha = 0.24f) }
     val rimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.18f),
-                Color.White.copy(alpha = 0.06f),
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.09f),
             )
         )
     }
@@ -99,9 +102,9 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
     Row(
         modifier =
             modifier
-                .widthIn(min = 300.dp, max = ObsidianMaxWidth)
+                .widthIn(min = 336.dp, max = ObsidianMaxWidth)
                 .shadow(
-                    elevation = 18.dp,
+                    elevation = 24.dp,
                     shape = ObsidianCapsuleShape,
                     ambientColor = Color.Black,
                     spotColor = Color.Black,
@@ -112,11 +115,11 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(aura, Color.Transparent),
-                            center = Offset(size.width * 0.16f, 0f),
-                            radius = size.width * 0.65f,
+                            center = Offset(size.width * 0.20f, 0f),
+                            radius = size.width * 0.62f,
                         ),
-                        radius = size.width * 0.65f,
-                        center = Offset(size.width * 0.16f, 0f),
+                        radius = size.width * 0.62f,
+                        center = Offset(size.width * 0.20f, 0f),
                     )
                 }
                 .border(1.dp, rimBrush, ObsidianCapsuleShape)
@@ -124,11 +127,11 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
                     if (onOpen != null) Modifier.clickable(onClick = onOpen)
                     else Modifier
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CallAvatar(event, name, size = 44.dp)
+        CallAvatar(event, name, size = 46.dp)
 
         Column(
             modifier = Modifier.weight(1f),
@@ -136,16 +139,16 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = name,
-                color = ObsidianOnCard,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             val isLiveDuration = event.connected && event.callStartTimeMs > 0L
             Text(
                 text = callSubtitle(event, incoming),
-                color = if (isLiveDuration) CallAnswerGreen else ObsidianSecondary,
+                color = if (isLiveDuration) CallMintText else ObsidianSecondary,
                 fontSize = 12.sp,
                 fontWeight = if (isLiveDuration) FontWeight.SemiBold else FontWeight.Normal,
                 fontFamily = if (isLiveDuration) FontFamily.Monospace else FontFamily.Default,
@@ -154,46 +157,54 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
             )
         }
 
-        if (incoming) {
-            onDecline?.let {
-                CallFilledButton(
-                    icon = Icons.Filled.CallEnd,
-                    label = stringResource(R.string.ax_dynamic_bar_call_decline),
-                    color = CallEndRed,
-                    size = CallIncomingButtonSize,
-                    onClick = it,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (incoming) {
+                onDecline?.let {
+                    CallFilledButton(
+                        icon = Icons.Filled.CallEnd,
+                        label = stringResource(R.string.ax_dynamic_bar_call_decline),
+                        color = CallEndRed,
+                        iconTint = Color.White,
+                        size = CallIncomingButtonSize,
+                        onClick = it,
+                    )
+                }
+                onAnswer?.let {
+                    CallFilledButton(
+                        icon = Icons.Filled.Call,
+                        label = stringResource(R.string.ax_dynamic_bar_call_answer),
+                        color = CallAnswerGreen,
+                        iconTint = CallOnAnswerGreen,
+                        size = CallIncomingButtonSize,
+                        onClick = it,
+                    )
+                }
+            } else {
+                CallToggleButton(
+                    icon = if (event.controls.muted == true) Icons.Filled.MicOff else Icons.Filled.Mic,
+                    label = stringResource(R.string.ax_dynamic_bar_call_mute),
+                    on = event.controls.muted == true,
+                    onClick = onMute,
                 )
-            }
-            onAnswer?.let {
-                CallFilledButton(
-                    icon = Icons.Filled.Call,
-                    label = stringResource(R.string.ax_dynamic_bar_call_answer),
-                    color = CallAnswerGreen,
-                    size = CallIncomingButtonSize,
-                    onClick = it,
+                CallToggleButton(
+                    icon = Icons.Filled.VolumeUp,
+                    label = stringResource(R.string.ax_dynamic_bar_call_speaker),
+                    on = event.controls.speakerOn == true,
+                    onClick = onSpeaker,
                 )
-            }
-        } else {
-            CallToggleButton(
-                icon = Icons.Filled.VolumeUp,
-                label = stringResource(R.string.ax_dynamic_bar_call_speaker),
-                on = event.controls.speakerOn == true,
-                onClick = onSpeaker,
-            )
-            CallToggleButton(
-                icon = if (event.controls.muted == true) Icons.Filled.MicOff else Icons.Filled.Mic,
-                label = stringResource(R.string.ax_dynamic_bar_call_mute),
-                on = event.controls.muted == true,
-                onClick = onMute,
-            )
-            onEnd?.let {
-                CallFilledButton(
-                    icon = Icons.Filled.CallEnd,
-                    label = stringResource(R.string.ax_dynamic_bar_call_end),
-                    color = CallEndRed,
-                    size = CallButtonSize,
-                    onClick = it,
-                )
+                onEnd?.let {
+                    CallFilledButton(
+                        icon = Icons.Filled.CallEnd,
+                        label = stringResource(R.string.ax_dynamic_bar_call_end),
+                        color = CallEndRed,
+                        iconTint = Color.White,
+                        size = CallButtonSize,
+                        onClick = it,
+                    )
+                }
             }
         }
     }
@@ -228,8 +239,8 @@ private fun CallAvatar(event: IslandEvent.Call, name: String, size: Dp) {
     Box(
         modifier =
             Modifier.size(size)
-                .clip(RoundedCornerShape(15.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF3E4554), Color(0xFF1F232D)))),
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF22C55E), Color(0xFF0EA5E9)))),
         contentAlignment = Alignment.Center,
     ) {
         val photo = event.callerPhoto
@@ -245,16 +256,16 @@ private fun CallAvatar(event: IslandEvent.Call, name: String, size: Dp) {
             initials != null ->
                 Text(
                     initials,
-                    color = ObsidianOnCard,
-                    fontSize = (size.value * 0.36f).sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
             else ->
                 Icon(
                     Icons.Filled.Call,
                     contentDescription = null,
-                    tint = CallAnswerGreen,
+                    tint = Color.White,
                     modifier = Modifier.size(size * 0.45f),
                 )
         }
@@ -279,7 +290,7 @@ private fun CallToggleButton(
             Modifier.size(CallButtonSize)
                 .alpha(if (onClick == null) 0.35f else 1f)
                 .clip(CircleShape)
-                .background(if (on) ObsidianOnCard else Color.White.copy(alpha = 0.13f))
+                .background(if (on) ObsidianActiveTintBg else ObsidianIconBtnBg)
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(role = Role.Switch, onClick = onClick)
@@ -296,8 +307,8 @@ private fun CallToggleButton(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (on) ObsidianBg else ObsidianOnCard,
-            modifier = Modifier.size(19.dp),
+            tint = if (on) ObsidianActiveTintFg else Color.White,
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -307,6 +318,7 @@ private fun CallFilledButton(
     icon: ImageVector,
     label: String,
     color: Color,
+    iconTint: Color,
     size: Dp,
     onClick: () -> Unit,
 ) {
@@ -325,7 +337,7 @@ private fun CallFilledButton(
         Icon(
             icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = iconTint,
             modifier = Modifier.size(size * 0.48f),
         )
     }

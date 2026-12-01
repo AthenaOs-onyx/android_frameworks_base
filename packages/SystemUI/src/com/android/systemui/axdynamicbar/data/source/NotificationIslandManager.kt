@@ -323,17 +323,13 @@ constructor(
                     return
                 }
 
-                if (sbn.notification?.category == Notification.CATEGORY_CALL) {
-                    val isCallStyle =
-                        extras.containsKey(Notification.EXTRA_ANSWER_INTENT) ||
-                            extras.containsKey(Notification.EXTRA_DECLINE_INTENT) ||
-                            extras.containsKey(Notification.EXTRA_HANG_UP_INTENT)
-                    if (isCallStyle) {
-                        if (isOngoingCallAllowed()) {
-                            handleCallNotification(sbn, extras)
-                            return
-                        }
-                    }
+                val isCallStyle =
+                    extras.containsKey(Notification.EXTRA_ANSWER_INTENT) ||
+                        extras.containsKey(Notification.EXTRA_DECLINE_INTENT) ||
+                        extras.containsKey(Notification.EXTRA_HANG_UP_INTENT)
+                if (isCallStyle && isOngoingCallAllowed()) {
+                    handleCallNotification(sbn, extras)
+                    return
                 }
 
                 val allActions = sbn.notification?.actions ?: emptyArray()
@@ -482,7 +478,7 @@ constructor(
                         _promotedOngoingEvents.value.filter { it.sbn.key != sbn.key }
                 }
                 if (sbn.isOngoing) return
-                if (!settings.isEnabled.value || "notification" in disabledTypes) return
+                if (!settings.isNotificationEventsActive()) return
                 val category = sbn.notification?.category
                 if (category == Notification.CATEGORY_TRANSPORT) return
                 if (category == Notification.CATEGORY_SERVICE && !hasProgress) return

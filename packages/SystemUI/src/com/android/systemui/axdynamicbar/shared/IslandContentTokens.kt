@@ -185,17 +185,23 @@ internal val LocalObsidianIsland = compositionLocalOf { false }
 
 internal val ObsidianBg = Color(0xFF06070A)
 internal val ObsidianSurface = Color(0xFF141822)
-internal val ObsidianBorder = Color.White.copy(alpha = 0.12f)
+internal val ObsidianBorder = Color.White.copy(alpha = 0.13f)
 internal val ObsidianOnCard = Color(0xFFF6F8FF)
-internal val ObsidianSecondary = Color(0x9EF6F8FF)
+internal val ObsidianSecondary = Color(0xA6F6F8FF)
 internal val ObsidianPillBg = Color.White.copy(alpha = 0.11f)
+internal val ObsidianIconBtnBg = Color.White.copy(alpha = 0.09f)
+internal val ObsidianActiveTintBg = Color(0x428EA8FF)
+internal val ObsidianActiveTintFg = Color(0xFFA5BCFF)
+internal val ObsidianAccent = Color(0xFF6C8CFF)
+internal val ObsidianOnAccent = Color(0xFF07102A)
 internal val ObsidianCapsuleCorner = 34.dp
 internal val ObsidianCapsuleShape = RoundedCornerShape(ObsidianCapsuleCorner)
-internal val ObsidianMaxWidth = 368.dp
-internal val ObsidianEmerald = Color(0xFF32D74B)
-internal val ObsidianAmber = Color(0xFFFFCC00)
-internal val ObsidianCrimson = Color(0xFFFF453A)
-internal val ObsidianSky = Color(0xFF64D2FF)
+internal val ObsidianMaxWidth = 356.dp
+internal val ObsidianEmerald = Color(0xFF4ADE80)
+internal val ObsidianAmber = Color(0xFFFBBF24)
+internal val ObsidianCrimson = Color(0xFFEF4444)
+internal val ObsidianCoral = Color(0xFFFB7185)
+internal val ObsidianSky = Color(0xFF38BDF8)
 
 internal val ExpandedMaxWidth = 380.dp
 
@@ -402,15 +408,15 @@ private fun rememberPaletteColor(drawable: Drawable): Color? {
 internal fun ObsidianCapsuleContainer(
     accent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val auraColor = remember(accent) { accent.copy(alpha = 0.22f) }
+    val auraColor = remember(accent) { accent.copy(alpha = 0.24f) }
     val rimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.18f),
-                Color.White.copy(alpha = 0.06f),
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.09f),
             )
         )
     }
@@ -419,7 +425,7 @@ internal fun ObsidianCapsuleContainer(
             modifier =
                 modifier
                     .shadow(
-                        elevation = 18.dp,
+                        elevation = 24.dp,
                         shape = ObsidianCapsuleShape,
                         ambientColor = Color.Black,
                         spotColor = Color.Black,
@@ -430,11 +436,11 @@ internal fun ObsidianCapsuleContainer(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(auraColor, Color.Transparent),
-                                center = Offset(size.width * 0.18f, 0f),
-                                radius = size.width * 0.72f,
+                                center = Offset(size.width * 0.20f, 0f),
+                                radius = size.width * 0.62f,
                             ),
-                            radius = size.width * 0.72f,
-                            center = Offset(size.width * 0.18f, 0f),
+                            radius = size.width * 0.62f,
+                            center = Offset(size.width * 0.20f, 0f),
                         )
                     }
                     .border(1.dp, rimBrush, ObsidianCapsuleShape)

@@ -389,7 +389,7 @@ internal fun PrimaryCard(
     ObsidianCapsuleContainer(
         accent = accent,
         modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         content()
     }

@@ -70,6 +70,7 @@ constructor(
         val isMainEnabled = settings.isEnabled.value
         val isLockscreenMediaEnabled = settings.isLockscreenMediaEnabled.value
         val isLockscreenMediaLyricsEnabled = settings.isLockscreenMediaLyricsEnabled.value
+        val isDynamicIslandEnabled = settings.isDynamicIslandEnabled.value
         val isDynamicIslandOngoingActive = settings.isDynamicIslandOngoingActive.value
         val isDynamicIslandCallsActive = settings.isDynamicIslandCallsActive.value
 
@@ -89,7 +90,7 @@ constructor(
             if (isLockscreenMediaEnabled || isLockscreenMediaLyricsEnabled) {
                 media.startListening()
             }
-            if (isDynamicIslandOngoingActive || isDynamicIslandCallsActive) {
+            if (isDynamicIslandEnabled || isDynamicIslandOngoingActive || isDynamicIslandCallsActive) {
                 notification.startListening()
             }
         }
@@ -115,6 +116,7 @@ constructor(
         val isMainEnabled = settings.isEnabled.value
         val isLockscreenMediaEnabled = settings.isLockscreenMediaEnabled.value
         val isLockscreenMediaLyricsEnabled = settings.isLockscreenMediaLyricsEnabled.value
+        val isDynamicIslandEnabled = settings.isDynamicIslandEnabled.value
         val isDynamicIslandOngoingActive = settings.isDynamicIslandOngoingActive.value
         val isDynamicIslandCallsActive = settings.isDynamicIslandCallsActive.value
 
@@ -156,7 +158,7 @@ constructor(
                 media.stopListening()
             }
 
-            if (isDynamicIslandOngoingActive || isDynamicIslandCallsActive) {
+            if (isDynamicIslandEnabled || isDynamicIslandOngoingActive || isDynamicIslandCallsActive) {
                 notification.startListening()
             } else {
                 notification.stopListening()

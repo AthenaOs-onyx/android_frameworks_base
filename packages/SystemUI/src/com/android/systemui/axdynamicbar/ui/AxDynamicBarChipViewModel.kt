@@ -71,16 +71,22 @@ constructor(
         combine(
                 interactor.uiState,
                 interactor.isOnKeyguard,
+                interactor.settings.isEnabled,
                 interactor.settings.isDynamicIslandOngoingActive,
-            ) { uiState, onKeyguard, islandHasOngoing ->
+                interactor.settings.isDynamicIslandCallsActive,
+            ) { uiState, onKeyguard, isMainEnabled, islandHasOngoing, islandHasCalls ->
                 if (!uiState.shouldShow) return@combine null
+                // When only the centered Dynamic Island is enabled (not AxDynamicBar), keep the
+                // left status bar chip hidden; notification alerts still render at top-center via
+                // AxDynamicBarExpandedPanel.
+                if (!onKeyguard && !isMainEnabled) return@combine null
                 val filteredEvents =
                     uiState.events.filter { event ->
-                        // The centered island already shows each ongoing update on its own chip.
+                        // The centered island already shows each ongoing update and call on its own chip.
                         if (
                             !onKeyguard &&
-                                islandHasOngoing &&
-                                event is IslandEvent.PromotedOngoing
+                                ((islandHasOngoing && event is IslandEvent.PromotedOngoing) ||
+                                    (islandHasCalls && event is IslandEvent.Call))
                         ) {
                             return@filter false
                         }

@@ -17,18 +17,30 @@
 package com.android.systemui.statusbar.quickactions.island.ui.compose
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +51,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
@@ -48,9 +62,12 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import android.view.HapticFeedbackConstants
 import com.android.systemui.axdynamicbar.shared.IslandActions
+import com.android.systemui.common.ui.compose.Icon as SysUiIcon
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipId
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipModel
+import com.android.systemui.statusbar.quickactions.island.ui.model.PopupContentModel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -94,6 +111,14 @@ fun StatusBarDynamicIslandContainer(
 
     val selectedIndex = chips.indexOfFirst { it.chipId == selectedChipId }.coerceAtLeast(0)
     val selectedChip = chips.getOrNull(selectedIndex)
+    val secondaryChip =
+        if (chips.size >= 2 && sideEdge == null) {
+            chips.getOrNull((selectedIndex + 1) % chips.size)
+        } else {
+            null
+        }
+    val showSatellite = secondaryChip != null && !popupVisible
+    val satelliteOffsetCompensationPx = with(LocalDensity.current) { 21.dp.toPx() }
     val shownChip = chips.firstOrNull { it.isPopupShown }
     val stackChips = remember(chips) { islandCardStack(chips) }
     // Chosen when the popup opens and kept until it closes, so dismissing cards never swaps
@@ -142,14 +167,17 @@ fun StatusBarDynamicIslandContainer(
                 .then(
                     if (cutoutCenterX != null) {
                         // The status bar's centred area has uneven side paddings, so its centre is
-                        // not the screen's. Line the island up with the camera from where it
-                        // actually lands instead of offsetting from the screen centre.
+                        // not the screen's. Line the main pill up with the camera from where it
+                        // actually lands, compensating for the detached satellite bubble on the right.
                         Modifier.onPlaced { naturalCenterX = it.boundsInWindow().center.x }
                             .graphicsLayer {
                                 val natural = naturalCenterX
-                                translationX =
+                                val base =
                                     if (natural.isNaN() || natural == 0f) 0f
                                     else cutoutCenterX - natural
+                                translationX =
+                                    if (showSatellite) base + satelliteOffsetCompensationPx
+                                    else base
                             }
                     } else {
                         Modifier.offset(x = cutoutSpec.horizontalOffset)
@@ -178,6 +206,10 @@ fun StatusBarDynamicIslandContainer(
     ) {
         if (selectedChip == null) return@Box
 
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         AnimatedContent(
             targetState = selectedChip.chipId,
             transitionSpec = {
@@ -255,6 +287,64 @@ fun StatusBarDynamicIslandContainer(
                     },
                 )
             }
+        }
+
+        // Detached circular iOS satellite bubble when 2+ live activities are running
+        AnimatedVisibility(
+            visible = showSatellite,
+            enter =
+                fadeIn(tween(150)) +
+                    scaleIn(
+                        initialScale = 0.6f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                    ),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.6f, animationSpec = tween(140)),
+        ) {
+            secondaryChip?.let { satChip ->
+                val satIcon = satChip.icons.firstOrNull()
+                val isArt =
+                    satChip.popupContent is PopupContentModel.Media ||
+                        satChip.popupContent is PopupContentModel.LiveScore
+                val satTint =
+                    when {
+                        isArt -> Color.Unspecified
+                        satChip.contentTint != null -> satChip.contentTint
+                        satChip.popupContent is PopupContentModel.OngoingCall -> Color(0xFF32D74B)
+                        satChip.popupContent is PopupContentModel.Flashlight -> Color(0xFFFFCC00)
+                        satChip.popupContent is PopupContentModel.Alarm -> Color(0xFFFFCC00)
+                        satChip.popupContent is PopupContentModel.ScreenRecord -> Color(0xFFFF453A)
+                        else -> Color.White
+                    }
+                Box(
+                    modifier =
+                        Modifier.size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF06070A))
+                            .border(1.dp, Color.White.copy(alpha = 0.11f), CircleShape)
+                            .clickable {
+                                islandView.performHapticFeedback(
+                                    HapticFeedbackConstants.CONTEXT_CLICK
+                                )
+                                selectedChipId = satChip.chipId
+                                satChip.showPopup()
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (satIcon != null) {
+                        SysUiIcon(
+                            icon = satIcon.icon,
+                            tint = satTint,
+                            modifier =
+                                Modifier.size(if (isArt) 18.dp else 15.dp)
+                                    .then(
+                                        if (isArt) Modifier.clip(RoundedCornerShape(5.dp))
+                                        else Modifier
+                                    ),
+                        )
+                    }
+                }
+            }
+        }
         }
 
         popupAnchorChip?.let { anchoredChip ->

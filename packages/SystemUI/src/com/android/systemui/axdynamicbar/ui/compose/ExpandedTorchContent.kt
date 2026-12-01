@@ -110,29 +110,29 @@ internal fun TorchExpanded(
             Box(
                 modifier =
                     Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = 0.16f)),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accent.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.FlashlightOn,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
                     text = stringResource(style.labelRes),
-                    color = OnCardText,
+                    color = Color.White,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
                     ),
                     maxLines = 1,
                 )
@@ -143,9 +143,10 @@ internal fun TorchExpanded(
                         } else {
                             stringResource(R.string.ax_dynamic_bar_on)
                         },
-                    color = accent,
+                    color = ObsidianSecondary,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
                     ),
                     maxLines = 1,
                 )
@@ -154,24 +155,18 @@ internal fun TorchExpanded(
             Row(
                 modifier =
                     Modifier
-                        .height(36.dp)
+                        .height(32.dp)
                         .clip(ShapeChip)
-                        .background(DestructiveBg)
+                        .background(if (obsidian) Color.White.copy(alpha = 0.12f) else DestructiveBg)
                         .clickable { interactor.dismissEvent(event) }
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.FlashlightOff,
-                    contentDescription = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    tint = OnDestructiveText,
-                    modifier = Modifier.size(16.dp),
-                )
                 Text(
                     text = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    color = OnDestructiveText,
-                    style = MaterialTheme.typography.labelMedium,
+                    color = if (obsidian) Color.White else OnDestructiveText,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
@@ -253,9 +248,8 @@ private fun TorchHorizontalSlider(
     val fillBrush = remember(accent) {
         Brush.horizontalGradient(
             colors = listOf(
-                Color(0xFFFFA726),
+                Color(0xFFF59E0B),
                 accent,
-                Color(0xFFFFE57F),
             )
         )
     }

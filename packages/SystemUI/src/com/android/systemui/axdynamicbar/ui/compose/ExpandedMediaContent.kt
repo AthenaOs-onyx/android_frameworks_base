@@ -128,15 +128,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 private val AlbumArtSize = 50.dp
-private val PlayPauseSize = 46.dp
-private val ControlButtonSize = 38.dp
-private val ControlIconSize = 20.dp
+private val PlayPauseSize = 42.dp
+private val ControlButtonSize = 36.dp
+private val ControlIconSize = 18.dp
 private val SeekBarHeight = 24.dp
 
 /** Compact scrub hit-area + sleek linear bar for obsidian capsule media. */
-private val CinematicSeekGestureHeightDp = 28.dp
+private val CinematicSeekGestureHeightDp = 26.dp
 
-private val CinematicSeekTrackThicknessDp = 4.dp
+private val CinematicSeekTrackThicknessDp = 5.dp
 
 /** Accord full-player `OverlaySlider` `app:resizeFactor` — track thickens while touched (tuned down vs stock 2.5). */
 private const val AccordOverlaySeekResizeFactor = 1.55f
@@ -211,20 +211,27 @@ private fun AccordCinematicLinearSeekVisual(
         label = "accordSeekFillA",
     )
     val radius = trackHeight / 2
+    val fillBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(Color(0xFF8EA8FF), Color(0xFFC084FC))
+        )
+    }
     BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(trackHeight)
                 .clip(RoundedCornerShape(radius))
-                .background(Color.White.copy(alpha = trackAlpha)),
+                .background(Color.White.copy(alpha = if (interaction) 0.24f else 0.14f)),
     ) {
         val frac = displayFraction.coerceIn(0f, 1f)
         Box(
             Modifier
                 .width(maxWidth * frac)
                 .fillMaxHeight()
-                .background(Color.White.copy(alpha = fillAlpha)),
+                .clip(RoundedCornerShape(radius))
+                .background(fillBrush)
+                .graphicsLayer { alpha = fillAlpha },
         )
     }
 }
@@ -465,13 +472,13 @@ internal fun MediaCard(
                 .animateContentSize(
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
                 ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Row 1: Compact 50dp album art + Track/Artist + live visualizer + output pill
+            // Row 1: Compact 50dp album art + Track/Artist + output pill tag
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -481,8 +488,12 @@ internal fun MediaCard(
                     modifier =
                         Modifier
                             .size(AlbumArtSize)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(accent.copy(alpha = 0.16f))
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF6366F1), Color(0xFFEC4899), Color(0xFFF59E0B))
+                                )
+                            )
                             .clickable(onClick = openApp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -506,8 +517,8 @@ internal fun MediaCard(
                             Icon(
                                 Icons.Filled.MusicNote,
                                 contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(24.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
@@ -536,9 +547,9 @@ internal fun MediaCard(
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
                                 text = trackLine,
-                                color = ObsidianOnCard,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.2).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -557,32 +568,40 @@ internal fun MediaCard(
                     }
                 }
 
-                if (event.isPlaying) {
-                    WaveformAnimation(
-                        color = accent,
-                        modifier = Modifier.size(width = 16.dp, height = 14.dp),
-                        isAnimating = true,
-                        barCount = 3,
-                    )
-                }
-
-                Box(
+                Row(
                     modifier =
                         Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(99.dp))
                             .background(ObsidianPillBg)
                             .clickable {
                                 interactor.openMediaOutputSwitcher()
                                 interactor.collapseIsland()
-                            },
-                    contentAlignment = Alignment.Center,
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.VolumeUp,
-                        contentDescription = stringResource(R.string.ax_dynamic_bar_media_output),
-                        tint = ObsidianOnCard.copy(alpha = 0.88f),
-                        modifier = Modifier.size(17.dp),
+                    if (event.isPlaying) {
+                        WaveformAnimation(
+                            color = Color(0xFF8EA8FF),
+                            modifier = Modifier.size(width = 13.dp, height = 11.dp),
+                            isAnimating = true,
+                            barCount = 3,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.VolumeUp,
+                            contentDescription = stringResource(R.string.ax_dynamic_bar_media_output),
+                            tint = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.ax_dynamic_bar_media_output),
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                     )
                 }
             }
@@ -635,7 +654,7 @@ private fun CompactObsidianMediaControls(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left slot: Custom action 0 or subtle shuffle
+        // Left slot: Custom action 0 or subtle shuffle in 36dp circle
         val leftAction = event.customActions.firstOrNull()
         if (leftAction != null) {
             Box(
@@ -643,81 +662,92 @@ private fun CompactObsidianMediaControls(
                     Modifier
                         .size(ControlButtonSize)
                         .clip(CircleShape)
+                        .background(ObsidianIconBtnBg)
                         .clickable { leftAction.perform(interactor) },
                 contentAlignment = Alignment.Center,
             ) {
                 CustomActionIcon(
                     ca = leftAction,
-                    tint = ObsidianOnCard.copy(alpha = 0.80f),
+                    tint = Color.White.copy(alpha = 0.90f),
                     modifier = Modifier.size(ControlIconSize),
                 )
             }
         } else {
             Box(
-                modifier = Modifier.size(ControlButtonSize),
+                modifier =
+                    Modifier
+                        .size(ControlButtonSize)
+                        .clip(CircleShape)
+                        .background(ObsidianIconBtnBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ax_accord_ic_nowplaying_shuffle),
                     contentDescription = stringResource(R.string.ax_dynamic_bar_shuffle),
-                    tint = ObsidianOnCard.copy(alpha = 0.30f),
+                    tint = Color.White.copy(alpha = 0.42f),
                     modifier = Modifier.size(ControlIconSize),
                 )
             }
         }
 
-        // Previous
-        Box(
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable { interactor.skipPrev() },
-            contentAlignment = Alignment.Center,
+        // Center transport cluster (Prev · White Play/Pause · Next, 12dp gap)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.SkipPrevious,
-                contentDescription = stringResource(R.string.ax_dynamic_bar_previous),
-                tint = ObsidianOnCard,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+            Box(
+                modifier =
+                    Modifier
+                        .size(ControlButtonSize)
+                        .clip(CircleShape)
+                        .background(ObsidianIconBtnBg)
+                        .clickable { interactor.skipPrev() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipPrevious,
+                    contentDescription = stringResource(R.string.ax_dynamic_bar_previous),
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
 
-        // Play / Pause focal anchor (high-contrast white pill circle)
-        Box(
-            modifier =
-                Modifier
-                    .size(PlayPauseSize)
-                    .clip(CircleShape)
-                    .background(ObsidianOnCard)
-                    .clickable { interactor.togglePlayPause() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (event.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription =
-                    if (event.isPlaying) stringResource(R.string.ax_dynamic_bar_pause)
-                    else stringResource(R.string.ax_dynamic_bar_play),
-                tint = ObsidianBg,
-                modifier = Modifier.size(26.dp),
-            )
-        }
+            // Play / Pause focal anchor (42dp solid white circle, dark #090B10 glyph)
+            Box(
+                modifier =
+                    Modifier
+                        .size(PlayPauseSize)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable { interactor.togglePlayPause() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (event.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription =
+                        if (event.isPlaying) stringResource(R.string.ax_dynamic_bar_pause)
+                        else stringResource(R.string.ax_dynamic_bar_play),
+                    tint = Color(0xFF090B10),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
 
-        // Next
-        Box(
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable { interactor.skipNext() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.SkipNext,
-                contentDescription = stringResource(R.string.ax_dynamic_bar_next),
-                tint = ObsidianOnCard,
-                modifier = Modifier.size(24.dp),
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(ControlButtonSize)
+                        .clip(CircleShape)
+                        .background(ObsidianIconBtnBg)
+                        .clickable { interactor.skipNext() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipNext,
+                    contentDescription = stringResource(R.string.ax_dynamic_bar_next),
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         // Right slot: Lyrics toggle if available, else Custom action 1, else Output
@@ -729,8 +759,8 @@ private fun CompactObsidianMediaControls(
                             .size(ControlButtonSize)
                             .clip(CircleShape)
                             .background(
-                                if (showInlineLyrics) accent.copy(alpha = 0.22f)
-                                else Color.Transparent,
+                                if (showInlineLyrics) ObsidianActiveTintBg
+                                else ObsidianIconBtnBg,
                             )
                             .clickable(onClick = onToggleLyrics),
                     contentAlignment = Alignment.Center,
@@ -738,8 +768,8 @@ private fun CompactObsidianMediaControls(
                     Icon(
                         imageVector = Icons.Filled.MusicNote,
                         contentDescription = null,
-                        tint = if (showInlineLyrics) accent else ObsidianOnCard.copy(alpha = 0.70f),
-                        modifier = Modifier.size(19.dp),
+                        tint = if (showInlineLyrics) ObsidianActiveTintFg else Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -750,12 +780,13 @@ private fun CompactObsidianMediaControls(
                         Modifier
                             .size(ControlButtonSize)
                             .clip(CircleShape)
+                            .background(ObsidianIconBtnBg)
                             .clickable { ca.perform(interactor) },
                     contentAlignment = Alignment.Center,
                 ) {
                     CustomActionIcon(
                         ca = ca,
-                        tint = ObsidianOnCard.copy(alpha = 0.80f),
+                        tint = Color.White.copy(alpha = 0.90f),
                         modifier = Modifier.size(ControlIconSize),
                     )
                 }
@@ -766,6 +797,7 @@ private fun CompactObsidianMediaControls(
                         Modifier
                             .size(ControlButtonSize)
                             .clip(CircleShape)
+                            .background(ObsidianIconBtnBg)
                             .clickable {
                                 interactor.openMediaOutputSwitcher()
                                 interactor.collapseIsland()
@@ -775,8 +807,8 @@ private fun CompactObsidianMediaControls(
                     Icon(
                         imageVector = Icons.Filled.VolumeUp,
                         contentDescription = stringResource(R.string.ax_dynamic_bar_media_output),
-                        tint = ObsidianOnCard.copy(alpha = 0.78f),
-                        modifier = Modifier.size(19.dp),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

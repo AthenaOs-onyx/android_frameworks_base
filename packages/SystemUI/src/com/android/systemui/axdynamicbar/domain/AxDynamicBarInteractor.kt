@@ -157,7 +157,7 @@ constructor(
 
         applicationScope.launch {
             repository.notification.notificationFlow.collect { notification ->
-                if (!settings.isEnabled.value) return@collect
+                if (!settings.isNotificationEventsActive()) return@collect
                 repository.notification.coalesceNotification(notification)
                 showNotificationAlert(notification)
             }
@@ -253,12 +253,16 @@ constructor(
                 settings.isEnabled,
                 settings.isLockscreenMediaEnabled,
                 settings.isLockscreenMediaLyricsEnabled,
+                settings.isDynamicIslandEnabled,
                 settings.isDynamicIslandOngoingActive,
-            ) { enabled, lockscreenMedia, lockscreenLyrics, ongoingActive ->
-                enabled || lockscreenMedia || lockscreenLyrics || ongoingActive
+                settings.isDynamicIslandCallsActive,
+            ) { args ->
+                args.any { it }
             }.collect { active ->
-                if (active) repository.startListening()
-                else {
+                if (active) {
+                    repository.startListening()
+                    repository.refreshListeners()
+                } else {
                     repository.stopListening()
                     autoDismissJobs.values.forEach { it.cancel() }
                     autoDismissJobs.clear()
@@ -589,8 +593,7 @@ constructor(
         val zenMode = zenModeController.zen
         if (zenMode == Global.ZEN_MODE_NO_INTERRUPTIONS ||
             zenMode == Global.ZEN_MODE_ALARMS) return true
-        val ringerMode = audioManager.ringerMode
-        return ringerMode == AudioManager.RINGER_MODE_SILENT
+        return false
     }
 
     private fun showNotificationAlert(
