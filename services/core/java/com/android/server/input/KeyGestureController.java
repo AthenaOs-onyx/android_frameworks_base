@@ -244,7 +244,7 @@ final class KeyGestureController {
     private int mSettingsKeyBehavior;
 
     // Settings behaviors
-    private String mRingerToggleChord = Settings.Secure.DERP_VOLUME_HUSH_OFF;
+    private String mRingerToggleChord = Settings.Secure.ZEROONE_VOLUME_HUSH_OFF;
     private int mPowerVolUpBehavior;
 
     // Click volume down + power for partial screenshot
@@ -325,7 +325,7 @@ final class KeyGestureController {
         mRingerToggleChord = Settings.Secure.getStringForUser(resolver,
                 Settings.Secure.VOLUME_HUSH_GESTURE, UserHandle.USER_CURRENT);
         if (mRingerToggleChord == null) {
-            mRingerToggleChord = Settings.Secure.DERP_VOLUME_HUSH_OFF;
+            mRingerToggleChord = Settings.Secure.ZEROONE_VOLUME_HUSH_OFF;
         }
 
         mPowerVolUpBehavior = Settings.Global.getInt(resolver,
@@ -466,7 +466,7 @@ final class KeyGestureController {
                     public boolean preCondition() {
                         switch (mPowerVolUpBehavior) {
                             case POWER_VOLUME_UP_BEHAVIOR_MUTE:
-                                return !mRingerToggleChord.equals(Settings.Secure.DERP_VOLUME_HUSH_OFF);
+                                return !mRingerToggleChord.equals(Settings.Secure.ZEROONE_VOLUME_HUSH_OFF);
                             default:
                                 return true;
                         }
