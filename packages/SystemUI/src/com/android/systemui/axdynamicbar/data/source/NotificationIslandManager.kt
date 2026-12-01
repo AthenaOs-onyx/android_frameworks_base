@@ -44,7 +44,7 @@ class NotificationIslandManager
 constructor(
     @Application private val context: Context,
     @Application private val applicationScope: CoroutineScope,
-    private val settings: com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings,
+    private val settings: com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings,
 ) {
     companion object {
         private const val TAG = "NotificationIslandManager"

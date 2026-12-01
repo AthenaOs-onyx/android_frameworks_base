@@ -68,7 +68,7 @@ import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.statusbar.policy.SplitShadeStateController
 import com.android.systemui.util.animation.UniqueObjectHostView
 import com.android.systemui.util.kotlin.mapDirect
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 import com.android.systemui.axdynamicbar.domain.allowsStockLockscreenMediaPlayer
 import com.android.systemui.util.settings.SecureSettings
 import java.io.PrintWriter
@@ -137,7 +137,7 @@ constructor(
     private val lockScreenMediaPlayerUri =
         secureSettings.getUriFor(Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN)
     private val lockScreenDynamicBarMediaUri =
-        secureSettings.getUriFor(ZeroDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
+        secureSettings.getUriFor(AxDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
 
     /**
      * Whether we "skip" QQS during panel expansion.
@@ -681,7 +681,7 @@ constructor(
             UserHandle.USER_ALL,
         )
         secureSettings.registerContentObserverForUserAsync(
-            ZeroDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED,
+            AxDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED,
             settingsObserver,
             UserHandle.USER_ALL,
         )

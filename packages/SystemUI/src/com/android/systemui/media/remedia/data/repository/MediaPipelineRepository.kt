@@ -26,7 +26,7 @@ import com.android.systemui.media.controls.data.model.MediaSortKeyModel
 import com.android.systemui.media.controls.shared.areIconsEqual
 import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.remedia.data.model.UpdateArtInfoModel
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 import com.android.systemui.axdynamicbar.domain.allowsStockLockscreenMediaPlayer
 import com.android.systemui.util.settings.SecureSettings
 import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
@@ -157,7 +157,7 @@ abstract class MediaPipelineRepository(
                     .observerFlow(UserHandle.USER_ALL, Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN)
                     .onStart { emit(Unit) },
                 secureSettings
-                    .observerFlow(UserHandle.USER_ALL, ZeroDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
+                    .observerFlow(UserHandle.USER_ALL, AxDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED)
                     .onStart { emit(Unit) },
             ) { _, _ -> }
                 .map { getMediaLockScreenSetting() }

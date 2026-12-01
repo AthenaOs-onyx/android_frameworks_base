@@ -17,10 +17,10 @@
 package com.android.systemui.keyguard.ui.lockscreen.elementproviders
 
 import android.content.testableContext
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarInteractor
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarSettings
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarKeyguardExpansion
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarKeyguardExpansion
 import com.android.systemui.axdynamicbar.ui.KeyguardBatteryInfo
 import com.android.systemui.keyguard.domain.interactor.keyguardInteractor
 import com.android.systemui.keyguard.domain.interactor.keyguardQuickAffordanceInteractor
@@ -93,20 +93,20 @@ val Kosmos.lockscreenLowerRegionElementProvider by
                         toLockscreenEndStateTransitionViewModel,
                     transitionInteractor = keyguardTransitionInteractor,
                 ),
-            axDynamicBarChipViewModel = hiddenZeroDynamicBarChipViewModel(),
+            axDynamicBarChipViewModel = hiddenAxDynamicBarChipViewModel(),
         )
     }
 
 /** Lockscreen scene tests compose the dynamic bar. Keep it hidden so they do not need the real pipeline. */
-private fun hiddenZeroDynamicBarChipViewModel(): ZeroDynamicBarChipViewModel {
-    val settings = mock<ZeroDynamicBarSettings>()
+private fun hiddenAxDynamicBarChipViewModel(): AxDynamicBarChipViewModel {
+    val settings = mock<AxDynamicBarSettings>()
     val interactor =
-        mock<ZeroDynamicBarInteractor>().apply {
+        mock<AxDynamicBarInteractor>().apply {
             whenever(this.settings).thenReturn(settings)
             whenever(this.mediaControlChipModel).thenReturn(MutableStateFlow(null))
         }
-    val expansion = mock<ZeroDynamicBarKeyguardExpansion>()
-    return mock<ZeroDynamicBarChipViewModel>().apply {
+    val expansion = mock<AxDynamicBarKeyguardExpansion>()
+    return mock<AxDynamicBarChipViewModel>().apply {
         whenever(this.interactor).thenReturn(interactor)
         whenever(this.keyguardExpansion).thenReturn(expansion)
         whenever(this.chipState).thenReturn(MutableStateFlow(null))

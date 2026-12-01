@@ -42,12 +42,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @SysUISingleton
-class ZeroDynamicBarInteractor
+class AxDynamicBarInteractor
 @Inject
 constructor(
     @Application private val applicationScope: CoroutineScope,
     private val repository: IslandEventRepository,
-    val settings: ZeroDynamicBarSettings,
+    val settings: AxDynamicBarSettings,
     private val statusBarStateController: StatusBarStateController,
     private val keyguardStateController: KeyguardStateController,
     override val sliderHapticsViewModelFactory: SliderHapticsViewModel.Factory,
@@ -117,7 +117,7 @@ constructor(
         get() = _isDozing.value || isDreaming
 
     companion object {
-        private const val TAG = "ZeroDynamicBarInteractor"
+        private const val TAG = "AxDynamicBarInteractor"
         private const val NOTIF_ALERT_DURATION_MS = 4500L
 
         private fun IslandEvent.Notification.isActiveCall(): Boolean {

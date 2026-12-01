@@ -72,14 +72,14 @@ import androidx.compose.ui.input.pointer.PointerEvent
 private const val EXIT_ANIM_DURATION = 300L
 
 @SysUISingleton
-class ZeroDynamicBarExpandedPanel
+class AxDynamicBarExpandedPanel
 @Inject
 constructor(
     @Application private val context: Context,
     private val windowManager: WindowManager,
     @Application private val applicationScope: CoroutineScope,
     @Main private val mainHandler: Handler,
-    private val viewModel: ZeroDynamicBarChipViewModel,
+    private val viewModel: AxDynamicBarChipViewModel,
 ) {
     private var overlayView: ComposeView? = null
     private var panelLifecycleOwner: PanelLifecycleOwner? = null
@@ -296,7 +296,7 @@ constructor(
 }
 
 @Composable
-private fun OverlayContent(viewModel: ZeroDynamicBarChipViewModel, statusBarHeightPx: Int, hasCutout: Boolean) {
+private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int, hasCutout: Boolean) {
     val density = LocalDensity.current
     val isLargeScreen = Utilities.isLargeScreen(LocalContext.current)
 

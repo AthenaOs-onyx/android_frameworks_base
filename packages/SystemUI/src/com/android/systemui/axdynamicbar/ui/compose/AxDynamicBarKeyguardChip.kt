@@ -106,7 +106,7 @@ import androidx.compose.ui.unit.sp
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.RecordingState
 import com.android.systemui.axdynamicbar.shared.*
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import com.android.systemui.axdynamicbar.ui.KeyguardBatteryInfo
 import com.android.systemui.res.R
 import kotlinx.coroutines.delay
@@ -136,8 +136,8 @@ private fun rememberChargingParts(batteryString: String): List<String> {
 }
 
 @Composable
-fun ZeroDynamicBarKeyguardChip(
-    viewModel: ZeroDynamicBarChipViewModel,
+fun AxDynamicBarKeyguardChip(
+    viewModel: AxDynamicBarChipViewModel,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.chipState.collectAsStateWithLifecycle()
@@ -415,7 +415,7 @@ private fun KeyguardChipBody(
     contentColor: Color,
     progress: Float?,
     eventCount: Int,
-    viewModel: ZeroDynamicBarChipViewModel,
+    viewModel: AxDynamicBarChipViewModel,
     batteryString: String = "",
     aospChipExpandable: SystemUiExpandable,
 ) {
@@ -1040,7 +1040,7 @@ private enum class ActionIcon { PLAY, PAUSE, STOP, SKIP_PREV, SKIP_NEXT }
 
 private data class ChipAction(
     val icon: ActionIcon,
-    val perform: (ZeroDynamicBarChipViewModel, IslandEvent, Context) -> Unit,
+    val perform: (AxDynamicBarChipViewModel, IslandEvent, Context) -> Unit,
 )
 
 private fun actionsFor(event: IslandEvent, context: Context): List<ChipAction> = when (event) {

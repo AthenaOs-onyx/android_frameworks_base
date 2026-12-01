@@ -6,7 +6,7 @@
 package com.android.systemui.statusbar.quickactions.island.promotedongoing.ui.viewmodel
 
 import androidx.compose.runtime.getValue
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarInteractor
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon
@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.map
 class PromotedOngoingPopupChipViewModel
 @AssistedInject
 constructor(
-    private val axDynamicBarInteractor: ZeroDynamicBarInteractor,
+    private val axDynamicBarInteractor: AxDynamicBarInteractor,
 ) : IslandChipViewModel, ExclusiveActivatable() {
     private val hydrator = Hydrator("PromotedOngoingPopupChipViewModel.hydrator")
 

@@ -10,10 +10,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.compose.theme.PlatformTheme
 import com.android.systemui.axdynamicbar.model.IslandEvent
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipState
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipState
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import com.android.systemui.axdynamicbar.ui.KeyguardBatteryInfo
-import com.android.systemui.axdynamicbar.ui.compose.ZeroDynamicBarKeyguardChip
+import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarKeyguardChip
 import com.android.systemui.keyguard.shared.model.KeyguardSection
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
@@ -25,11 +25,11 @@ import javax.inject.Inject
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.flow.combine
 
-class ZeroDynamicBarKeyguardChipSection
+class AxDynamicBarKeyguardChipSection
 @Inject
 constructor(
     @ShadeDisplayAware private val context: Context,
-    private val viewModel: ZeroDynamicBarChipViewModel,
+    private val viewModel: AxDynamicBarChipViewModel,
     private val indicationController: KeyguardIndicationController,
 ) : KeyguardSection() {
 
@@ -54,7 +54,7 @@ constructor(
 
         composeView.setContent {
             PlatformTheme {
-                ZeroDynamicBarKeyguardChip(viewModel = viewModel)
+                AxDynamicBarKeyguardChip(viewModel = viewModel)
             }
         }
 
@@ -76,7 +76,7 @@ constructor(
                     val keyguardEnabled = args[2] as Boolean
                     val mediaEnabled = args[3] as Boolean
                     val lyricsEnabled = args[4] as Boolean
-                    val state = args[5] as ZeroDynamicBarChipState?
+                    val state = args[5] as AxDynamicBarChipState?
                     val batteryChipMode = args[6] as Int
                     val batteryInfo = args[7] as KeyguardBatteryInfo
                     val isDozing = args[8] as Boolean
@@ -210,7 +210,7 @@ constructor(
         keyguardEnabled: Boolean,
         mediaEnabled: Boolean,
         lyricsEnabled: Boolean,
-        state: ZeroDynamicBarChipState?,
+        state: AxDynamicBarChipState?,
         batteryChipMode: Int,
         batteryInfo: KeyguardBatteryInfo,
         isDozing: Boolean,

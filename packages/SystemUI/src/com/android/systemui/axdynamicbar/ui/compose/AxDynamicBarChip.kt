@@ -83,7 +83,7 @@ import com.android.systemui.axdynamicbar.shared.chipProgressFor
 import com.android.systemui.axdynamicbar.shared.statusBarDynamicChipFill
 import com.android.systemui.axdynamicbar.shared.textKeyFor
 import com.android.systemui.axdynamicbar.shared.toScaledBitmap
-import com.android.systemui.axdynamicbar.ui.ZeroDynamicBarChipViewModel
+import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.island.ui.compose.CallExtraHeight
 import com.android.systemui.statusbar.quickactions.island.ui.compose.CallMinWidth
@@ -94,8 +94,8 @@ private val ChipHeight = 24.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ZeroDynamicBarChip(
-    viewModel: ZeroDynamicBarChipViewModel,
+fun AxDynamicBarChip(
+    viewModel: AxDynamicBarChipViewModel,
     modifier: Modifier = Modifier,
     ignoreKeyguard: Boolean = false,
 ) {

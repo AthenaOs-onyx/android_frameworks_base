@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
 @SysUISingleton
-class ZeroDynamicBarSettings @Inject constructor(
+class AxDynamicBarSettings @Inject constructor(
     @Main private val mainHandler: Handler,
     private val secureSettings: SecureSettings,
     private val systemSettings: SystemSettings,
@@ -236,7 +236,7 @@ class ZeroDynamicBarSettings @Inject constructor(
 fun SecureSettings.allowsStockLockscreenMediaPlayer(): Boolean {
     val dynamicBarMedia =
         getIntForUser(
-            ZeroDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED,
+            AxDynamicBarSettings.KEY_LOCKSCREEN_MEDIA_ENABLED,
             0,
             UserHandle.USER_CURRENT,
         ) == 1

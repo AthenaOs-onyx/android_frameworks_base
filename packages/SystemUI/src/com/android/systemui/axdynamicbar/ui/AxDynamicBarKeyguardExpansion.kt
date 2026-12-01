@@ -16,7 +16,7 @@
 
 package com.android.systemui.axdynamicbar.ui
 
-import com.android.systemui.axdynamicbar.domain.ZeroDynamicBarInteractor
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import javax.inject.Inject
@@ -35,11 +35,11 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 
 @SysUISingleton
-class ZeroDynamicBarKeyguardExpansion
+class AxDynamicBarKeyguardExpansion
 @Inject
 constructor(
     @Application applicationScope: CoroutineScope,
-    private val interactor: ZeroDynamicBarInteractor,
+    private val interactor: AxDynamicBarInteractor,
 ) {
     private val _intent = MutableStateFlow(false)
 
