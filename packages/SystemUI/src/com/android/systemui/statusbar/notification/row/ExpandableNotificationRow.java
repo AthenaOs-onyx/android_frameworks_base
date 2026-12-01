@@ -3502,7 +3502,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
                 mPublicLayout.setVisibility(mShowingPublic ? View.VISIBLE : View.INVISIBLE);
                 updateChildrenVisibility();
             }
-            notifyHeightChanged(true);
+            notifyHeightChanged(/* needsAnimation= */ true, "ENR.updateAppLockedShowingState");
         }
     }
 
