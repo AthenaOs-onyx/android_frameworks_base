@@ -1,51 +1,57 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.android.systemui.axdynamicbar.shared.IslandActions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.android.systemui.statusbar.quickactions.island.media.ui.compose.LyricsCard
-import com.android.systemui.statusbar.quickactions.island.ui.compose.CallIslandCard
-import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
-import kotlinx.coroutines.delay
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.*
+import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.res.R
-
-private val EXPANDED_BOTTOM_PAD = 110.dp
+import com.android.systemui.statusbar.quickactions.island.ui.compose.CallIslandCard
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun ExpandedIslandContent(
@@ -65,7 +71,6 @@ fun ExpandedIslandContent(
                     EVENT_TYPE_IDS[it::class.java] == expandedFilter
                 }
             } else {
-
                 val base = events.filter { it !is IslandEvent.Notification }
                 val pinned = base.find { it.id == pinnedEventId }
                 if (pinned != null) {
@@ -87,7 +92,6 @@ fun ExpandedIslandContent(
 
     LaunchedEffect(filteredEvents) {
         if (filteredEvents.isEmpty()) {
-            
             delay(200)
             onCollapse()
         }
@@ -107,108 +111,231 @@ fun ExpandedIslandContent(
         }
 
     val expandedGroups = remember(expandedFilter) { mutableStateMapOf<String, Boolean>() }
+    val swipeLock = remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val collapseThresholdPx = with(LocalDensity.current) { 42.dp.toPx() }
 
-    LazyColumn(
-        modifier =
-            Modifier.widthIn(max = ExpandedMaxWidth)
-                .fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(SpaceMd),
-        contentPadding =
-            PaddingValues(start = SpaceLg, end = SpaceLg, top = SpaceXxs, bottom = EXPANDED_BOTTOM_PAD),
-    ) {
+    val capsuleModifier =
+        Modifier
+            .widthIn(max = ObsidianMaxWidth)
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .animateContentSize(
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
+            )
+
+    CompositionLocalProvider(LocalDismissSwipeLock provides swipeLock) {
         if (isNotificationFilter && notifGroups.isNotEmpty()) {
-            notifGroups.forEach { group ->
-                if (group.size == 1) {
-                    val event = group.first()
-                    item(key = event.id) {
-                        MagneticSwipeToDismiss(
-                            onDismiss = { interactor.dismissEvent(event) },
-                            modifier = Modifier.animateItem(),
-                        ) {
-                            PrimaryCard { NotificationExpanded(event, interactor) }
-                        }
-                    }
+            val pagerState = rememberPagerState(initialPage = 0) { notifGroups.size }
+            Column(
+                modifier = capsuleModifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (notifGroups.size == 1) {
+                    NotificationGroupCapsuleItem(
+                        group = notifGroups.first(),
+                        expandedGroups = expandedGroups,
+                        interactor = interactor,
+                    )
                 } else {
-                    val pkg = group.first().sbn.packageName
-                    val isExpanded = expandedGroups[pkg] == true
-                    item(key = "group_$pkg") {
-                        MagneticSwipeToDismiss(
-                            onDismiss = { group.forEach { interactor.dismissEvent(it) } },
-                            modifier = Modifier.animateItem(),
-                        ) {
-                            PrimaryCard {
-                                NotificationGroupCard(
-                                    notifications = group,
-                                    isExpanded = isExpanded,
-                                    onToggleExpand = { expandedGroups[pkg] = !isExpanded },
-                                    interactor = interactor,
-                                )
-                            }
-                        }
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = !swipeLock.value,
+                        pageSpacing = 10.dp,
+                        verticalAlignment = Alignment.Top,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .swipeUpToCollapse(collapseThresholdPx, onCollapse),
+                    ) { page ->
+                        val group = notifGroups.getOrNull(page) ?: return@HorizontalPager
+                        NotificationGroupCapsuleItem(
+                            group = group,
+                            expandedGroups = expandedGroups,
+                            interactor = interactor,
+                            wrapSwipeDismiss = false,
+                        )
                     }
+                    ObsidianPagerIndicator(
+                        pageCount = notifGroups.size,
+                        currentPage = pagerState.currentPage,
+                        onSelectPage = { target ->
+                            scope.launch { pagerState.animateScrollToPage(target) }
+                        },
+                    )
                 }
             }
-        } else {
-            items(filteredEvents, key = { it.id }) { event ->
+            return@CompositionLocalProvider
+        }
+
+        Column(
+            modifier = capsuleModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (filteredEvents.size == 1) {
+                val event = filteredEvents.first()
                 MagneticSwipeToDismiss(
                     onDismiss = { interactor.dismissEvent(event) },
-                    modifier = Modifier.animateItem(),
+                    allowUpDismiss = true,
                 ) {
-                    if (event is IslandEvent.Media) {
-                        val mediaControlModel by interactor.mediaControlChipModel.collectAsStateWithLifecycle()
-                        val isLyricsEnabled by interactor.isLyricsEnabled.collectAsStateWithLifecycle()
+                    SingleObsidianEventCapsule(
+                        event = event,
+                        interactor = interactor,
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                    )
+                }
+            } else {
+                val pagerState = rememberPagerState(initialPage = 0) { filteredEvents.size }
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !swipeLock.value,
+                    pageSpacing = 10.dp,
+                    verticalAlignment = Alignment.Top,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .swipeUpToCollapse(collapseThresholdPx, onCollapse),
+                ) { page ->
+                    val event = filteredEvents.getOrNull(page) ?: return@HorizontalPager
+                    SingleObsidianEventCapsule(
+                        event = event,
+                        interactor = interactor,
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                    )
+                }
+                ObsidianPagerIndicator(
+                    pageCount = filteredEvents.size,
+                    currentPage = pagerState.currentPage,
+                    onSelectPage = { target ->
+                        scope.launch { pagerState.animateScrollToPage(target) }
+                    },
+                )
+            }
+        }
+    }
+}
 
-                        val model = mediaControlModel
-                        val hasLyrics = isLyricsEnabled && model != null && (!model.lyrics.isNullOrBlank() || !model.syncedLyrics.isNullOrBlank())
+@Composable
+private fun NotificationGroupCapsuleItem(
+    group: List<IslandEvent.Notification>,
+    expandedGroups: MutableMap<String, Boolean>,
+    interactor: IslandActions,
+    wrapSwipeDismiss: Boolean = true,
+) {
+    val content: @Composable () -> Unit = {
+        if (group.size == 1) {
+            val event = group.first()
+            PrimaryCard(accent = accentColorFor(event)) {
+                NotificationExpanded(event, interactor)
+            }
+        } else {
+            val pkg = group.first().sbn.packageName
+            val isExpanded = expandedGroups[pkg] == true
+            PrimaryCard(accent = BlueAccent) {
+                NotificationGroupCard(
+                    notifications = group,
+                    isExpanded = isExpanded,
+                    onToggleExpand = { expandedGroups[pkg] = !isExpanded },
+                    interactor = interactor,
+                )
+            }
+        }
+    }
+    if (wrapSwipeDismiss) {
+        MagneticSwipeToDismiss(
+            onDismiss = { group.forEach { interactor.dismissEvent(it) } },
+            allowUpDismiss = true,
+        ) {
+            content()
+        }
+    } else {
+        content()
+    }
+}
 
-                        if (hasLyrics && model != null) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                MediaCard(event, interactor)
-                                AccordMediaSurface(
-                                    event,
-                                    Modifier.widthIn(min = 320.dp, max = 400.dp).height(200.dp),
-                                    animateAlbumArt = false,
-                                ) {
-                                    LyricsCard(model = model)
-                                }
-                            }
-                        } else {
-                            MediaCard(event, interactor)
-                        }
-                    } else if (event is IslandEvent.Call) {
-                        CallIslandCard(event = event, modifier = Modifier.fillMaxWidth())
-                    } else {
-                        PrimaryCard {
-                            AnimatedContent(
-                                targetState = event,
-                                transitionSpec = {
-                                    ((fadeIn(tween(180)) +
-                                        scaleIn(
-                                            initialScale = 0.95f,
-                                            animationSpec = tween(250),
-                                        )) togetherWith
-                                        (fadeOut(tween(120)) +
-                                            scaleOut(
-                                                targetScale = 0.95f,
-                                                animationSpec = tween(200),
-                                            ))).using(sizeTransform = null)
-                                },
-                                contentKey = { it::class.simpleName + it.id },
-                                label = "expanded_card",
-                            ) { animatedEvent ->
-                                ExpandedEventContent(animatedEvent, interactor, hapticsViewModelFactory)
-                            }
-                        }
-                    }
+@Composable
+private fun SingleObsidianEventCapsule(
+    event: IslandEvent,
+    interactor: IslandActions,
+    hapticsViewModelFactory: SliderHapticsViewModel.Factory,
+) {
+    when (event) {
+        is IslandEvent.Media -> {
+            val mediaControlModel by interactor.mediaControlChipModel.collectAsStateWithLifecycle()
+            val isLyricsEnabled by interactor.isLyricsEnabled.collectAsStateWithLifecycle()
+            val model = mediaControlModel
+            val hasLyrics =
+                isLyricsEnabled &&
+                    model != null &&
+                    (!model.lyrics.isNullOrBlank() ||
+                        !model.syncedLyrics.isNullOrBlank() ||
+                        model.timedLyrics.isNotEmpty())
+            MediaCard(
+                event = event,
+                interactor = interactor,
+                lyricsModel = if (hasLyrics) model else null,
+            )
+        }
+        is IslandEvent.Call -> {
+            CallIslandCard(event = event, modifier = Modifier.fillMaxWidth())
+        }
+        else -> {
+            val aura = obsidianAuraFor(event)
+            PrimaryCard(accent = aura) {
+                AnimatedContent(
+                    targetState = event,
+                    transitionSpec = {
+                        ((fadeIn(tween(160)) +
+                            scaleIn(
+                                initialScale = 0.96f,
+                                animationSpec = tween(220),
+                            )) togetherWith
+                            (fadeOut(tween(120)) +
+                                scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = tween(160),
+                                ))).using(sizeTransform = null)
+                    },
+                    contentKey = { it::class.simpleName + it.id },
+                    label = "expanded_card",
+                ) { animatedEvent ->
+                    ExpandedEventContent(animatedEvent, interactor, hapticsViewModelFactory)
                 }
             }
         }
     }
 }
+
+@Composable
+private fun obsidianAuraFor(event: IslandEvent): Color =
+    when (event) {
+        is IslandEvent.Torch -> ObsidianAmber
+        is IslandEvent.Charging -> ObsidianEmerald
+        is IslandEvent.AudioRecording -> ObsidianCrimson
+        is IslandEvent.Timer -> ObsidianSky
+        is IslandEvent.Stopwatch -> ObsidianEmerald
+        else -> accentColorFor(event)
+    }
+
+private fun Modifier.swipeUpToCollapse(thresholdPx: Float, onCollapse: () -> Unit): Modifier =
+    pointerInput(thresholdPx, onCollapse) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var change = down
+            while (change.pressed) {
+                change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                val delta = change.position - down.position
+                if (-delta.y >= thresholdPx && -delta.y > abs(delta.x) * 1.3f) {
+                    change.consume()
+                    onCollapse()
+                    break
+                }
+            }
+        }
+    }
 
 @Composable
 internal fun ExpandedEventContent(
@@ -245,24 +372,25 @@ internal fun ExpandedEventContent(
 @Composable
 internal fun BiometricUnlockExpanded(event: IslandEvent.BiometricUnlock) {
     ExpandedCardLayout(
-        accentColor = GreenAccent,
-        icon = { Icon(Icons.Filled.Check, null, tint = GreenAccent, modifier = Modifier.size(26.dp)) },
+        accentColor = ObsidianEmerald,
+        icon = { Icon(Icons.Filled.Check, null, tint = ObsidianEmerald, modifier = Modifier.size(22.dp)) },
         title = {
-            Text(stringResource(R.string.ax_dynamic_bar_device_unlocked), color = OnCardText, style = MaterialTheme.typography.titleMedium)
-            Text(event.sourceName, color = SubtleGray, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.ax_dynamic_bar_device_unlocked), color = OnCardText, style = MaterialTheme.typography.titleSmall)
+            Text(event.sourceName, color = SubtleGray, style = MaterialTheme.typography.labelSmall)
         },
     )
 }
 
 @Composable
-internal fun PrimaryCard(content: @Composable () -> Unit) {
-    Box(
-        modifier =
-            Modifier.fillMaxWidth()
-                .surfaceBlur(ShapeCard, CardCorner)
-                .padding(SpaceXxl)
+internal fun PrimaryCard(
+    accent: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit,
+) {
+    ObsidianCapsuleContainer(
+        accent = accent,
+        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         content()
     }
 }
-

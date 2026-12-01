@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,9 +48,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.*
@@ -57,6 +60,101 @@ import com.android.systemui.res.R
 
 @Composable
 internal fun ChargingExpanded(event: IslandEvent.Charging) {
+    if (LocalObsidianIsland.current) {
+        val emerald = if (event.isPowerSave) ObsidianAmber else ObsidianEmerald
+        val fraction = (event.level / 100f).coerceIn(0f, 1f)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(emerald.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = emerald,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text =
+                            if (event.isWireless) stringResource(R.string.ax_dynamic_bar_wireless_charging)
+                            else stringResource(R.string.ax_dynamic_bar_charging),
+                        color = ObsidianOnCard,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitle = buildString {
+                        if (!event.timeRemaining.isNullOrEmpty()) {
+                            append("${event.timeRemaining} ${stringResource(R.string.ax_dynamic_bar_until_full)}")
+                        }
+                        if (event.isPowerSave) {
+                            if (isNotEmpty()) append(" · ")
+                            append(stringResource(R.string.ax_dynamic_bar_battery_saver))
+                        }
+                    }
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            color = ObsidianSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Text(
+                    text = "${event.level}%",
+                    color = emerald,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                )
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(ShapeChip)
+                        .background(Color.White.copy(alpha = 0.10f)),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .clip(ShapeChip)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(emerald.copy(alpha = 0.85f), emerald)
+                                )
+                            ),
+                )
+            }
+        }
+        return
+    }
+
     ExpandedCardLayout(
         accentColor = GreenAccent,
         icon = {
@@ -342,9 +440,10 @@ private fun RingerCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val obsidian = LocalObsidianIsland.current
     val bg by
         animateColorAsState(
-            targetValue = if (isSelected) accent.copy(alpha = AlphaIconBg) else OnCardText.copy(alpha = AlphaFaint),
+            targetValue = if (isSelected) accent.copy(alpha = if (obsidian) 0.22f else AlphaIconBg) else OnCardText.copy(alpha = if (obsidian) 0.08f else AlphaFaint),
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "ringer_bg",
         )
@@ -358,16 +457,16 @@ private fun RingerCard(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = ShapeLg,
+        shape = if (obsidian) RoundedCornerShape(16.dp) else ShapeLg,
         color = bg,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = SpaceSection),
+            modifier = Modifier.padding(vertical = if (obsidian) 10.dp else SpaceSection),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SpaceMd),
+            verticalArrangement = Arrangement.spacedBy(if (obsidian) 4.dp else SpaceMd),
         ) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
-            Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
+            Icon(icon, null, tint = tint, modifier = Modifier.size(if (obsidian) 20.dp else 28.dp))
+            Text(label, color = tint, style = MaterialTheme.typography.labelSmall)
         }
     }
 }

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -47,6 +49,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,14 +84,18 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
         }
     }
     val progress = if (event.endTimeMs > 0L) remainingMs.toFloat() / totalMs else 0f
+    val obsidian = LocalObsidianIsland.current
+    val accent = if (obsidian) ObsidianSky else style.accent
 
     ExpandedCardLayout(
-        accentColor = style.accent,
+        accentColor = accent,
+        iconBackground = !obsidian,
         icon = {
-            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(44.dp)) {
+            val ringSize = if (obsidian) 40.dp else 44.dp
+            Box(modifier = Modifier.size(ringSize), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(ringSize)) {
                     drawArc(
-                        color = style.accent.copy(alpha = AlphaSubtle),
+                        color = accent.copy(alpha = if (obsidian) 0.22f else AlphaSubtle),
                         startAngle = -90f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -96,7 +104,7 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
                         size = Size(size.width, size.height),
                     )
                     drawArc(
-                        color = style.accent,
+                        color = accent,
                         startAngle = -90f,
                         sweepAngle = 360f * progress.coerceIn(0f, 1f),
                         useCenter = false,
@@ -105,55 +113,86 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
                         size = Size(size.width, size.height),
                     )
                 }
-                style.icon?.let { Icon(it, null, tint = style.accent, modifier = Modifier.size(22.dp)) }
+                style.icon?.let { Icon(it, null, tint = accent, modifier = Modifier.size(if (obsidian) 18.dp else 22.dp)) }
             }
         },
         title = {
-            Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                event.label.ifEmpty { stringResource(style.labelRes) },
+                color = SubtleGray,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (event.endTimeMs > 0L) {
                 Text(
                     if (event.isPaused) stringResource(R.string.ax_dynamic_bar_paused) else formatCountdownLong(remainingMs),
-                    color = if (event.isPaused) SubtleGray else style.accent,
-                    style = MaterialTheme.typography.headlineMedium,
+                    color = if (event.isPaused) SubtleGray else if (obsidian) ObsidianOnCard else accent,
+                    style =
+                        if (obsidian) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        } else {
+                            MaterialTheme.typography.headlineMedium
+                        },
+                    maxLines = 1,
                 )
             } else {
                 Text(
                     stringResource(if (event.isPaused) R.string.ax_dynamic_bar_paused else R.string.ax_dynamic_bar_running),
-                    color = if (event.isPaused) SubtleGray else style.accent,
+                    color = if (event.isPaused) SubtleGray else accent,
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
         },
-        trailing = { if (event.isPaused) StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray) },
-        actions = {
-            if (event.actions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-                ) {
-                    event.actions.forEach { notifAction ->
-                        ActionChip(
-                            label = notifAction.label.toString(),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    notifAction.action.actionIntent?.sendWithBal(context)
-                                } catch (_: Exception) {}
-                            },
-                        )
-                    }
-                }
-            } else {
-                ActionChip(
-                    label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    icon = Icons.Filled.Close,
-                    color = style.accent,
-                    bg = style.accent.copy(alpha = AlphaIconBg),
-                    modifier = Modifier.fillMaxWidth(),
+        trailing = {
+            if (obsidian && event.actions.isEmpty()) {
+                CircleButton(
+                    color = DestructiveBg,
+                    size = 38.dp,
                     onClick = { interactor.dismissEvent(event) },
-                )
+                ) {
+                    Icon(Icons.Filled.Close, null, tint = OnDestructiveText, modifier = Modifier.size(18.dp))
+                }
+            } else if (event.isPaused) {
+                StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)
             }
         },
+        actions =
+            if (event.actions.isNotEmpty()) {
+                {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SpaceMd),
+                    ) {
+                        event.actions.forEach { notifAction ->
+                            ActionChip(
+                                label = notifAction.label.toString(),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    try {
+                                        notifAction.action.actionIntent?.sendWithBal(context)
+                                    } catch (_: Exception) {}
+                                },
+                            )
+                        }
+                    }
+                }
+            } else if (!obsidian) {
+                {
+                    ActionChip(
+                        label = stringResource(R.string.ax_dynamic_bar_dismiss),
+                        icon = Icons.Filled.Close,
+                        color = accent,
+                        bg = accent.copy(alpha = AlphaIconBg),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { interactor.dismissEvent(event) },
+                    )
+                }
+            } else null,
     )
 }
 
@@ -179,25 +218,50 @@ internal fun StopwatchExpanded(
         }
     }
 
+    val obsidian = LocalObsidianIsland.current
+    val accent = if (obsidian) ObsidianEmerald else style.accent
+
     ExpandedCardLayout(
-        accentColor = style.accent,
+        accentColor = accent,
         icon = {
-            if (event.isRunning) PulsingDot(color = style.accent, size = 22.dp)
-            else style.icon?.let { Icon(it, null, tint = style.accent, modifier = Modifier.size(22.dp)) }
+            if (event.isRunning) PulsingDot(color = accent, size = if (obsidian) 14.dp else 22.dp)
+            else style.icon?.let { Icon(it, null, tint = accent, modifier = Modifier.size(20.dp)) }
         },
         title = {
-            Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val frozen = if (!event.isRunning) frozenElapsedText?.takeIf { it.isNotBlank() } else null
             Text(
                 frozen ?: formatStopwatch(elapsedMs),
-                color = if (event.isRunning) style.accent else SubtleGray,
-                style = MaterialTheme.typography.headlineMedium,
+                color = if (event.isRunning) (if (obsidian) ObsidianOnCard else accent) else SubtleGray,
+                style =
+                    if (obsidian) {
+                        MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    } else {
+                        MaterialTheme.typography.headlineMedium
+                    },
+                maxLines = 1,
             )
         },
-        trailing = { if (!event.isRunning) StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray) },
+        trailing = {
+            if (obsidian && cardActions == null && event.actions.isEmpty()) {
+                CircleButton(
+                    color = DestructiveBg,
+                    size = 38.dp,
+                    onClick = { interactor.dismissEvent(event) },
+                ) {
+                    Icon(Icons.Filled.Close, null, tint = OnDestructiveText, modifier = Modifier.size(18.dp))
+                }
+            } else if (!event.isRunning) {
+                StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)
+            }
+        },
         actions = {
             if (cardActions != null) {
-                if (cardActions.isNotEmpty()) IslandCardActionRow(cardActions, style.accent)
+                if (cardActions.isNotEmpty()) IslandCardActionRow(cardActions, accent)
             } else if (event.actions.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,12 +279,12 @@ internal fun StopwatchExpanded(
                         )
                     }
                 }
-            } else {
+            } else if (!obsidian) {
                 ActionChip(
                     label = stringResource(R.string.ax_dynamic_bar_dismiss),
                     icon = Icons.Filled.Close,
-                    color = style.accent,
-                    bg = style.accent.copy(alpha = AlphaIconBg),
+                    color = accent,
+                    bg = accent.copy(alpha = AlphaIconBg),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { interactor.dismissEvent(event) },
                 )

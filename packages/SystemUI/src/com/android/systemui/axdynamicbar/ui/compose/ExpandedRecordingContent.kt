@@ -30,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.RecordingState
@@ -67,25 +70,42 @@ internal fun AudioRecordingExpanded(
         }
     }
 
+    val obsidian = LocalObsidianIsland.current
+    val recAccent = if (obsidian) ObsidianCrimson else style.accent
+
     ExpandedCardLayout(
-        accentColor = style.accent,
+        accentColor = recAccent,
         icon = {
             when (event.state) {
-                RecordingState.RECORDING -> PulsingDot(color = style.accent, size = 14.dp, durationMs = 550, minAlpha = AlphaTrack)
-                else -> style.icon?.let { Icon(it, null, tint = style.accent, modifier = Modifier.size(22.dp)) }
+                RecordingState.RECORDING -> PulsingDot(color = recAccent, size = 12.dp, durationMs = 550, minAlpha = AlphaTrack)
+                else -> style.icon?.let { Icon(it, null, tint = recAccent, modifier = Modifier.size(20.dp)) }
             }
         },
         title = {
-            Text(event.appName.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(event.appName.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!isSaved) {
-                Text(formatElapsedTime(elapsedMs), color = style.accent, style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    formatElapsedTime(elapsedMs),
+                    color = if (obsidian) ObsidianOnCard else recAccent,
+                    style =
+                        if (obsidian) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        } else {
+                            MaterialTheme.typography.headlineMedium
+                        },
+                    maxLines = 1,
+                )
             } else {
-                Text(stringResource(style.labelRes), color = style.accent, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(style.labelRes), color = recAccent, style = MaterialTheme.typography.titleSmall)
             }
         },
         trailing = {
             when (event.state) {
-                RecordingState.RECORDING -> StatusChip(stringResource(R.string.ax_dynamic_bar_recording), style.accent)
+                RecordingState.RECORDING -> StatusChip(stringResource(R.string.ax_dynamic_bar_recording), recAccent)
                 RecordingState.PAUSED -> StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)
                 RecordingState.SAVED -> {}
             }
@@ -211,7 +231,8 @@ internal fun ScreenRecordExpanded(
     onStop: (() -> Unit)?,
 ) {
     val recording = countdownSeconds == null
-    val accent = RedAccent
+    val obsidian = LocalObsidianIsland.current
+    val accent = if (obsidian) ObsidianCrimson else RedAccent
     var elapsedMs by
         remember(startElapsedRealtimeMs) {
             mutableLongStateOf(
@@ -233,13 +254,13 @@ internal fun ScreenRecordExpanded(
         accentColor = accent,
         icon = {
             if (recording) {
-                PulsingDot(color = accent, size = 14.dp, durationMs = 550, minAlpha = AlphaTrack)
+                PulsingDot(color = accent, size = 12.dp, durationMs = 550, minAlpha = AlphaTrack)
             } else {
                 Icon(
                     painter = painterResource(R.drawable.ic_screenrecord),
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         },
@@ -247,15 +268,25 @@ internal fun ScreenRecordExpanded(
             Text(
                 stringResource(R.string.screenrecord_ongoing_screen_only),
                 color = SubtleGray,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (recording) {
                 Text(
                     formatCountdownLong(elapsedMs),
-                    color = accent,
-                    style = MaterialTheme.typography.headlineMedium,
+                    color = if (obsidian) ObsidianOnCard else accent,
+                    style =
+                        if (obsidian) {
+                            MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        } else {
+                            MaterialTheme.typography.headlineMedium
+                        },
+                    maxLines = 1,
                 )
             } else {
                 Text(
@@ -264,22 +295,38 @@ internal fun ScreenRecordExpanded(
                         countdownSeconds,
                     ),
                     color = SubtleGray,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
                     countdownSeconds.toString(),
                     color = accent,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    ),
                 )
             }
         },
         trailing = {
-            if (recording) {
+            if (recording && obsidian && onStop != null) {
+                CircleButton(
+                    color = accent,
+                    size = 40.dp,
+                    onClick = onStop,
+                ) {
+                    Icon(
+                        Icons.Filled.Stop,
+                        contentDescription = stringResource(R.string.screenrecord_stop_label),
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else if (recording) {
                 StatusChip(stringResource(R.string.dynamic_island_screen_record_active), accent)
             }
         },
         actions =
-            if (recording && onStop != null) {
+            if (recording && !obsidian && onStop != null) {
                 {
                     ActionChip(
                         label = stringResource(R.string.screenrecord_stop_label),

@@ -10,19 +10,28 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.ColorUtils
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +44,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -42,6 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -167,26 +181,60 @@ internal fun tonalContainer(accent: Color, emphasis: Float = 0.22f): Color {
     return lerp(scheme.surfaceContainerHighest, accent, amount)
 }
 
-internal val ExpandedMaxWidth = 420.dp
+internal val LocalObsidianIsland = compositionLocalOf { false }
+
+internal val ObsidianBg = Color(0xFF06070A)
+internal val ObsidianSurface = Color(0xFF141822)
+internal val ObsidianBorder = Color.White.copy(alpha = 0.12f)
+internal val ObsidianOnCard = Color(0xFFF6F8FF)
+internal val ObsidianSecondary = Color(0x9EF6F8FF)
+internal val ObsidianPillBg = Color.White.copy(alpha = 0.11f)
+internal val ObsidianCapsuleCorner = 34.dp
+internal val ObsidianCapsuleShape = RoundedCornerShape(ObsidianCapsuleCorner)
+internal val ObsidianMaxWidth = 368.dp
+internal val ObsidianEmerald = Color(0xFF32D74B)
+internal val ObsidianAmber = Color(0xFFFFCC00)
+internal val ObsidianCrimson = Color(0xFFFF453A)
+internal val ObsidianSky = Color(0xFF64D2FF)
+
+internal val ExpandedMaxWidth = 380.dp
 
 internal val SubtleGray: Color
-    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianSecondary
+        else MaterialTheme.colorScheme.onSurfaceVariant
 internal val CardBg: Color
-    @Composable get() = MaterialTheme.colorScheme.surfaceBright
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianBg
+        else MaterialTheme.colorScheme.surfaceBright
 internal val DarkCard: Color
-    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianSurface
+        else MaterialTheme.colorScheme.surfaceContainerHigh
 internal val OnCardText: Color
-    @Composable get() = MaterialTheme.colorScheme.onSurface
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianOnCard
+        else MaterialTheme.colorScheme.onSurface
 internal val OnCardSecondary: Color
-    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianSecondary
+        else MaterialTheme.colorScheme.onSurfaceVariant
 internal val ActionBg: Color
-    @Composable get() = MaterialTheme.colorScheme.primary
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianPillBg
+        else MaterialTheme.colorScheme.primary
 internal val OnActionText: Color
-    @Composable get() = MaterialTheme.colorScheme.onPrimary
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianOnCard
+        else MaterialTheme.colorScheme.onPrimary
 internal val DestructiveBg: Color
-    @Composable get() = MaterialTheme.colorScheme.errorContainer
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianCrimson.copy(alpha = 0.20f)
+        else MaterialTheme.colorScheme.errorContainer
 internal val OnDestructiveText: Color
-    @Composable get() = MaterialTheme.colorScheme.onErrorContainer
+    @Composable get() =
+        if (LocalObsidianIsland.current) ObsidianCrimson
+        else MaterialTheme.colorScheme.onErrorContainer
 
 internal val CardBorderBrush: Brush
     @Composable
@@ -229,11 +277,10 @@ internal fun chipContentColorOn(background: Color): Color {
     return if (luminance > 0.4) ChipContentDark else Color.White
 }
 
-/** Status bar pill: tinted surface instead of a flat accent fill so it sits quietly on the bar. */
+/** Status bar pill: obsidian fill with a subtle whisper of the event accent. */
 @Composable
 internal fun statusBarDynamicChipFill(accent: Color): Color {
-    val base = MaterialTheme.colorScheme.surfaceContainerHighest
-    return lerp(base, accent, StatusBarDynamicChipAccentBlend)
+    return lerp(Color(0xFF0A0D14), accent, 0.16f)
 }
 
 internal fun darkenColor(color: Color, keep: Float = 0.35f): Color =
@@ -347,14 +394,118 @@ private fun rememberPaletteColor(drawable: Drawable): Color? {
     return color
 }
 
+/**
+ * Fluid Obsidian Capsule container for ZeroOne Dynamic Island 2.0.
+ * Pure #06070A obsidian with subtle radial Monet/event aura and vertical specular hairline rim.
+ */
+@Composable
+internal fun ObsidianCapsuleContainer(
+    accent: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val auraColor = remember(accent) { accent.copy(alpha = 0.22f) }
+    val rimBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.18f),
+                Color.White.copy(alpha = 0.06f),
+            )
+        )
+    }
+    CompositionLocalProvider(LocalObsidianIsland provides true) {
+        Box(
+            modifier =
+                modifier
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = ObsidianCapsuleShape,
+                        ambientColor = Color.Black,
+                        spotColor = Color.Black,
+                    )
+                    .clip(ObsidianCapsuleShape)
+                    .background(ObsidianBg)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(auraColor, Color.Transparent),
+                                center = Offset(size.width * 0.18f, 0f),
+                                radius = size.width * 0.72f,
+                            ),
+                            radius = size.width * 0.72f,
+                            center = Offset(size.width * 0.18f, 0f),
+                        )
+                    }
+                    .border(1.dp, rimBrush, ObsidianCapsuleShape)
+                    .padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+/** Compact animated pill-dot indicator for paging multiple live activities in one capsule. */
+@Composable
+internal fun ObsidianPagerIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    onSelectPage: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (pageCount <= 1) return
+    Row(
+        modifier =
+            modifier
+                .clip(ShapeChip)
+                .background(ObsidianBg.copy(alpha = 0.86f))
+                .border(0.75.dp, Color.White.copy(alpha = 0.12f), ShapeChip)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 0 until pageCount) {
+            val active = i == currentPage
+            val dotWidth by animateDpAsState(
+                targetValue = if (active) 16.dp else 5.dp,
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = 480f),
+                label = "island_pager_dot_w",
+            )
+            val dotColor by animateColorAsState(
+                targetValue = if (active) ObsidianOnCard else Color.White.copy(alpha = 0.30f),
+                label = "island_pager_dot_c",
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .height(5.dp)
+                        .width(dotWidth)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                        .clickable { onSelectPage(i) },
+            )
+        }
+    }
+}
+
 @Composable
 internal fun StatusChip(text: String, color: Color = SubtleGray) {
+    val obsidian = LocalObsidianIsland.current
     Box(
         modifier =
-            Modifier.background(color.copy(alpha = AlphaSubtle), ShapeChip)
-                .padding(horizontal = SpaceXl, vertical = SpaceSm)
+            Modifier.background(
+                color.copy(alpha = if (obsidian) 0.18f else AlphaSubtle),
+                ShapeChip,
+            ).padding(
+                horizontal = if (obsidian) 10.dp else SpaceXl,
+                vertical = if (obsidian) 3.dp else SpaceSm,
+            )
     ) {
-        Text(text, color = color, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text,
+            color = color,
+            style = if (obsidian) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -385,6 +536,44 @@ internal fun ExpandedCardLayout(
     trailing: @Composable (() -> Unit)? = null,
     actions: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
+    val obsidian = LocalObsidianIsland.current
+    if (obsidian) {
+        val compactIconSize = iconSize.coerceAtMost(42.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (iconBackground) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(compactIconSize)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accentColor.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) { icon() }
+                } else {
+                    Box(
+                        modifier = Modifier.size(compactIconSize),
+                        contentAlignment = Alignment.Center,
+                    ) { icon() }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) { title() }
+                trailing?.invoke()
+            }
+            actions?.invoke(this)
+        }
+        return
+    }
+
     val blurActive = rememberSurfaceBlurActive()
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
         Row(
@@ -435,6 +624,7 @@ internal fun ActionChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val obsidian = LocalObsidianIsland.current
     Surface(
         onClick = onClick,
         shape = ShapeChip,
@@ -442,17 +632,31 @@ internal fun ActionChip(
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(SizeActionHeight).padding(horizontal = SpacePanel),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(if (obsidian) 38.dp else SizeActionHeight)
+                    .padding(horizontal = if (obsidian) 14.dp else SpacePanel),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpaceMd, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(
+                if (obsidian) 6.dp else SpaceMd,
+                Alignment.CenterHorizontally,
+            ),
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(SizeIconSm))
+                Icon(
+                    icon,
+                    null,
+                    tint = color,
+                    modifier = Modifier.size(if (obsidian) 16.dp else SizeIconSm),
+                )
             }
             Text(
                 label,
                 color = color,
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style =
+                    if (obsidian) MaterialTheme.typography.labelMedium
+                    else MaterialTheme.typography.labelLargeEmphasized,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
         }

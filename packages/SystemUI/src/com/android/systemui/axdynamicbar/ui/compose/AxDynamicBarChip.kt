@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -270,6 +271,7 @@ fun AxDynamicBarChip(
                                 )
                                 .clip(ChipShape)
                                 .background(fillColor)
+                                .border(0.75.dp, Color.White.copy(alpha = 0.15f), ChipShape)
                                 .then(
                                     if (progress != null) {
                                         val trackColor = lerp(fillColor, contentColor, 0.2f)

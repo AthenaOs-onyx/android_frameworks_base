@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,9 +52,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
@@ -85,6 +90,9 @@ import com.android.systemui.axdynamicbar.shared.CardCorner
 import com.android.systemui.axdynamicbar.shared.DarkCard
 import com.android.systemui.axdynamicbar.shared.surfaceBlur
 import com.android.systemui.axdynamicbar.shared.GreenAccent
+import com.android.systemui.axdynamicbar.shared.LocalObsidianIsland
+import com.android.systemui.axdynamicbar.shared.ObsidianBg
+import com.android.systemui.axdynamicbar.shared.ObsidianCapsuleShape
 import com.android.systemui.axdynamicbar.shared.OnCardText
 import com.android.systemui.axdynamicbar.shared.RedAccent
 import com.android.systemui.axdynamicbar.shared.ShapeCard
@@ -224,6 +232,16 @@ fun NotificationAlertCard(
         onDispose { interactor.onNotificationAlertInteractionEnd() }
     }
 
+    val auraColor = remember(accent) { accent.copy(alpha = 0.22f) }
+    val rimBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.18f),
+                Color.White.copy(alpha = 0.06f),
+            )
+        )
+    }
+
     MagneticSwipeToDismiss(
         onDismiss = {
             if (showReply) interactor.onFocusableRequested?.invoke(false)
@@ -232,6 +250,7 @@ fun NotificationAlertCard(
         modifier = modifier,
         allowUpDismiss = true,
     ) {
+        CompositionLocalProvider(LocalObsidianIsland provides true) {
         Column(
             modifier = Modifier.fillMaxWidth()
                 .pointerInput(Unit) {
@@ -240,12 +259,21 @@ fun NotificationAlertCard(
                         onEnd = { gesturePressed = false },
                     )
                 }
-                .surfaceBlur(ShapeCard, CardCorner)
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    ShapeCard,
-                ),
+                .shadow(18.dp, ObsidianCapsuleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(ObsidianCapsuleShape)
+                .background(ObsidianBg)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(auraColor, Color.Transparent),
+                            center = Offset(size.width * 0.18f, 0f),
+                            radius = size.width * 0.70f,
+                        ),
+                        radius = size.width * 0.70f,
+                        center = Offset(size.width * 0.18f, 0f),
+                    )
+                }
+                .border(1.dp, rimBrush, ObsidianCapsuleShape),
         ) {
             SceneTransitionLayout(state = stlState) {
                 scene(AlertCardScenes.Compact) {
@@ -306,6 +334,7 @@ fun NotificationAlertCard(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -653,14 +682,14 @@ private fun AlertActions(
             onClick = onDismiss,
             shape = CircleShape,
             color = accent.copy(alpha = AlphaIconBg),
-            modifier = Modifier.size(SizeActionHeight),
+            modifier = Modifier.size(38.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SizeActionHeight)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(38.dp)) {
                 Icon(
                     Icons.Filled.Close,
                     contentDescription = stringResource(R.string.ax_dynamic_bar_dismiss),
                     tint = accent,
-                    modifier = Modifier.size(SizeIconSm),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -678,17 +707,18 @@ private fun AlertActionPill(
 ) {
     Surface(onClick = onClick, shape = ShapeChip, color = backgroundColor, modifier = modifier) {
         Row(
-            modifier = Modifier.height(SizeActionHeight).padding(horizontal = SpaceLg),
+            modifier = Modifier.height(38.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceSm, Alignment.CenterHorizontally),
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = contentColor, modifier = Modifier.size(SizeIconSm))
+                Icon(icon, null, tint = contentColor, modifier = Modifier.size(16.dp))
             }
             Text(
                 label,
                 color = contentColor,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

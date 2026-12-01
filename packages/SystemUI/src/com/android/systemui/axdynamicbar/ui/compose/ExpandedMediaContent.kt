@@ -6,11 +6,16 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.widget.SeekBar
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -39,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -114,19 +121,22 @@ import com.android.systemui.axdynamicbar.ui.widget.MediaBlendBackdropView
 import com.android.systemui.axdynamicbar.shared.*
 import com.android.systemui.media.controls.ui.drawable.SquigglyProgress
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.quickactions.island.media.shared.model.LyricLine
+import com.android.systemui.statusbar.quickactions.island.media.shared.model.MediaControlChipModel
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
-private val AlbumArtSize = 80.dp
-private val PlayPauseSize = 56.dp
-private val ControlButtonSize = 44.dp
-private val ControlIconSize = 22.dp
-private val SeekBarHeight = 28.dp
+private val AlbumArtSize = 50.dp
+private val PlayPauseSize = 46.dp
+private val ControlButtonSize = 38.dp
+private val ControlIconSize = 20.dp
+private val SeekBarHeight = 24.dp
 
-/** Taller scrub hit-area + thicker bar for expanded cinematic media (was 28 dp / 4 dp track). */
-private val CinematicSeekGestureHeightDp = 44.dp
+/** Compact scrub hit-area + sleek linear bar for obsidian capsule media. */
+private val CinematicSeekGestureHeightDp = 28.dp
 
-private val CinematicSeekTrackThicknessDp = 7.dp
+private val CinematicSeekTrackThicknessDp = 4.dp
 
 /** Accord full-player `OverlaySlider` `app:resizeFactor` — track thickens while touched (tuned down vs stock 2.5). */
 private const val AccordOverlaySeekResizeFactor = 1.55f
@@ -423,188 +433,459 @@ internal fun AccordMediaSurface(
     }
 }
 
+private val inlineLrcTimestampRegex = Regex("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\]")
+
 @Composable
-internal fun MediaCard(event: IslandEvent.Media, interactor: IslandActions) {
+internal fun MediaCard(
+    event: IslandEvent.Media,
+    interactor: IslandActions,
+    lyricsModel: MediaControlChipModel? = null,
+) {
     val colors = rememberMediaColors(event)
     val accent = colors.accent
-    val onCard = Color.White
-
+    val art = rememberStableAlbumArt(event.albumArt)
     val openApp = {
         interactor.openMediaApp()
         interactor.collapseIsland()
     }
-    val art = rememberStableAlbumArt(event.albumArt)
-    val spread = rememberTrackSpread(event.track to event.artist, art)
-    val fill = spread.fill
-    val holding = spread.holding
-    var shownTrack by remember { mutableStateOf(event.track) }
-    var shownArtist by remember { mutableStateOf(event.artist) }
-    // The name changes with the square. During the wait the hero is still the previous picture.
-    if (!holding) {
-        shownTrack = event.track
-        shownArtist = event.artist
-    }
-    val animating = !holding && fill < 0.999f
-    val samePicture = spread.settled != null && spread.settled === spread.incoming
-    val outgoingAlpha =
-        when {
-            !animating -> 1f
-            samePicture -> 1f
-            else -> outgoingHero(fill)
-        }
-    val veilAlpha =
-        when {
-            holding -> 1f
-            animating && !samePicture -> colorOverlayAlpha(fill)
-            else -> 0f
-        }
-    AccordMediaSurface(
-        event,
-        Modifier.fillMaxWidth().wrapContentHeight(),
-        underGlass = {
-            val veil = spread.settled
-            if (veil != null && veilAlpha > 0.01f) {
-                // The live backdrop is already the new track. Cover it with the previous blur and
-                // let the same uneven lobes reveal the new color, including behind the controls.
-                MediaBackdropSpread(
-                    art = veil,
-                    fill = if (holding) 0f else fill,
-                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = veilAlpha },
-                )
-            }
-        },
+
+    val hasLyrics =
+        lyricsModel != null &&
+            (!lyricsModel.syncedLyrics.isNullOrBlank() ||
+                !lyricsModel.lyrics.isNullOrBlank() ||
+                lyricsModel.timedLyrics.isNotEmpty())
+    var showInlineLyrics by remember(event.track, hasLyrics) { mutableStateOf(hasLyrics) }
+
+    ObsidianCapsuleContainer(
+        accent = accent,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .animateContentSize(
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+                ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                val heroStill = spread.settled
-                val heroNext = spread.incoming
-                if (heroStill != null || heroNext != null) {
-                    val sharpAlpha = if (holding) 0f else sharpSpreadAlpha(fill)
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .height(MediaFluidHeroHeight)
-                                .clipToBounds()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    openApp()
-                                },
-                    ) {
-                        if (heroStill != null && outgoingAlpha > 0.01f) {
-                            MediaSettledArt(
-                                art = heroStill,
-                                alpha = outgoingAlpha,
-                                modifier = Modifier.fillMaxSize(),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Row 1: Compact 50dp album art + Track/Artist + live visualizer + output pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(AlbumArtSize)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(accent.copy(alpha = 0.16f))
+                            .clickable(onClick = openApp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (art != null) {
+                        Image(
+                            bitmap = art,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        val fallback = event.appIcon
+                        if (fallback != null) {
+                            Image(
+                                bitmap = fallback.toScaledBitmap(32.dp),
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+                                contentScale = ContentScale.Crop,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(24.dp),
                             )
                         }
-                        if (animating && heroNext != null) {
-                            if (sharpAlpha > 0.01f) {
-                                MediaSharpSpread(
-                                    art = heroNext,
-                                    fill = fill,
-                                    modifier =
-                                        Modifier.fillMaxSize().graphicsLayer { alpha = sharpAlpha },
-                                )
-                            }
-                            MediaSettledArt(
-                                art = heroNext,
-                                alpha = settledArtPresence(fill),
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            val coverAlpha = squarePresence(fill)
-                            if (coverAlpha > 0.01f) {
-                                Image(
-                                    bitmap = heroNext,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier =
-                                        Modifier.align(Alignment.TopCenter)
-                                            .padding(top = MediaFluidSquareTop)
-                                            .size(MediaFluidSquare)
-                                            .graphicsLayer { alpha = coverAlpha }
-                                            .clip(RoundedCornerShape(MediaFluidSquareRadius)),
-                                )
-                            }
-                        }
-                        MediaCardTitle(
-                            track = shownTrack,
-                            artist = shownArtist,
-                            onOpen = openApp,
-                            modifier =
-                                Modifier.align(Alignment.BottomStart)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .padding(bottom = 22.dp),
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(horizontal = 14.dp)
-                                .padding(top = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier.size(CinematicArtBoxSize)
-                                    .clip(CinematicArtInnerRadius)
-                                    .background(Color.White.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val fallback = event.appIcon
-                            if (fallback != null) {
-                                Image(
-                                    bitmap = fallback.toScaledBitmap(42.dp),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Filled.MusicNote,
-                                    contentDescription = null,
-                                    tint = onCard.copy(alpha = 0.50f),
-                                    modifier = Modifier.size(30.dp),
-                                )
-                            }
-                        }
-                        MediaCardTitle(
-                            track = shownTrack,
-                            artist = shownArtist,
-                            onOpen = openApp,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                 }
+
                 Column(
                     modifier =
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 14.dp)
-                            .padding(top = 8.dp, bottom = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        Modifier
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = openApp,
+                            ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    MediaControls(
-                        event = event,
-                        interactor = interactor,
-                        accent = accent,
-                        cinematic = true,
-                    )
-                    if (event.duration > 0L) {
-                        Spacer(Modifier.height(12.dp))
-                        MediaSeekBar(
-                            event = event,
-                            interactor = interactor,
-                            accent = accent,
-                            cinematic = true,
-                        )
+                    val title = event.track.ifEmpty { stringResource(R.string.ax_dynamic_bar_now_playing) }
+                    AnimatedContent(
+                        targetState = title to event.artist,
+                        transitionSpec = {
+                            (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 6 }) togetherWith
+                                (fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 6 })
+                        },
+                        label = "obsidian_media_meta",
+                    ) { (trackLine, artistLine) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = trackLine,
+                                color = ObsidianOnCard,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (artistLine.isNotEmpty()) {
+                                Text(
+                                    text = artistLine,
+                                    color = ObsidianSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
+                }
+
+                if (event.isPlaying) {
+                    WaveformAnimation(
+                        color = accent,
+                        modifier = Modifier.size(width = 16.dp, height = 14.dp),
+                        isAnimating = true,
+                        barCount = 3,
+                    )
+                }
+
+                Box(
+                    modifier =
+                        Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(ObsidianPillBg)
+                            .clickable {
+                                interactor.openMediaOutputSwitcher()
+                                interactor.collapseIsland()
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.VolumeUp,
+                        contentDescription = stringResource(R.string.ax_dynamic_bar_media_output),
+                        tint = ObsidianOnCard.copy(alpha = 0.88f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+
+            // Optional compact inline synced lyrics strip inside the same capsule
+            AnimatedVisibility(
+                visible = hasLyrics && showInlineLyrics,
+                enter = fadeIn(tween(180)) + expandVertically(spring(dampingRatio = 0.82f, stiffness = 460f)),
+                exit = fadeOut(tween(140)) + shrinkVertically(spring(dampingRatio = 0.85f, stiffness = 500f)),
+            ) {
+                lyricsModel?.let { model ->
+                    CompactInlineLyricsStrip(model = model, accent = accent)
+                }
+            }
+
+            // Row 2: Slim interactive scrubber with timestamps
+            if (event.duration > 0L) {
+                MediaSeekBar(
+                    event = event,
+                    interactor = interactor,
+                    accent = accent,
+                    cinematic = true,
+                )
+            }
+
+            // Row 3: Crisp transport controls
+            CompactObsidianMediaControls(
+                event = event,
+                interactor = interactor,
+                accent = accent,
+                hasLyrics = hasLyrics,
+                showInlineLyrics = showInlineLyrics,
+                onToggleLyrics = { showInlineLyrics = !showInlineLyrics },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactObsidianMediaControls(
+    event: IslandEvent.Media,
+    interactor: IslandActions,
+    accent: Color,
+    hasLyrics: Boolean,
+    showInlineLyrics: Boolean,
+    onToggleLyrics: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left slot: Custom action 0 or subtle shuffle
+        val leftAction = event.customActions.firstOrNull()
+        if (leftAction != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(ControlButtonSize)
+                        .clip(CircleShape)
+                        .clickable { leftAction.perform(interactor) },
+                contentAlignment = Alignment.Center,
+            ) {
+                CustomActionIcon(
+                    ca = leftAction,
+                    tint = ObsidianOnCard.copy(alpha = 0.80f),
+                    modifier = Modifier.size(ControlIconSize),
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier.size(ControlButtonSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ax_accord_ic_nowplaying_shuffle),
+                    contentDescription = stringResource(R.string.ax_dynamic_bar_shuffle),
+                    tint = ObsidianOnCard.copy(alpha = 0.30f),
+                    modifier = Modifier.size(ControlIconSize),
+                )
+            }
+        }
+
+        // Previous
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable { interactor.skipPrev() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SkipPrevious,
+                contentDescription = stringResource(R.string.ax_dynamic_bar_previous),
+                tint = ObsidianOnCard,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+
+        // Play / Pause focal anchor (high-contrast white pill circle)
+        Box(
+            modifier =
+                Modifier
+                    .size(PlayPauseSize)
+                    .clip(CircleShape)
+                    .background(ObsidianOnCard)
+                    .clickable { interactor.togglePlayPause() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (event.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription =
+                    if (event.isPlaying) stringResource(R.string.ax_dynamic_bar_pause)
+                    else stringResource(R.string.ax_dynamic_bar_play),
+                tint = ObsidianBg,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+
+        // Next
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable { interactor.skipNext() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SkipNext,
+                contentDescription = stringResource(R.string.ax_dynamic_bar_next),
+                tint = ObsidianOnCard,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+
+        // Right slot: Lyrics toggle if available, else Custom action 1, else Output
+        when {
+            hasLyrics -> {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(ControlButtonSize)
+                            .clip(CircleShape)
+                            .background(
+                                if (showInlineLyrics) accent.copy(alpha = 0.22f)
+                                else Color.Transparent,
+                            )
+                            .clickable(onClick = onToggleLyrics),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MusicNote,
+                        contentDescription = null,
+                        tint = if (showInlineLyrics) accent else ObsidianOnCard.copy(alpha = 0.70f),
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+            event.customActions.size > 1 -> {
+                val ca = event.customActions[1]
+                Box(
+                    modifier =
+                        Modifier
+                            .size(ControlButtonSize)
+                            .clip(CircleShape)
+                            .clickable { ca.perform(interactor) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CustomActionIcon(
+                        ca = ca,
+                        tint = ObsidianOnCard.copy(alpha = 0.80f),
+                        modifier = Modifier.size(ControlIconSize),
+                    )
+                }
+            }
+            else -> {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(ControlButtonSize)
+                            .clip(CircleShape)
+                            .clickable {
+                                interactor.openMediaOutputSwitcher()
+                                interactor.collapseIsland()
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.VolumeUp,
+                        contentDescription = stringResource(R.string.ax_dynamic_bar_media_output),
+                        tint = ObsidianOnCard.copy(alpha = 0.78f),
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CompactInlineLyricsStrip(
+    model: MediaControlChipModel,
+    accent: Color,
+) {
+    val lyricLines = remember(model.timedLyrics, model.syncedLyrics) {
+        when {
+            model.timedLyrics.isNotEmpty() -> model.timedLyrics
+            !model.syncedLyrics.isNullOrBlank() -> parseInlineLrc(model.syncedLyrics)
+            else -> emptyList()
+        }
+    }
+
+    var currentPosMs by remember(model.positionMs, model.isPlaying) {
+        mutableLongStateOf(model.positionMs)
+    }
+    LaunchedEffect(model.positionMs, model.isPlaying, lyricLines.isNotEmpty()) {
+        if (model.isPlaying && lyricLines.isNotEmpty()) {
+            val baseReal = SystemClock.elapsedRealtime()
+            val basePos = model.positionMs
+            while (isActive) {
+                currentPosMs = basePos + (SystemClock.elapsedRealtime() - baseReal)
+                delay(200L)
+            }
+        } else {
+            currentPosMs = model.positionMs
+        }
+    }
+
+    val activeText = remember(lyricLines, currentPosMs, model.lyrics) {
+        if (lyricLines.isNotEmpty()) {
+            val idx = lyricLines.indexOfLast { currentPosMs >= it.timestampMs }.coerceAtLeast(0)
+            lyricLines.getOrNull(idx)?.text?.takeIf { it.isNotBlank() }
+                ?: lyricLines.firstOrNull { it.text.isNotBlank() }?.text
+                ?: ""
+        } else {
+            model.lyrics?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        }
+    }
+
+    if (activeText.isBlank()) return
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = activeText,
+            transitionSpec = {
+                (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 3 }) togetherWith
+                    (fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 3 })
+            },
+            label = "inline_lyric_line",
+        ) { line ->
+            Text(
+                text = line,
+                color = lerp(ObsidianOnCard, accent, 0.25f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private fun parseInlineLrc(lrcText: String): List<LyricLine> {
+    val lines = mutableListOf<LyricLine>()
+    lrcText.lineSequence().forEach { raw ->
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return@forEach
+        val timestamps = mutableListOf<Long>()
+        var idx = 0
+        while (idx < trimmed.length) {
+            val match = inlineLrcTimestampRegex.find(trimmed, idx)
+            if (match == null || match.range.first != idx) break
+            val min = match.groupValues[1].toLongOrNull() ?: 0L
+            val sec = match.groupValues[2].toLongOrNull() ?: 0L
+            val frac = match.groupValues[3]
+            val fracMs = when (frac.length) {
+                1 -> (frac.toLongOrNull() ?: 0L) * 100L
+                2 -> (frac.toLongOrNull() ?: 0L) * 10L
+                3 -> frac.toLongOrNull() ?: 0L
+                else -> 0L
+            }
+            timestamps.add((min * 60 + sec) * 1000L + fracMs)
+            idx = match.range.last + 1
+        }
+        val text = trimmed.substring(idx).trim()
+        if (text.isNotEmpty()) {
+            timestamps.forEach { ts -> lines.add(LyricLine(ts, text)) }
+        }
+    }
+    return lines.sortedBy { it.timestampMs }
+}
 
 /**
  * One decode per picture. Progress ticks rebuild [IslandEvent.Media] with a new drawable around

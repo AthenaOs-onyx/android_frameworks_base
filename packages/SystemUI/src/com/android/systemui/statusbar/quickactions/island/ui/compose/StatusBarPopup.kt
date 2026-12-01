@@ -20,6 +20,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -29,11 +30,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -41,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +73,13 @@ import androidx.compose.ui.window.PopupProperties
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.shared.IslandCardAction
-import com.android.systemui.axdynamicbar.ui.compose.AccordMediaSurface
+import com.android.systemui.axdynamicbar.shared.ObsidianAmber
+import com.android.systemui.axdynamicbar.shared.ObsidianCrimson
+import com.android.systemui.axdynamicbar.shared.ObsidianEmerald
+import com.android.systemui.axdynamicbar.shared.ObsidianMaxWidth
+import com.android.systemui.axdynamicbar.shared.ObsidianPagerIndicator
 import com.android.systemui.axdynamicbar.ui.compose.AlarmExpanded
+import com.android.systemui.axdynamicbar.ui.compose.LocalDismissSwipeLock
 import com.android.systemui.axdynamicbar.ui.compose.MediaCard
 import com.android.systemui.axdynamicbar.ui.compose.PrimaryCard
 import com.android.systemui.axdynamicbar.ui.compose.PromotedOngoingExpanded
@@ -80,7 +91,6 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.media.MediaSessionManager
 import com.android.systemui.res.R
-import com.android.systemui.statusbar.quickactions.island.media.ui.compose.LyricsCard
 import com.android.systemui.statusbar.quickactions.island.screenrecord.shared.model.ScreenRecordPopupModel
 import com.android.systemui.media.controls.shared.model.MediaAction
 import com.android.systemui.statusbar.quickactions.island.media.shared.model.MediaControlChipModel
@@ -220,14 +230,14 @@ fun StatusBarPopup(
                         scaleX.animateTo(
                             targetValue = 1f,
                             animationSpec =
-                                spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
+                                spring(dampingRatio = 0.78f, stiffness = 420f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
                             animationSpec =
-                                spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessLow),
+                                spring(dampingRatio = 0.80f, stiffness = 420f),
                         )
                     }
                     launch {
@@ -235,8 +245,8 @@ fun StatusBarPopup(
                             targetValue = 0f,
                             animationSpec =
                                 spring(
-                                    dampingRatio = 0.7f,
-                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = 0.82f,
+                                    stiffness = 460f,
                                 ),
                         )
                     }
@@ -245,12 +255,12 @@ fun StatusBarPopup(
                             targetValue = 0f,
                             animationSpec =
                                 spring(
-                                    dampingRatio = 0.7f,
-                                    stiffness = Spring.StiffnessMediumLow,
+                                    dampingRatio = 0.82f,
+                                    stiffness = 460f,
                                 ),
                         )
                     }
-                    launch { alpha.animateTo(1f, animationSpec = tween(180)) }
+                    launch { alpha.animateTo(1f, animationSpec = tween(140)) }
                 }
             } else if (!isVisible) {
                 coroutineScope {
@@ -378,28 +388,63 @@ fun StatusBarPopup(
             enter = fadeIn(animationSpec = tween(60)),
             exit = fadeOut(animationSpec = tween(160)),
         ) {
-            Box(
-                modifier =
-                    Modifier.padding(8.dp)
-                        .wrapContentSize()
-                        .onGloballyPositioned { coordinates ->
-                            popupBoundsInScreen = coordinates.boundsInScreen(popupView)
+            val swipeLock = remember { mutableStateOf(false) }
+            val pagerScope = rememberCoroutineScope()
+            CompositionLocalProvider(LocalDismissSwipeLock provides swipeLock) {
+                Box(
+                    modifier =
+                        Modifier.padding(8.dp)
+                            .wrapContentSize()
+                            .animateContentSize(
+                                animationSpec = spring(dampingRatio = 0.80f, stiffness = 460f),
+                            )
+                            .onGloballyPositioned { coordinates ->
+                                popupBoundsInScreen = coordinates.boundsInScreen(popupView)
+                            }
+                            .graphicsLayer {
+                                this.scaleX = scaleX.value
+                                this.scaleY = scaleY.value
+                                this.alpha = alpha.value
+                                this.translationX = translationX.value
+                                this.translationY = translationY.value
+                                this.transformOrigin = transformOrigin
+                            }
+                ) {
+                    if (stackedChips != null && stackedChips.size > 1) {
+                        val initialIdx =
+                            remember(stackedChips, viewModel.chipId) {
+                                stackedChips.indexOfFirst { it.chipId == viewModel.chipId }
+                                    .coerceAtLeast(0)
+                            }
+                        val pagerState =
+                            rememberPagerState(initialPage = initialIdx) { stackedChips.size }
+                        Column(
+                            modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = !swipeLock.value,
+                                pageSpacing = 10.dp,
+                                verticalAlignment = Alignment.Top,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { page ->
+                                val stackedChip =
+                                    stackedChips.getOrNull(page) ?: return@HorizontalPager
+                                IslandPopupBody(stackedChip, actionsFor(stackedChip), mediaColor)
+                            }
+                            ObsidianPagerIndicator(
+                                pageCount = stackedChips.size,
+                                currentPage = pagerState.currentPage,
+                                onSelectPage = { target ->
+                                    pagerScope.launch { pagerState.animateScrollToPage(target) }
+                                },
+                            )
                         }
-                        .graphicsLayer {
-                            this.scaleX = scaleX.value
-                            this.scaleY = scaleY.value
-                            this.alpha = alpha.value
-                            this.translationX = translationX.value
-                            this.translationY = translationY.value
-                            this.transformOrigin = transformOrigin
-                        }
-            ) {
-                if (stackedChips != null) {
-                    IslandCardStack(chips = stackedChips, isVisible = isVisible) { stackedChip ->
-                        IslandPopupBody(stackedChip, actionsFor(stackedChip), mediaColor)
+                    } else {
+                        IslandPopupBody(viewModel, actionsFor(viewModel), mediaColor)
                     }
-                } else {
-                    IslandPopupBody(viewModel, actionsFor(viewModel), mediaColor)
                 }
             }
         }
@@ -449,33 +494,19 @@ private fun IslandPopupBody(
                         val hasLyrics =
                             model.isDynamicIslandLyricsEnabled &&
                                 (!model.lyrics.isNullOrBlank() ||
-                                    !model.syncedLyrics.isNullOrBlank())
-                        if (hasLyrics) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
-                                    MediaCard(event = eventMedia, interactor = popupActions)
-                                }
-                                AccordMediaSurface(
-                                    event = eventMedia,
-                                    modifier =
-                                        Modifier.widthIn(min = 320.dp, max = 400.dp).height(200.dp),
-                                    animateAlbumArt = false,
-                                ) {
-                                    LyricsCard(model = model)
-                                }
-                            }
-                        } else {
-                            Box(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
-                                MediaCard(event = eventMedia, interactor = popupActions)
-                            }
+                                    !model.syncedLyrics.isNullOrBlank() ||
+                                    model.timedLyrics.isNotEmpty())
+                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
+                            MediaCard(
+                                event = eventMedia,
+                                interactor = popupActions,
+                                lyricsModel = if (hasLyrics) model else null,
+                            )
                         }
                     }
                     is PopupContentModel.ScreenRecord -> {
-                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
-                            PrimaryCard {
+                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                            PrimaryCard(accent = ObsidianCrimson) {
                                 when (val model = popupContent.model) {
                                     is ScreenRecordPopupModel.Starting ->
                                         ScreenRecordExpanded(
@@ -519,7 +550,7 @@ private fun IslandPopupBody(
                                     key = model.key,
                                 )
                             }
-                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 340.dp)) {
+                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard {
                                 SportsExpanded(event = eventSports, interactor = popupActions)
                             }
@@ -534,8 +565,8 @@ private fun IslandPopupBody(
                                     maxLevel = model.maxLevel ?: -1,
                                 )
                             }
-                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 340.dp)) {
-                            PrimaryCard {
+                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
+                            PrimaryCard(accent = ObsidianAmber) {
                                 TorchExpanded(
                                     event = eventTorch,
                                     interactor = popupActions,
@@ -578,8 +609,8 @@ private fun IslandPopupBody(
                                     add(IslandCardAction(label = openClock, onClick = open))
                                 }
                             }
-                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
-                            PrimaryCard {
+                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                            PrimaryCard(accent = ObsidianEmerald) {
                                 StopwatchExpanded(
                                     event = event,
                                     interactor = popupActions,
@@ -614,8 +645,8 @@ private fun IslandPopupBody(
                                     add(IslandCardAction(label = openClock, onClick = open))
                                 }
                             }
-                        Box(modifier = Modifier.widthIn(min = 280.dp, max = 360.dp)) {
-                            PrimaryCard {
+                        Box(modifier = Modifier.widthIn(min = 300.dp, max = ObsidianMaxWidth)) {
+                            PrimaryCard(accent = ObsidianAmber) {
                                 AlarmExpanded(
                                     event = event,
                                     interactor = popupActions,
@@ -626,7 +657,7 @@ private fun IslandPopupBody(
                         }
                     }
                     is PopupContentModel.PromotedOngoing -> {
-                        Box(modifier = Modifier.widthIn(min = 320.dp, max = 400.dp)) {
+                        Box(modifier = Modifier.widthIn(min = 316.dp, max = ObsidianMaxWidth)) {
                             PrimaryCard {
                                 PromotedOngoingExpanded(
                                     event = popupContent.event,
