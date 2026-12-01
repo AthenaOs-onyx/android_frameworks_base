@@ -456,20 +456,8 @@ private fun ContentScope.QuickSettingsLayout(
                     preset = zeroOnePreset,
                     containerViewModel = qsContainerViewModel,
                     volumeSliderViewModel = volumeSliderViewModel,
-                    showMedia = qsContainerViewModel.showMedia,
-                    media = {
-                        if (qsContainerViewModel.showMedia) {
-                            Media(
-                                viewModelFactory = qsContainerViewModel.mediaViewModelFactory,
-                                presentationStyle = MediaPresentationStyle.Compact,
-                                behavior = QuickSettingsContainerViewModel.mediaUiBehavior,
-                                onDismissed = qsContainerViewModel::onMediaSwipeToDismiss,
-                                modifier = Modifier.dualShadeControlGesture(),
-                                location = Media.Location.QS,
-                                headerGestureModifier = { Modifier.dualShadeControlGesture() },
-                            )
-                        }
-                    },
+                    mediaViewModelFactory = qsContainerViewModel.mediaViewModelFactory,
+                    mediaUiBehavior = QuickSettingsContainerViewModel.mediaUiBehavior,
                     onVolumeSettingsClicked = {
                         qsContainerViewModel.detailsViewModel.onVolumeSettingsButtonClicked(
                             audioDetailsViewModelFactory.create()

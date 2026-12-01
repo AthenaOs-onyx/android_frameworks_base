@@ -70,21 +70,8 @@ fun ContentScope.QuickSettingsContent(
             preset = zeroOnePreset,
             containerViewModel = viewModel,
             volumeSliderViewModel = volumeSliderViewModel,
-            showMedia = viewModel.showMedia,
-            media = {
-                if (isAlwaysComposedContentVisible() && viewModel.showMedia) {
-                    Element(key = Media.Elements.MediaCarousel, modifier = Modifier) {
-                        Media(
-                            viewModelFactory = viewModel.mediaViewModelFactory,
-                            presentationStyle = MediaPresentationStyle.Compact,
-                            behavior = QuickSettingsContainerViewModel.mediaUiBehavior,
-                            onDismissed = viewModel::onMediaSwipeToDismiss,
-                            mediaSquishiness = mediaSquishiness,
-                            location = Media.Location.QS,
-                        )
-                    }
-                }
-            },
+            mediaViewModelFactory = viewModel.mediaViewModelFactory,
+            mediaUiBehavior = QuickSettingsContainerViewModel.mediaUiBehavior,
             onVolumeSettingsClicked = {
                 viewModel.detailsViewModel.onVolumeSettingsButtonClicked(
                     viewModel.audioDetailsViewModelFactory.create()

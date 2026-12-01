@@ -7,17 +7,25 @@
 
 package com.android.systemui.qs.panels.ui.compose.zeroone
 
+import android.app.ActivityOptions
+import android.app.BroadcastOptions
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +43,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -43,16 +52,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -69,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
 import com.android.compose.animation.scene.ContentScope
@@ -76,6 +92,16 @@ import com.android.compose.modifiers.thenIf
 import com.android.systemui.animation.Expandable as SysUiExpandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon as SysUiIcon
+import com.android.systemui.common.shared.model.asImageBitmap
+import com.android.systemui.common.ui.compose.Icon as SysUiComposeIcon
+import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
+import com.android.systemui.media.remedia.shared.model.MediaSessionState
+import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
+import com.android.systemui.media.remedia.ui.viewmodel.MediaCardViewModel
+import com.android.systemui.media.remedia.ui.viewmodel.MediaNavigationViewModel
+import com.android.systemui.media.remedia.ui.viewmodel.MediaSecondaryActionViewModel
+import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
 import com.android.systemui.qs.composefragment.ui.GridAnchor
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.panels.ui.compose.TileListener
@@ -95,6 +121,7 @@ import com.android.systemui.shade.ui.composable.LocalDualShadeMotion
 import com.android.systemui.shade.ui.composable.dualShadeControlGesture
 import com.android.systemui.shade.ui.composable.dualShadePart
 import com.android.systemui.shade.ui.composable.dualShadePress
+import com.android.systemui.statusbar.util.MediaSessionTrackHelper
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import kotlinx.coroutines.launch
 
@@ -112,8 +139,8 @@ fun ContentScope.ZeroOneControlCenterLayout(
     preset: ZeroOneQsPreset,
     containerViewModel: QuickSettingsContainerViewModel,
     volumeSliderViewModel: AudioStreamSliderViewModel?,
-    showMedia: Boolean,
-    media: @Composable () -> Unit,
+    mediaViewModelFactory: MediaViewModel.Factory,
+    mediaUiBehavior: MediaUiBehavior,
     onVolumeSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
     listening: () -> Boolean = { true },
@@ -169,8 +196,13 @@ fun ContentScope.ZeroOneControlCenterLayout(
             }
         }
 
-        // 2. Signature Bento Row: 2x2 Media Card + 2 Tall Vertical Sliders
+        // 2. Signature Bento Row: Generous Full-Bleed Media Card + Slender Vertical Capsule Sliders
         val showBrightness = containerViewModel.isBrightnessSliderVisible
+        val screenWidthDp = LocalConfiguration.current.screenWidthDp
+        val effectiveSliderWidth =
+            if (screenWidthDp < 360) (spec.sliderWidth - 6.dp).coerceAtLeast(48.dp)
+            else spec.sliderWidth
+
         Row(
             modifier =
                 Modifier.fillMaxWidth()
@@ -178,21 +210,23 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     .dualShadePart(rank = 1.2f, key = "zo_cc_bento_row"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Left: 2x2 Media Card
+            // Left: Full-bleed Bento Media Card (takes remaining width ~230-244dp)
             ZeroOneBentoMediaCard(
                 spec = spec,
-                showMedia = showMedia,
-                media = media,
-                modifier = Modifier.weight(1.06f).fillMaxHeight(),
+                mediaViewModelFactory = mediaViewModelFactory,
+                mediaUiBehavior = mediaUiBehavior,
+                listening = listening,
+                onVolumeSettingsClicked = onVolumeSettingsClicked,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
 
-            // Right: Tall Vertical Brightness + Volume Capsule Sliders
+            // Right: Slender Vertical Brightness + Volume Capsule Sliders (56-60dp each)
             Row(
-                modifier = Modifier.weight(0.94f).fillMaxHeight(),
+                modifier = Modifier.fillMaxHeight(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (showBrightness) {
-                    val brightMod = Modifier.weight(1f).fillMaxHeight()
+                    val brightMod = Modifier.width(effectiveSliderWidth).fillMaxHeight()
                     if (useSharedElements) {
                         Element(Elements.BrightnessSlider, brightMod) {
                             ZeroOneVerticalBrightnessSlider(
@@ -210,7 +244,7 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     }
                 }
 
-                val volMod = Modifier.weight(1f).fillMaxHeight()
+                val volMod = Modifier.width(effectiveSliderWidth).fillMaxHeight()
                 if (useSharedElements) {
                     Element(Elements.VolumeSlider, volMod) {
                         ZeroOneVerticalVolumeSlider(
@@ -492,24 +526,77 @@ private fun ZeroOneHeroConnectivityPill(
 @Composable
 private fun ZeroOneBentoMediaCard(
     spec: ZeroOneCcStyleSpec,
-    showMedia: Boolean,
-    media: @Composable () -> Unit,
+    mediaViewModelFactory: MediaViewModel.Factory,
+    mediaUiBehavior: MediaUiBehavior,
+    listening: () -> Boolean,
+    onVolumeSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val shape = RoundedCornerShape(spec.mediaCorner)
+
     Box(
         modifier =
             modifier
+                .dualShadeControlGesture()
                 .clip(shape)
                 .then(
                     if (spec.mediaCardBrush != null) Modifier.background(spec.mediaCardBrush, shape)
                     else Modifier.background(spec.mediaCardBg, shape)
                 )
     ) {
-        if (showMedia) {
-            Box(modifier = Modifier.fillMaxSize()) { media() }
+        if (MediaControlsInComposeFlag.isEnabled) {
+            val mediaViewModel: MediaViewModel =
+                rememberViewModel("ZeroOneBentoMedia.vm") {
+                    mediaViewModelFactory.create(
+                        context = context,
+                        carouselVisibility = mediaUiBehavior.carouselVisibility,
+                    )
+                }
+            LaunchedEffect(listening) { mediaViewModel.setVisibility(listening) }
+
+            val cards = mediaViewModel.cards
+            if (cards.isNotEmpty()) {
+                val pagerState = rememberPagerState(initialPage = 0) { cards.size }
+                LaunchedEffect(mediaViewModel.currentIndex, cards.size) {
+                    val idx = mediaViewModel.currentIndex.coerceIn(0, (cards.size - 1).coerceAtLeast(0))
+                    if (pagerState.currentPage != idx) {
+                        pagerState.scrollToPage(idx)
+                    }
+                }
+                LaunchedEffect(pagerState.currentPage, cards.size) {
+                    if (pagerState.currentPage < cards.size) {
+                        mediaViewModel.onCardSelected(pagerState.currentPage)
+                    }
+                }
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = cards.size > 1,
+                ) { pageIndex ->
+                    val card = cards.getOrNull(pageIndex) ?: return@HorizontalPager
+                    ZeroOneLiveMediaCardPage(
+                        card = card,
+                        spec = spec,
+                        pageCount = cards.size,
+                        currentPage = pageIndex,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                ZeroOneLegacyOrIdleMediaCard(
+                    spec = spec,
+                    onVolumeSettingsClicked = onVolumeSettingsClicked,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
-            ZeroOneIdleMediaCardContent(spec = spec, modifier = Modifier.fillMaxSize())
+            ZeroOneLegacyOrIdleMediaCard(
+                spec = spec,
+                onVolumeSettingsClicked = onVolumeSettingsClicked,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         // Specular rim overlaid cleanly over both active & idle media cards
@@ -520,8 +607,582 @@ private fun ZeroOneBentoMediaCard(
 }
 
 @Composable
+private fun ZeroOneLiveMediaCardPage(
+    card: MediaCardViewModel,
+    spec: ZeroOneCcStyleSpec,
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+
+    fun dispatchFallbackKey(keyCode: Int) {
+        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audioManager?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    val artBitmap = remember(card.background) {
+        (card.background as? SysUiIcon.Loaded)?.asImageBitmap()
+    }
+    val hasArt = artBitmap != null
+    val schemeBg = card.colorScheme?.background ?: Color(0xFF14161D)
+    val playBtnColor =
+        if (hasArt) Color.White.copy(alpha = 0.94f)
+        else (card.colorScheme?.primary ?: spec.mediaAccentTint)
+    val playIconTint =
+        if (hasArt) Color(0xFF101216)
+        else (card.colorScheme?.onPrimary ?: Color(0xFF101216))
+    val primaryInk = if (hasArt) Color.White else spec.mediaContentPrimary
+    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.74f) else spec.mediaContentSecondary
+    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.36f) else spec.mediaContentPrimary.copy(alpha = 0.12f)
+
+    val isPlaying = card.playPauseAction?.state == MediaSessionState.Playing
+    val playCorner by animateDpAsState(
+        targetValue = if (isPlaying) 14.dp else 21.dp,
+        animationSpec = tween(200),
+        label = "BentoMediaPlayCorner",
+    )
+
+    val cardExpandableController =
+        rememberExpandableController(color = { Color.Transparent }, shape = RoundedCornerShape(spec.mediaCorner))
+
+    Expandable(
+        controller = cardExpandableController,
+        modifier = modifier,
+        useModifierBasedImplementation = true,
+    ) { cardExp ->
+        Box(
+            modifier =
+                Modifier.fillMaxSize()
+                    .combinedClickable(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            card.onClick(cardExp)
+                        },
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            card.onLongClick()
+                        },
+                    )
+                    .semantics { contentDescription = card.contentDescription }
+        ) {
+            // 100% edge-to-edge album artwork + rich readability gradient scrim
+            if (artBitmap != null) {
+                Image(
+                    bitmap = artBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to schemeBg.copy(alpha = 0.36f),
+                                    0.48f to schemeBg.copy(alpha = 0.58f),
+                                    1.0f to schemeBg.copy(alpha = 0.90f),
+                                )
+                            )
+                )
+            } else if (card.colorScheme != null) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        schemeBg.copy(alpha = 0.55f),
+                                        schemeBg.copy(alpha = 0.85f),
+                                    )
+                                )
+                            )
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Top Row: App icon badge (+ tiny pager dots) + Tappable Output Switcher pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(badgeBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SysUiComposeIcon(
+                                icon = card.icon,
+                                tint = primaryInk,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        if (pageCount > 1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                for (i in 0 until pageCount) {
+                                    Box(
+                                        modifier =
+                                            Modifier.size(
+                                                width = if (i == currentPage) 10.dp else 4.dp,
+                                                height = 4.dp,
+                                            )
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (i == currentPage) primaryInk
+                                                    else primaryInk.copy(alpha = 0.35f)
+                                                )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val outputController =
+                        rememberExpandableController(color = { Color.Transparent }, shape = CircleShape)
+                    Expandable(
+                        controller = outputController,
+                        useModifierBasedImplementation = true,
+                    ) { outputExp ->
+                        val chip = card.outputSwitcherChip
+                        Row(
+                            modifier =
+                                Modifier.height(28.dp)
+                                    .widthIn(max = 112.dp)
+                                    .clip(CircleShape)
+                                    .background(badgeBg)
+                                    .clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        chip.onClick(outputExp)
+                                    }
+                                    .padding(horizontal = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            SysUiComposeIcon(
+                                icon = chip.icon,
+                                tint = primaryInk,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            val label = chip.text?.toString()?.takeIf { it.isNotBlank() }
+                            if (label != null) {
+                                BasicText(
+                                    text = label,
+                                    style =
+                                        TextStyle(
+                                            color = primaryInk,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Middle: Track title + artist
+                Crossfade(
+                    targetState = card.title to card.subtitle,
+                    label = "BentoMediaMeta",
+                ) { (title, subtitle) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        BasicText(
+                            text = title.ifBlank { "Now Playing" },
+                            style =
+                                TextStyle(
+                                    color = primaryInk,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 17.sp,
+                                ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle.isNotBlank()) {
+                            BasicText(
+                                text = subtitle,
+                                style =
+                                    TextStyle(
+                                        color = secondaryInk,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        lineHeight = 14.sp,
+                                    ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                // Bottom: Slim progress bar + balanced transport row
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val nav = card.navigation
+                    if (nav is MediaNavigationViewModel.Showing) {
+                        Box(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryInk.copy(alpha = 0.22f))
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier.fillMaxWidth(nav.progress.coerceIn(0f, 1f))
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(primaryInk.copy(alpha = 0.92f))
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val leftAction = nav.left as? MediaSecondaryActionViewModel.Action
+                        MediaTransportIconButton(
+                            iconRes = R.drawable.ic_media_prev,
+                            tint = primaryInk.copy(alpha = 0.88f),
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                leftAction?.onClick?.invoke()
+                                    ?: dispatchFallbackKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                            },
+                        )
+
+                        Box(
+                            modifier =
+                                Modifier.size(width = 48.dp, height = 38.dp)
+                                    .clip(RoundedCornerShape(playCorner))
+                                    .background(playBtnColor)
+                                    .clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        card.playPauseAction?.onClick?.invoke()
+                                            ?: dispatchFallbackKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter =
+                                    painterResource(
+                                        if (isPlaying) R.drawable.ic_qs_media_pause
+                                        else R.drawable.ic_qs_media_play
+                                    ),
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = playIconTint,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+
+                        val rightAction = nav.right as? MediaSecondaryActionViewModel.Action
+                        MediaTransportIconButton(
+                            iconRes = R.drawable.ic_media_next,
+                            tint = primaryInk.copy(alpha = 0.88f),
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                rightAction?.onClick?.invoke()
+                                    ?: dispatchFallbackKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Fallback live media card backed directly by [MediaSessionTrackHelper] for legacy media pipeline
+ * mode (or when ReMedia carousel has no cards), seamlessly dropping to idle state when silent.
+ */
+@Composable
+private fun ZeroOneLegacyOrIdleMediaCard(
+    spec: ZeroOneCcStyleSpec,
+    onVolumeSettingsClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val helper = remember(context) { MediaSessionTrackHelper.getInstance(context) }
+    var revision by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(helper) {
+        val listener =
+            object : MediaSessionTrackHelper.MediaMetadataListener {
+                override fun onMediaMetadataChanged() {
+                    revision++
+                }
+
+                override fun onPlaybackStateChanged() {
+                    revision++
+                }
+            }
+        helper.addMediaMetadataListener(listener)
+        onDispose { helper.removeMediaMetadataListener(listener) }
+    }
+
+    val controller = remember(revision) { helper.getCurrentMediaController() }
+    val metadata = remember(revision) { helper.getCurrentMediaMetadata() }
+    val playbackState = remember(revision) { helper.getMediaControllerPlaybackState() }
+    val title = remember(metadata) {
+        metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+    }
+    val artist = remember(metadata) {
+        metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: ""
+    }
+    val artBitmap: Bitmap? = remember(metadata) { helper.getMediaBitmap() }
+
+    if (controller == null || (title.isBlank() && artBitmap == null)) {
+        ZeroOneIdleMediaCardContent(
+            spec = spec,
+            onOutputClick = onVolumeSettingsClicked,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val isPlaying = playbackState?.state == PlaybackState.STATE_PLAYING
+    val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    val progress =
+        if (durationMs > 0L && playbackState != null) {
+            val basePos = playbackState.position.coerceAtLeast(0L)
+            val livePos =
+                if (isPlaying && playbackState.lastPositionUpdateTime > 0L) {
+                    val delta = (SystemClock.elapsedRealtime() - playbackState.lastPositionUpdateTime).coerceAtLeast(0L)
+                    basePos + (delta * playbackState.playbackSpeed).toLong()
+                } else {
+                    basePos
+                }
+            (livePos.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            -1f
+        }
+
+    val appIconBitmap = remember(controller.packageName) {
+        runCatching {
+            context.packageManager.getApplicationIcon(controller.packageName).toBitmap(48, 48).asImageBitmap()
+        }.getOrNull()
+    }
+
+    val hasArt = artBitmap != null
+    val primaryInk = if (hasArt) Color.White else spec.mediaContentPrimary
+    val secondaryInk = if (hasArt) Color.White.copy(alpha = 0.74f) else spec.mediaContentSecondary
+    val badgeBg = if (hasArt) Color.Black.copy(alpha = 0.36f) else spec.mediaContentPrimary.copy(alpha = 0.12f)
+    val playBtnColor = if (hasArt) Color.White.copy(alpha = 0.94f) else spec.mediaAccentTint
+    val playIconTint = Color(0xFF101216)
+    val playCorner by animateDpAsState(
+        targetValue = if (isPlaying) 14.dp else 21.dp,
+        animationSpec = tween(200),
+        label = "LegacyMediaPlayCorner",
+    )
+
+    Box(
+        modifier =
+            modifier.clickable {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                runCatching {
+                    val opts =
+                        BroadcastOptions.makeBasic().apply {
+                            isInteractive = true
+                            pendingIntentBackgroundActivityStartMode =
+                                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+                        }
+                    controller.sessionActivity?.send(context, 0, null, null, null, null, opts.toBundle())
+                }
+            }
+    ) {
+        if (artBitmap != null) {
+            Image(
+                bitmap = remember(artBitmap) { artBitmap.asImageBitmap() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.34f),
+                                0.50f to Color.Black.copy(alpha = 0.56f),
+                                1.0f to Color.Black.copy(alpha = 0.88f),
+                            )
+                        )
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(badgeBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (appIconBitmap != null) {
+                        Image(
+                            bitmap = appIconBitmap,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp).clip(CircleShape),
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_music_note),
+                            contentDescription = null,
+                            tint = primaryInk,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+
+                Box(
+                    modifier =
+                        Modifier.size(28.dp)
+                            .clip(CircleShape)
+                            .background(badgeBg)
+                            .clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                onVolumeSettingsClicked()
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_media_home_devices),
+                        contentDescription = "Audio output",
+                        tint = primaryInk,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BasicText(
+                    text = title.ifBlank { "Now Playing" },
+                    style =
+                        TextStyle(
+                            color = primaryInk,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 17.sp,
+                        ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (artist.isNotBlank()) {
+                    BasicText(
+                        text = artist,
+                        style =
+                            TextStyle(
+                                color = secondaryInk,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 14.sp,
+                            ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (progress >= 0f) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(primaryInk.copy(alpha = 0.22f))
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier.fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(primaryInk.copy(alpha = 0.92f))
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MediaTransportIconButton(
+                        iconRes = R.drawable.ic_media_prev,
+                        tint = primaryInk.copy(alpha = 0.88f),
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            controller.transportControls.skipToPrevious()
+                        },
+                    )
+                    Box(
+                        modifier =
+                            Modifier.size(width = 48.dp, height = 38.dp)
+                                .clip(RoundedCornerShape(playCorner))
+                                .background(playBtnColor)
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    if (isPlaying) controller.transportControls.pause()
+                                    else controller.transportControls.play()
+                                },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (isPlaying) R.drawable.ic_qs_media_pause
+                                    else R.drawable.ic_qs_media_play
+                                ),
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = playIconTint,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    MediaTransportIconButton(
+                        iconRes = R.drawable.ic_media_next,
+                        tint = primaryInk.copy(alpha = 0.88f),
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            controller.transportControls.skipToNext()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ZeroOneIdleMediaCardContent(
     spec: ZeroOneCcStyleSpec,
+    onOutputClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -535,19 +1196,19 @@ private fun ZeroOneIdleMediaCardContent(
     }
 
     Column(
-        modifier = modifier.padding(14.dp),
+        modifier = modifier.padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         // Top row: album art placeholder + audio output icon
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier =
-                    Modifier.size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    Modifier.size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(spec.mediaContentPrimary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -555,21 +1216,25 @@ private fun ZeroOneIdleMediaCardContent(
                     painter = painterResource(R.drawable.ic_music_note),
                     contentDescription = null,
                     tint = spec.mediaContentSecondary,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Box(
                 modifier =
                     Modifier.size(28.dp)
                         .clip(CircleShape)
-                        .background(spec.mediaContentPrimary.copy(alpha = 0.10f)),
+                        .background(spec.mediaContentPrimary.copy(alpha = 0.10f))
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            onOutputClick()
+                        },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_media_home_devices),
-                    contentDescription = null,
+                    contentDescription = "Audio output",
                     tint = spec.mediaContentPrimary.copy(alpha = 0.85f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
@@ -581,7 +1246,7 @@ private fun ZeroOneIdleMediaCardContent(
                 style =
                     TextStyle(
                         color = spec.mediaContentPrimary,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                 maxLines = 1,
@@ -592,14 +1257,14 @@ private fun ZeroOneIdleMediaCardContent(
                 style =
                     TextStyle(
                         color = spec.mediaContentSecondary,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                     ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // Bottom: prev / play / next controls
+        // Bottom: prev / play pill / next controls
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -610,11 +1275,21 @@ private fun ZeroOneIdleMediaCardContent(
                 tint = spec.mediaContentSecondary,
                 onClick = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
             )
-            MediaTransportIconButton(
-                iconRes = R.drawable.ic_qs_media_play,
-                tint = spec.mediaContentPrimary,
-                onClick = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
-            )
+            Box(
+                modifier =
+                    Modifier.size(width = 48.dp, height = 38.dp)
+                        .clip(CircleShape)
+                        .background(spec.mediaContentPrimary.copy(alpha = 0.14f))
+                        .clickable { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_qs_media_play),
+                    contentDescription = "Play",
+                    tint = spec.mediaContentPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             MediaTransportIconButton(
                 iconRes = R.drawable.ic_media_next,
                 tint = spec.mediaContentSecondary,

@@ -1021,8 +1021,8 @@ constructor(
                                     preset = zeroOnePreset,
                                     containerViewModel = containerViewModel,
                                     volumeSliderViewModel = volumeSliderViewModel,
-                                    showMedia = viewModel.qsMediaVisible,
-                                    media = Media,
+                                    mediaViewModelFactory = viewModel.mediaViewModelFactory,
+                                    mediaUiBehavior = viewModel.qsMediaUiBehavior,
                                     onVolumeSettingsClicked = {
                                         containerViewModel.detailsViewModel
                                             .onVolumeSettingsButtonClicked(

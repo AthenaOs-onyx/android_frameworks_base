@@ -93,6 +93,7 @@ data class ZeroOneCcStyleSpec(
     val heroPillCorner: Dp,
     val mediaCorner: Dp,
     val sliderCorner: Dp,
+    val sliderWidth: Dp,
     val tileShape: Shape,
     val tileSize: Dp,
     val bentoHeight: Dp,
@@ -164,24 +165,32 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
     return when (preset) {
         ZeroOneQsPreset.OXYGEN_OS -> {
             // OxygenOS 15: Crisp matte charcoal/alabaster surfaces, pure high-contrast active discs,
-            // tall 28dp capsule sliders with bright white/silver fill and golden sun icon.
+            // slender 58dp full-capsule sliders with luminous white gradient fill and golden sun icon.
             val surfaceBg = if (isDark) Color(0xFF2B2C2F).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.78f)
             val activePlate = if (isDark) Color(0xFFF3F4F6) else Color(0xFF1A1C1E)
             val onActivePlate = if (isDark) Color(0xFF141517) else Color(0xFFF8F9FA)
-            val sliderTrack = if (isDark) Color(0xFF26272A).copy(alpha = 0.88f) else Color(0xFFD6DCE2).copy(alpha = 0.78f)
-            val sliderFill = if (isDark) Color(0xFFDCDFE4) else Color.White
+            val sliderTrack = if (isDark) Color(0xFF1E2024).copy(alpha = 0.88f) else Color(0xFFD2D8E0).copy(alpha = 0.82f)
+            val sliderFill = if (isDark) Color(0xFFF3F5F8) else Color.White
+            val sliderFillGrad = Brush.verticalGradient(
+                if (isDark) {
+                    listOf(Color(0xFFFAFBFC), Color(0xFFE4E8EE))
+                } else {
+                    listOf(Color.White, Color(0xFFF2F5F9))
+                }
+            )
             val subtleBorder = ZeroOneBorderSpec(
                 width = 0.75.dp,
-                brush = SolidColor(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                brush = SolidColor(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)),
             )
             ZeroOneCcStyleSpec(
                 preset = preset,
                 heroPillCorner = 34.dp,
                 mediaCorner = 26.dp,
-                sliderCorner = 28.dp,
+                sliderCorner = 29.dp,
+                sliderWidth = 58.dp,
                 tileShape = CircleShape,
                 tileSize = 56.dp,
-                bentoHeight = 164.dp,
+                bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
@@ -209,12 +218,12 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderTrackBg = sliderTrack,
                 sliderTrackBrush = null,
                 sliderFillBg = sliderFill,
-                sliderFillBrush = null,
+                sliderFillBrush = sliderFillGrad,
                 sliderBorder = subtleBorder,
                 brightnessIconOnFill = sunAmber,
                 brightnessIconOnTrack = if (isDark) sunAmber.copy(alpha = 0.90f) else Color(0xFF5A5E63),
-                volumeIconOnFill = Color(0xFF1E2024),
-                volumeIconOnTrack = if (isDark) Color.White.copy(alpha = 0.78f) else Color(0xFF3A3D42),
+                volumeIconOnFill = Color(0xFF1A1C20),
+                volumeIconOnTrack = if (isDark) Color.White.copy(alpha = 0.82f) else Color(0xFF3A3D42),
                 sliderIconBadgeBg = null,
                 tileActiveBg = activePlate,
                 tileActiveBrush = null,
@@ -264,16 +273,17 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 ),
             )
             val sliderFillBrush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.96f), Color.White.copy(alpha = 0.84f))
+                listOf(Color.White.copy(alpha = 0.98f), Color(0xFFEDF2FA).copy(alpha = 0.90f))
             )
             ZeroOneCcStyleSpec(
                 preset = preset,
                 heroPillCorner = 26.dp,
                 mediaCorner = 24.dp,
-                sliderCorner = 26.dp,
+                sliderCorner = 27.dp,
+                sliderWidth = 58.dp,
                 tileShape = CircleShape,
                 tileSize = 54.dp,
-                bentoHeight = 164.dp,
+                bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
@@ -344,9 +354,10 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 heroPillCorner = 22.dp,
                 mediaCorner = 22.dp,
                 sliderCorner = 22.dp,
+                sliderWidth = 56.dp,
                 tileShape = CircleShape,
                 tileSize = 56.dp,
-                bentoHeight = 164.dp,
+                bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
@@ -433,10 +444,11 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 34.dp,
                 mediaCorner = 28.dp,
-                sliderCorner = 32.dp,
+                sliderCorner = 30.dp,
+                sliderWidth = 60.dp,
                 tileShape = CircleShape,
                 tileSize = 58.dp,
-                bentoHeight = 166.dp,
+                bentoHeight = 174.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
@@ -514,10 +526,11 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 22.dp,
                 mediaCorner = 24.dp,
-                sliderCorner = 24.dp,
+                sliderCorner = 25.dp,
+                sliderWidth = 58.dp,
                 tileShape = RoundedCornerShape(18.dp),
                 tileSize = 54.dp,
-                bentoHeight = 164.dp,
+                bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
@@ -581,9 +594,10 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 heroPillCorner = 24.dp,
                 mediaCorner = 24.dp,
                 sliderCorner = 20.dp,
+                sliderWidth = 58.dp,
                 tileShape = CircleShape,
                 tileSize = 56.dp,
-                bentoHeight = 160.dp,
+                bentoHeight = 170.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,

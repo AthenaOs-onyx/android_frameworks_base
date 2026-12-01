@@ -13,20 +13,28 @@ import android.media.AudioManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -46,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -163,10 +173,11 @@ fun ZeroOneVerticalBrightnessSlider(
 
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
+        isDragging = isDragging,
         spec = spec,
         iconRes = iconRes,
         iconTint = iconColor,
-        badgeText = if (hasAutoBrightness && autoMode) "A" else null,
+        autoIndicatorActive = hasAutoBrightness && autoMode,
         contentDescription = "Brightness",
         modifier =
             modifier.then(if (viewModel.showMirror) Modifier.drawInOverlay() else Modifier),
@@ -325,10 +336,11 @@ private fun ZeroOneVerticalVolumeSliderVm(
 
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
+        isDragging = isDragging,
         spec = spec,
         iconRes = iconRes,
         iconTint = iconColor,
-        badgeText = null,
+        autoIndicatorActive = false,
         contentDescription = sliderState.a11yContentDescription.ifEmpty { "Media volume" },
         modifier = modifier,
         onDragStart = { startFrac ->
@@ -431,10 +443,11 @@ private fun ZeroOneVerticalVolumeSliderFallback(
 
     ZeroOneVerticalCapsuleSlider(
         fraction = displayFraction,
+        isDragging = isDragging,
         spec = spec,
         iconRes = volumeIconForFraction(displayFraction),
         iconTint = iconColor,
-        badgeText = null,
+        autoIndicatorActive = false,
         contentDescription = "Media volume",
         modifier = modifier,
         onDragStart = { startFrac ->
@@ -478,10 +491,11 @@ private fun volumeIconForFraction(fraction: Float): Int =
 @Composable
 private fun ZeroOneVerticalCapsuleSlider(
     fraction: Float,
+    isDragging: Boolean,
     spec: ZeroOneCcStyleSpec,
     @DrawableRes iconRes: Int,
     iconTint: Color,
-    badgeText: String?,
+    autoIndicatorActive: Boolean,
     contentDescription: String,
     modifier: Modifier = Modifier,
     onDragStart: (Float) -> Unit,
@@ -504,6 +518,22 @@ private fun ZeroOneVerticalCapsuleSlider(
     val latestOnLongPress by rememberUpdatedState(onLongPress)
     val latestFraction by rememberUpdatedState(fraction)
 
+    val scaleXAnim by animateFloatAsState(
+        targetValue = if (isDragging) 1.035f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+        label = "ZeroOneSliderScaleX",
+    )
+    val scaleYAnim by animateFloatAsState(
+        targetValue = if (isDragging) 1.012f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+        label = "ZeroOneSliderScaleY",
+    )
+    val grabBarAlpha by animateFloatAsState(
+        targetValue = if (fraction > 0.16f) (if (isDragging) 0.42f else 0.22f) else 0f,
+        animationSpec = tween(160),
+        label = "ZeroOneSliderGrabAlpha",
+    )
+
     fun yToFraction(y: Float): Float {
         val h = sizePx.height.toFloat().coerceAtLeast(1f)
         return (1f - (y / h)).coerceIn(0f, 1f)
@@ -512,6 +542,10 @@ private fun ZeroOneVerticalCapsuleSlider(
     Box(
         modifier =
             modifier
+                .graphicsLayer {
+                    scaleX = scaleXAnim
+                    scaleY = scaleYAnim
+                }
                 .dualShadeControlGesture()
                 .clip(shape)
                 .then(
@@ -561,7 +595,7 @@ private fun ZeroOneVerticalCapsuleSlider(
                     )
                 }
     ) {
-        // Active bottom-up fill clipped smoothly inside the capsule
+        // Active bottom-up fill clipped smoothly inside the slender capsule
         Box(
             modifier =
                 Modifier.align(Alignment.BottomCenter)
@@ -574,7 +608,21 @@ private fun ZeroOneVerticalCapsuleSlider(
                             Modifier.background(spec.sliderFillBg)
                         }
                     )
-        )
+        ) {
+            // Subtle tactile waterline grab-bar just below the top of the fill
+            if (grabBarAlpha > 0.01f) {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 7.dp)
+                            .width(18.dp)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF14161A).copy(alpha = grabBarAlpha))
+                )
+            }
+        }
 
         // Subtle glass top highlight sheen for iOS Liquid Glass / ColorOS
         if (
@@ -587,7 +635,7 @@ private fun ZeroOneVerticalCapsuleSlider(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.14f),
+                                    Color.White.copy(alpha = 0.16f),
                                     Color.Transparent,
                                     Color.Transparent,
                                 )
@@ -596,43 +644,61 @@ private fun ZeroOneVerticalCapsuleSlider(
             )
         }
 
-        // Bottom icon (+ optional OriginOS badge / Auto-Brightness 'A' indicator)
-        Box(
+        // Live tabular percentage readout near top while dragging
+        AnimatedVisibility(
+            visible = isDragging,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+        ) {
+            val pct = (fraction * 100f).roundToInt().coerceIn(0, 100)
+            val pctColor =
+                if (fraction > 0.84f) Color(0xFF14161A).copy(alpha = 0.82f)
+                else Color.White.copy(alpha = 0.88f)
+            BasicText(
+                text = "$pct%",
+                style =
+                    TextStyle(
+                        color = pctColor,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                maxLines = 1,
+            )
+        }
+
+        // Centered bottom icon + sleek minimal Auto-Brightness dot indicator
+        Column(
             modifier =
                 Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-                    .size(34.dp)
-                    .thenIf(spec.sliderIconBadgeBg != null && fraction > 0.22f) {
-                        Modifier.clip(CircleShape).background(spec.sliderIconBadgeBg!!)
-                    },
-            contentAlignment = Alignment.Center,
+                    .padding(bottom = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp),
-            )
-            if (badgeText != null) {
+            Box(
+                modifier =
+                    Modifier.size(32.dp)
+                        .thenIf(spec.sliderIconBadgeBg != null && fraction > 0.22f) {
+                            Modifier.clip(CircleShape).background(spec.sliderIconBadgeBg!!)
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            if (autoIndicatorActive) {
                 Box(
                     modifier =
-                        Modifier.align(Alignment.TopEnd)
-                            .size(13.dp)
+                        Modifier
+                            .size(width = 12.dp, height = 3.dp)
                             .clip(CircleShape)
-                            .background(iconTint),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = badgeText,
-                        style =
-                            TextStyle(
-                                color =
-                                    if (fraction > 0.22f) spec.sliderFillBg else spec.sliderTrackBg,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                    )
-                }
+                            .background(iconTint.copy(alpha = 0.90f))
+                )
             }
         }
 
