@@ -152,6 +152,7 @@ import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileDetails
 import com.android.systemui.qs.panels.ui.compose.TileGrid
 import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneControlCenterLayout
+import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneQuickControlCenterLayout
 import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneQsPreset
 import com.android.systemui.qs.panels.ui.compose.zeroone.rememberZeroOneQsPreset
 import com.android.systemui.qs.panels.ui.model.QsShadeComponent
@@ -824,14 +825,41 @@ constructor(
                                 )
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
-                        QuickQuickSettingsLayout(
-                            tiles = Tiles,
-                            media = Media,
-                            brightness = BrightnessSlider,
-                            volume = VolumeSlider,
-                            mediaInRow = viewModel.qqsMediaInRow,
-                            components = viewModel.containerViewModel.shadeComponents,
-                        )
+                        val zeroOnePreset = rememberZeroOneQsPreset()
+                        if (zeroOnePreset != ZeroOneQsPreset.DEFAULT && !viewModel.qqsMediaInRow) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = spacedBy(12.dp),
+                            ) {
+                                ZeroOneQuickControlCenterLayout(
+                                    preset = zeroOnePreset,
+                                    tiles = viewModel.quickQuickSettingsViewModel.allTileViewModels,
+                                    detailsViewModel = viewModel.containerViewModel.detailsViewModel,
+                                    listening = isListening,
+                                    squishiness = { squishiness },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                if (viewModel.isBrightnessSliderVisibleInQqs) {
+                                    BrightnessSlider()
+                                }
+                                if (
+                                    viewModel.isVolumeSliderVisibleInQqs &&
+                                        volumeSliderViewModel != null
+                                ) {
+                                    VolumeSlider()
+                                }
+                                Media()
+                            }
+                        } else {
+                            QuickQuickSettingsLayout(
+                                tiles = Tiles,
+                                media = Media,
+                                brightness = BrightnessSlider,
+                                volume = VolumeSlider,
+                                mediaInRow = viewModel.qqsMediaInRow,
+                                components = viewModel.containerViewModel.shadeComponents,
+                            )
+                        }
                     }
                 }
             }

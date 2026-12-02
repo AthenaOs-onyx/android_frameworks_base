@@ -25,7 +25,7 @@ fun TransitionBuilder.quickQuickSettingsToQuickSettings(
     animateTilesExpansion: () -> Boolean = { true }
 ) {
 
-    fractionRange(start = 0.43f) { fade(Elements.QuickSettingsContent) }
+    fractionRange(start = 0.46f) { fade(Elements.QuickSettingsContent) }
 
     fractionRange(start = 0.9f) { fade(Elements.FooterActions) }
 
@@ -38,10 +38,8 @@ fun TransitionBuilder.quickQuickSettingsToQuickSettings(
     // it while the host is still measuring.
     sharedElement(Media.Elements.MediaCarousel)
 
-    // This will animate between 0f (QQS) and 0.5, fading in the QQS tiles when coming back
-    // from non first page QS. The QS content ends fading out at 0.43f, so there's a brief
-    // overlap, but because they are really faint, it looks better than complete black without
-    // overlap.
-    fractionRange(end = 0.5f) { fade(SceneKeys.QqsTileElementMatcher) }
+    // Fade non-shared QQS tiles cleanly out before QuickSettingsContent fades in at 0.46f,
+    // eliminating any mid-drag collision over the Control Center Media Card & Sliders.
+    fractionRange(end = 0.44f) { fade(SceneKeys.QqsTileElementMatcher) }
     anchoredTranslate(SceneKeys.QqsTileElementMatcher, Elements.GridAnchor)
 }

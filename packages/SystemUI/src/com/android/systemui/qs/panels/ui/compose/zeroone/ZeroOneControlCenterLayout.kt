@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -149,6 +150,103 @@ import com.android.systemui.statusbar.util.MediaSessionTrackHelper
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Preset-matched collapsed Quick Quick Settings (QQS) layout for ZeroOne Control Center presets.
+ *
+ * Uses the exact same [ZeroOneHeroConnectivityPill] (Row 1, shared-element anchored to expanded QS)
+ * and [ZeroOneControlCenterTile] (Row 2, fading cleanly via QqsTileElementMatcher before the QS
+ * Bento Media+Sliders appear) so every preset keeps 100% identical shapes/colors and zero
+ * mid-swipe overlapping collisions across QQS <-> QS transitions.
+ */
+@Composable
+fun ContentScope.ZeroOneQuickControlCenterLayout(
+    preset: ZeroOneQsPreset,
+    tiles: List<TileViewModel>,
+    detailsViewModel: DetailsViewModel?,
+    modifier: Modifier = Modifier,
+    listening: () -> Boolean = { true },
+    squishiness: () -> Float = { 1f },
+) {
+    val spec = rememberZeroOneCcStyleSpec(preset)
+    val heroTiles = remember(tiles) { tiles.take(2) }
+    val rowTiles = remember(tiles, spec.gridColumns) {
+        if (tiles.size > 2) tiles.drop(2).take(spec.gridColumns.coerceAtLeast(4)) else emptyList()
+    }
+    val visibleTiles = remember(heroTiles, rowTiles) { heroTiles + rowTiles }
+
+    TileListener(visibleTiles, listening)
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val s = squishiness().coerceIn(0f, 1f)
+                    val height = (placeable.height * s).toInt()
+                    layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+                },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GridAnchor()
+
+        // 1. Top Row: 2 Hero Connectivity Pills — shared-element locked 1:1 with expanded QS.
+        if (heroTiles.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                heroTiles.forEachIndexed { idx, tile ->
+                    Element(tile.spec.toElementKey(), Modifier.weight(1f)) {
+                        ZeroOneHeroConnectivityPill(
+                            tile = tile,
+                            heroIndex = idx,
+                            spec = spec,
+                            detailsViewModel = detailsViewModel,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (heroTiles.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+
+        // 2. Compact 4-tile Row matching the active preset's exact tile shape & palette.
+        // Tagged as QQS tile elements (not shared in expanded QS grid) so they fade out cleanly
+        // before the expanded Bento Media + Sliders fade in, avoiding any overlap mid-swipe.
+        if (rowTiles.isNotEmpty()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val cols = spec.gridColumns.coerceAtLeast(1)
+                val maxPerTile = ((maxWidth - (12.dp * (cols - 1))) / cols).coerceAtLeast(52.dp)
+                val effectiveTileSize = spec.tileSize.coerceAtMost(maxPerTile)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    rowTiles.forEach { tile ->
+                        Element(tile.spec.toElementKey(), Modifier.width(effectiveTileSize)) {
+                            ZeroOneControlCenterTile(
+                                tile = tile,
+                                spec = spec,
+                                tileSize = effectiveTileSize,
+                                showLabel = false,
+                                detailsViewModel = detailsViewModel,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    repeat((cols - rowTiles.size).coerceAtLeast(0)) {
+                        Spacer(Modifier.width(effectiveTileSize))
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Flagship multi-variant Quick Settings Control Center layout for ZeroOne OS.
@@ -297,43 +395,22 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     val brightMod =
                         if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
                         else Modifier.width(effectiveSliderWidth).fillMaxHeight()
-                    if (useSharedElements) {
-                        Element(Elements.BrightnessSlider, brightMod) {
-                            ZeroOneVerticalBrightnessSlider(
-                                viewModel = containerViewModel.brightnessSliderViewModel,
-                                spec = spec,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    } else {
-                        ZeroOneVerticalBrightnessSlider(
-                            viewModel = containerViewModel.brightnessSliderViewModel,
-                            spec = spec,
-                            modifier = brightMod,
-                        )
-                    }
+                    ZeroOneVerticalBrightnessSlider(
+                        viewModel = containerViewModel.brightnessSliderViewModel,
+                        spec = spec,
+                        modifier = brightMod,
+                    )
                 }
 
                 val volMod =
                     if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
                     else Modifier.width(effectiveSliderWidth).fillMaxHeight()
-                if (useSharedElements) {
-                    Element(Elements.VolumeSlider, volMod) {
-                        ZeroOneVerticalVolumeSlider(
-                            viewModel = volumeSliderViewModel,
-                            spec = spec,
-                            onSettingsClicked = onVolumeSettingsClicked,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                } else {
-                    ZeroOneVerticalVolumeSlider(
-                        viewModel = volumeSliderViewModel,
-                        spec = spec,
-                        onSettingsClicked = onVolumeSettingsClicked,
-                        modifier = volMod,
-                    )
-                }
+                ZeroOneVerticalVolumeSlider(
+                    viewModel = volumeSliderViewModel,
+                    spec = spec,
+                    onSettingsClicked = onVolumeSettingsClicked,
+                    modifier = volMod,
+                )
             }
         }
 
@@ -396,28 +473,17 @@ fun ContentScope.ZeroOneControlCenterLayout(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 rowTiles.forEach { tile ->
-                                    val itemMod = Modifier.width(effectiveTileSize)
-                                    if (useSharedElements) {
-                                        Element(tile.spec.toElementKey(), itemMod) {
-                                            ZeroOneControlCenterTile(
-                                                tile = tile,
-                                                spec = spec,
-                                                tileSize = effectiveTileSize,
-                                                showLabel = showLabels,
-                                                detailsViewModel = detailsViewModel,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        }
-                                    } else {
-                                        ZeroOneControlCenterTile(
-                                            tile = tile,
-                                            spec = spec,
-                                            tileSize = effectiveTileSize,
-                                            showLabel = showLabels,
-                                            detailsViewModel = detailsViewModel,
-                                            modifier = itemMod,
-                                        )
-                                    }
+                                    // Keep grid tiles inside QuickSettingsContent rather than
+                                    // shared elements with QQS row 2, so QQS tiles fade cleanly
+                                    // instead of flying straight over the Bento Media + Sliders.
+                                    ZeroOneControlCenterTile(
+                                        tile = tile,
+                                        spec = spec,
+                                        tileSize = effectiveTileSize,
+                                        showLabel = showLabels,
+                                        detailsViewModel = detailsViewModel,
+                                        modifier = Modifier.width(effectiveTileSize),
+                                    )
                                 }
                                 repeat(cols - rowTiles.size) {
                                     Spacer(Modifier.width(effectiveTileSize))
