@@ -203,6 +203,7 @@ fun ContentScope.ZeroOneControlCenterLayout(
                         Element(tile.spec.toElementKey(), cellMod) {
                             ZeroOneHeroConnectivityPill(
                                 tile = tile,
+                                heroIndex = idx,
                                 spec = spec,
                                 detailsViewModel = detailsViewModel,
                                 modifier = Modifier.fillMaxWidth(),
@@ -211,6 +212,7 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     } else {
                         ZeroOneHeroConnectivityPill(
                             tile = tile,
+                            heroIndex = idx,
                             spec = spec,
                             detailsViewModel = detailsViewModel,
                             modifier = cellMod,
@@ -274,14 +276,21 @@ fun ContentScope.ZeroOneControlCenterLayout(
                 )
             }
 
-            // Right: Slender Vertical Brightness + Volume Capsule Sliders (56-60dp each)
+            // Right: Vertical Brightness + Volume Sliders.
+            // In HyperOS 3 column-aligned mode, the two sliders share the right half (weight 1f)
+            // so Media (left 2 cols) + Brightness (col 3) + Volume (col 4) align 1:1 with the grid.
             Row(
                 modifier =
-                    Modifier.fillMaxHeight().dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.thenIf(spec.useColumnAlignedSliders) { Modifier.weight(1f) }
+                        .fillMaxHeight()
+                        .dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
+                horizontalArrangement =
+                    Arrangement.spacedBy(if (spec.useColumnAlignedSliders) 12.dp else 10.dp),
             ) {
                 if (showBrightness) {
-                    val brightMod = Modifier.width(effectiveSliderWidth).fillMaxHeight()
+                    val brightMod =
+                        if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
+                        else Modifier.width(effectiveSliderWidth).fillMaxHeight()
                     if (useSharedElements) {
                         Element(Elements.BrightnessSlider, brightMod) {
                             ZeroOneVerticalBrightnessSlider(
@@ -299,7 +308,9 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     }
                 }
 
-                val volMod = Modifier.width(effectiveSliderWidth).fillMaxHeight()
+                val volMod =
+                    if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
+                    else Modifier.width(effectiveSliderWidth).fillMaxHeight()
                 if (useSharedElements) {
                     Element(Elements.VolumeSlider, volMod) {
                         ZeroOneVerticalVolumeSlider(
@@ -422,6 +433,7 @@ private fun ZeroOneHeroConnectivityPill(
     spec: ZeroOneCcStyleSpec,
     detailsViewModel: DetailsViewModel?,
     modifier: Modifier = Modifier,
+    heroIndex: Int = -1,
 ) {
     LocalConfiguration.current
     val resources = LocalResources.current
@@ -463,9 +475,15 @@ private fun ZeroOneHeroConnectivityPill(
             tween(180),
             label = "HeroPillDiscBg",
         )
+    val activeHeroIconColor =
+        if (spec.useSemanticHyperOsAccents) {
+            resolveHyperOsSemanticAccent(tile.spec.spec, heroIndex = heroIndex, fallback = spec.heroIconActiveTint)
+        } else {
+            spec.heroIconActiveTint
+        }
     val iconTint by
         animateColorAsState(
-            if (isActive) spec.heroIconActiveTint else spec.heroIconInactiveTint,
+            if (isActive) activeHeroIconColor else spec.heroIconInactiveTint,
             tween(180),
             label = "HeroPillIconTint",
         )
@@ -1581,10 +1599,16 @@ private fun ZeroOneControlCenterTile(
             isInactive -> spec.tileInactiveBorder
             else -> null
         }
+    val resolvedActiveTileIcon =
+        if (spec.useSemanticHyperOsAccents) {
+            resolveHyperOsSemanticAccent(tile.spec.spec, fallback = spec.tileActiveIcon)
+        } else {
+            spec.tileActiveIcon
+        }
     val iconTint by
         animateColorAsState(
             when {
-                isActive -> spec.tileActiveIcon
+                isActive -> resolvedActiveTileIcon
                 isInactive -> spec.tileInactiveIcon
                 else -> spec.tileUnavailableIcon
             },
@@ -1745,13 +1769,17 @@ private fun ZeroOneControlCenterFooter(
     val editLabel = stringResource(R.string.qs_edit_edit_tab)
     val editShape = RoundedCornerShape(spec.footerEditCorner)
 
+    val centerEdit = spec.centerEditFooter && pageCount <= 1
+
     Row(
         modifier = modifier.defaultMinSize(minHeight = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = if (centerEdit) Arrangement.Center else Arrangement.SpaceBetween,
     ) {
-        // Left spacer balances the centered page dots
-        Spacer(Modifier.weight(1f))
+        // Left spacer balances the centered page dots (omitted when HyperOS centers Edit pill)
+        if (!centerEdit) {
+            Spacer(Modifier.weight(1f))
+        }
 
         // Center: Animated capsule page dots pill
         if (pageCount > 1) {
@@ -1799,8 +1827,11 @@ private fun ZeroOneControlCenterFooter(
             }
         }
 
-        // Right: Clean text-only "Edit" / "Ubah" pill button (no icon) with generous 44dp hit target
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        // Right (or dead-center when preset uses HyperOS 3 centered Edit pill)
+        Box(
+            modifier = if (centerEdit) Modifier else Modifier.weight(1f),
+            contentAlignment = if (centerEdit) Alignment.Center else Alignment.CenterEnd,
+        ) {
             if (showEditButton) {
                 Box(
                     modifier =
@@ -1815,7 +1846,7 @@ private fun ZeroOneControlCenterFooter(
                                 contentDescription = editLabel
                                 role = Role.Button
                             },
-                    contentAlignment = Alignment.CenterEnd,
+                    contentAlignment = if (centerEdit) Alignment.Center else Alignment.CenterEnd,
                 ) {
                     Box(
                         modifier =

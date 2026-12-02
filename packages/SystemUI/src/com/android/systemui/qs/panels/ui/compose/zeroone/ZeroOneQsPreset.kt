@@ -175,7 +175,34 @@ data class ZeroOneCcStyleSpec(
     val cardAmbientShadowColor: Color = Color.Black,
     val activeTileShadowColor: Color = Color.Transparent,
     val footerEditCorner: Dp = 99.dp,
+    // Authentic HyperOS 3 Control Center layout & semantic accent extensions
+    val useColumnAlignedSliders: Boolean = false,
+    val useSemanticHyperOsAccents: Boolean = false,
+    val centerEditFooter: Boolean = false,
 )
+
+/**
+ * Resolves authentic POCO F7 HyperOS 3.0.303.0 (MIUISystemUIPlugin) semantic active icon colors
+ * so active white hero cards and circular tiles match stock HyperOS 3 Control Center.
+ */
+internal fun resolveHyperOsSemanticAccent(
+    tileSpec: String,
+    heroIndex: Int = -1,
+    fallback: Color = Color(0xFF3482FF),
+): Color {
+    val s = tileSpec.lowercase()
+    return when {
+        "cell" in s || "mobile" in s || "data" in s || (heroIndex == 1 && "wifi" !in s) ->
+            Color(0xFF1DCD3A) // qs_miui_cellular_icon_enabled_color
+        "dnd" in s ->
+            Color(0xFF7767F9) // vp_o3_dnd_on
+        "mute" in s || "silent" in s || "ringer" in s || "sound" in s || "alarm" in s || "record" in s ->
+            Color(0xFFFF4F3F) // vp_o3_silent_on
+        "flashlight" in s || "torch" in s || "battery" in s || "saver" in s || "night" in s || "bright" in s ->
+            Color(0xFFFF9F05) // brightness_window_brightness_icon_color
+        else -> fallback // #FF3482FF (vp_o3_volume_icon_normal / Wi-Fi / BT / Location / Rotation)
+    }
+}
 
 /** Resolves the complete visual tokens for [preset], adapting cleanly to dark and light themes. */
 @Composable
@@ -367,78 +394,78 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
         }
 
         ZeroOneQsPreset.HYPER_OS -> {
-            // HyperOS 3: Clean Xiaomi rounded-rect (22dp) top cards (crisp white active with vivid
-            // accent icon & dark bold text), 22dp vertical pure-white sliders, icon-only circular grid.
-            val inactiveCard = if (isDark) Color(0xFF202226).copy(alpha = 0.72f) else Color(0xFFE7EBF0).copy(alpha = 0.82f)
-            val activeCard = Color.White.copy(alpha = 0.96f)
-            val subtleRim = if (isDark) {
-                null
-            } else {
-                ZeroOneBorderSpec(
-                    width = 0.8.dp,
-                    brush = SolidColor(Color.White.copy(alpha = 0.70f)),
-                )
-            }
-            val hyperAccent = lerp(scheme.primary, iOSBlue, 0.35f)
+            // Authentic HyperOS 3.0.303.0 (extracted directly from POCO F7 MIUISystemUIPlugin):
+            // Translucent smoky frosted dark cards/tiles (zero borders, rich wallpaper bleed),
+            // pure crisp white active surfaces (#F7FFFFFF) with semantic per-tile icon accents
+            // (Blue #3482FF, Cellular Green #1DCD3A, Mute Red #FF4F3F, DND Violet #7767F9,
+            // Sun Amber #FF9F05), strict 2+1+1 column-aligned Media + wide 24dp sliders,
+            // 68dp icon-only circular grid, and centered compact "Edit" pill.
+            val smokedGlass = Color.Black.copy(alpha = 0.28f)
+            val activeWhite = Color(0xFFF7FFFFFF)
+            val hyperBlue = Color(0xFF3482FF)
+            val hyperSunAmber = Color(0xFFFF9F05)
             ZeroOneCcStyleSpec(
                 preset = preset,
-                heroPillCorner = 22.dp,
-                mediaCorner = 22.dp,
-                sliderCorner = 22.dp,
-                sliderWidth = 54.dp,
+                heroPillCorner = 24.dp,
+                mediaCorner = 24.dp,
+                sliderCorner = 24.dp,
+                sliderWidth = 64.dp,
                 tileShape = CircleShape,
-                tileSize = 66.dp,
-                bentoHeight = 172.dp,
+                tileSize = 68.dp,
+                bentoHeight = 168.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
                 heroUsesIconDisc = false,
-                heroActiveBg = activeCard,
+                heroActiveBg = activeWhite,
                 heroActiveBrush = null,
-                heroInactiveBg = inactiveCard,
+                heroInactiveBg = smokedGlass,
                 heroInactiveBrush = null,
                 heroActiveBorder = null,
-                heroInactiveBorder = subtleRim,
-                heroIconDiscActiveBg = hyperAccent.copy(alpha = 0.14f),
+                heroInactiveBorder = null,
+                heroIconDiscActiveBg = Color.Transparent,
                 heroIconDiscInactiveBg = Color.Transparent,
-                heroIconActiveTint = hyperAccent,
-                heroIconInactiveTint = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF22252A),
-                heroTitleActive = Color(0xFF141619),
-                heroTitleInactive = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF1E2126),
-                heroSubtitleActive = Color(0xFF535860),
-                heroSubtitleInactive = if (isDark) Color.White.copy(alpha = 0.56f) else Color(0xFF646970),
-                mediaCardBg = inactiveCard,
+                heroIconActiveTint = hyperBlue,
+                heroIconInactiveTint = Color.White.copy(alpha = 0.56f),
+                heroTitleActive = Color(0xFF000000),
+                heroTitleInactive = Color.White.copy(alpha = 0.62f),
+                heroSubtitleActive = Color(0x66000000),
+                heroSubtitleInactive = Color.White.copy(alpha = 0.44f),
+                mediaCardBg = smokedGlass,
                 mediaCardBrush = null,
-                mediaCardBorder = subtleRim,
-                mediaContentPrimary = if (isDark) Color.White else Color(0xFF16181C),
-                mediaContentSecondary = if (isDark) Color.White.copy(alpha = 0.64f) else Color(0xFF5A5F66),
-                mediaAccentTint = hyperAccent,
-                sliderTrackBg = inactiveCard,
+                mediaCardBorder = null,
+                mediaContentPrimary = Color.White,
+                mediaContentSecondary = Color(0x80FFFFFF),
+                mediaAccentTint = hyperBlue,
+                sliderTrackBg = smokedGlass,
                 sliderTrackBrush = null,
-                sliderFillBg = Color.White,
+                sliderFillBg = activeWhite,
                 sliderFillBrush = null,
-                sliderBorder = subtleRim,
-                brightnessIconOnFill = sunAmber,
-                brightnessIconOnTrack = if (isDark) Color.White.copy(alpha = 0.82f) else Color(0xFF3E4248),
-                volumeIconOnFill = hyperAccent,
-                volumeIconOnTrack = if (isDark) Color.White.copy(alpha = 0.82f) else Color(0xFF3E4248),
+                sliderBorder = null,
+                brightnessIconOnFill = hyperSunAmber,
+                brightnessIconOnTrack = hyperSunAmber,
+                volumeIconOnFill = hyperBlue,
+                volumeIconOnTrack = hyperBlue,
                 sliderIconBadgeBg = null,
-                tileActiveBg = activeCard,
+                tileActiveBg = activeWhite,
                 tileActiveBrush = null,
-                tileInactiveBg = inactiveCard,
+                tileInactiveBg = smokedGlass,
                 tileInactiveBrush = null,
-                tileUnavailableBg = inactiveCard.copy(alpha = 0.62f),
-                tileActiveIcon = hyperAccent,
-                tileInactiveIcon = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF1E2126),
-                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.48f) else Color.Black.copy(alpha = 0.40f),
+                tileUnavailableBg = Color.Black.copy(alpha = 0.18f),
+                tileActiveIcon = hyperBlue,
+                tileInactiveIcon = Color.White,
+                tileUnavailableIcon = Color.White.copy(alpha = 0.40f),
                 tileActiveBorder = null,
-                tileInactiveBorder = subtleRim,
-                tileLabelColor = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2126),
-                footerPillBg = inactiveCard,
-                footerPillBorder = subtleRim,
+                tileInactiveBorder = null,
+                tileLabelColor = Color.White.copy(alpha = 0.88f),
+                footerPillBg = smokedGlass,
+                footerPillBorder = null,
                 footerDotActive = Color.White,
                 footerDotInactive = Color.White.copy(alpha = 0.34f),
-                footerIconTint = if (isDark) Color.White.copy(alpha = 0.92f) else Color(0xFF1C1E22),
+                footerIconTint = Color.White.copy(alpha = 0.92f),
+                useColumnAlignedSliders = true,
+                useSemanticHyperOsAccents = true,
+                centerEditFooter = true,
             )
         }
 
