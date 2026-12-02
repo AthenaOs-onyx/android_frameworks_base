@@ -28,14 +28,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -178,23 +181,15 @@ constructor(
         val view =
             ComposeView(context).apply {
                 setContent { PlatformTheme { OverlayContent(viewModel, statusBarTop, hasCutout) } }
-                // Outside taps on the expanded island are handled in Compose. While a transient
-                // notification alert is open, FLAG_WATCH_OUTSIDE_TOUCH delivers ACTION_OUTSIDE
-                // without consuming the touch underneath so tapping anywhere in the active app
-                // smoothly dismisses the alert back to the island pill (Apple Dynamic Island UX).
+                // Outside taps on the expanded island are handled in Compose. Do NOT dismiss
+                // transient notification alerts on outside touches (e.g. typing on the keyboard
+                // or scrolling the active app); they dismiss via timeout, swipe, or tap.
                 setOnTouchListener { _, event ->
-                    when {
-                        event.actionMasked == MotionEvent.ACTION_DOWN && replyCaptureActive -> {
-                            viewModel.interactor.onOverlayTouchOutsideCard()
-                            true
-                        }
-                        event.actionMasked == MotionEvent.ACTION_OUTSIDE &&
-                            !replyCaptureActive &&
-                            !viewModel.isExpanded.value -> {
-                            viewModel.interactor.dismissNotificationAlertIfNonCall()
-                            false
-                        }
-                        else -> false
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN && replyCaptureActive) {
+                        viewModel.interactor.onOverlayTouchOutsideCard()
+                        true
+                    } else {
+                        false
                     }
                 }
                 setOnApplyWindowInsetsListener { v, insets ->
@@ -220,7 +215,6 @@ constructor(
         // Not focusable until a reply field asks. Expanding must not take the
         // foreground app's window focus or its IME session.
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR or
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -320,17 +314,35 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
     val isLargeScreen = Utilities.isLargeScreen(LocalContext.current)
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    val view = LocalView.current
     val largeScreenExtra = if (isLargeScreen) 4.dp else 0.dp
     val cutoutBottomPx =
-        LocalView.current.rootWindowInsets?.displayCutout?.boundingRectTop?.bottom ?: 0
-    val safeTopPx = maxOf(cutoutBottomPx, statusBarHeightPx)
-    // Position cleanly below the top camera cutout / status bar in portrait so the punch-hole
-    // camera never obscures the title row, and give comfortable breathing room in landscape.
-    val topPad = when {
-        isLandscape -> 16.dp + largeScreenExtra
-        hasCutout -> with(density) { safeTopPx.toDp() } + 6.dp + largeScreenExtra
-        else -> with(density) { statusBarHeightPx.toDp() } + 6.dp + largeScreenExtra
+        view.rootWindowInsets?.displayCutout?.boundingRectTop?.bottom ?: 0
+    val windowLocation = remember { IntArray(2) }
+    // WindowManager already insets TYPE_STATUS_BAR_SUB_PANEL below the visible status bar;
+    // subtract the window's actual screen Y so portrait alerts sit right below the status bar
+    // and camera cutout without double-applying statusBarHeightPx, while still clearing the
+    // punch-hole camera in fullscreen/immersive apps where windowTopOnScreenPx == 0.
+    var windowTopOnScreenPx by remember(isLandscape, statusBarHeightPx) {
+        mutableIntStateOf(if (isLandscape) 0 else statusBarHeightPx)
     }
+    val desiredTopPx =
+        if (isLandscape) {
+            with(density) { (16.dp + largeScreenExtra).roundToPx() }
+        } else {
+            maxOf(cutoutBottomPx, statusBarHeightPx) +
+                with(density) { (6.dp + largeScreenExtra).roundToPx() }
+        }
+    val minGapPx = with(density) { (4.dp + largeScreenExtra).roundToPx() }
+    val topPad =
+        with(density) { (desiredTopPx - windowTopOnScreenPx).coerceAtLeast(minGapPx).toDp() }
+    val trackWindowTopModifier =
+        Modifier.onGloballyPositioned {
+            view.getLocationOnScreen(windowLocation)
+            if (windowTopOnScreenPx != windowLocation[1]) {
+                windowTopOnScreenPx = windowLocation[1]
+            }
+        }
     val chipState by viewModel.chipState.collectAsStateWithLifecycle()
     val isExpanded by viewModel.isExpanded.collectAsStateWithLifecycle()
     val uiState by viewModel.interactor.uiState.collectAsStateWithLifecycle()
@@ -386,6 +398,7 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(trackWindowTopModifier)
                 .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -451,6 +464,7 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(trackWindowTopModifier)
                 .padding(top = topPad),
             contentAlignment = Alignment.TopCenter,
         ) {
