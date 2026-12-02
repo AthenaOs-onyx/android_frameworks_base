@@ -10,7 +10,9 @@ package com.android.systemui.qs.panels.ui.compose.zeroone
 import android.app.ActivityOptions
 import android.app.BroadcastOptions
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
@@ -24,6 +26,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -112,6 +115,7 @@ import com.android.systemui.common.shared.model.Icon as SysUiIcon
 import com.android.systemui.common.shared.model.asImageBitmap
 import com.android.systemui.common.ui.compose.Icon as SysUiComposeIcon
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.controls.ui.ControlsActivity
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.media.controls.ui.view.MediaHost
 import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
@@ -329,6 +333,19 @@ fun ContentScope.ZeroOneControlCenterLayout(
                     )
                 }
             }
+        }
+
+        // 2.5. Authentic HyperOS 3 Smart Hub / Connected Devices Strip
+        if (spec.showHyperOsSmartHub) {
+            ZeroOneHyperOsSmartHubStrip(
+                spec = spec,
+                allTiles = allTiles,
+                detailsViewModel = detailsViewModel,
+                onMediaOutputClick = onVolumeSettingsClicked,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .dualShadePart(rank = 1.8f, key = "zo_cc_hyper_smart_hub"),
+            )
         }
 
         // 3. Paginated 4-Column Control Center Tile Grid
@@ -560,21 +577,30 @@ private fun ZeroOneHeroConnectivityPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Left icon / toggle disc (morphs circle -> squircle when preset requests it)
+            // Left icon / toggle disc (morphs circle -> squircle when preset requests it).
+            // In HyperOS 3 mode, tapping the left icon zone toggles ON/OFF directly while tapping
+            // the right label/status zone opens the in-shade network/device panel.
             val iconBadgeShape = RoundedCornerShape(heroIconCorner)
+            val useHyperSplitTap = spec.useSemanticHyperOsAccents && isClickable
             val iconModifier =
-                if (spec.heroUsesIconDisc || isDualTarget) {
+                if (spec.heroUsesIconDisc || isDualTarget || useHyperSplitTap) {
                     Modifier.size(44.dp)
                         .clip(iconBadgeShape)
                         .background(discBg)
-                        .thenIf(isDualTarget) {
+                        .thenIf(isDualTarget || useHyperSplitTap) {
                             Modifier.combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
                                 onClick = {
                                     view.performHapticFeedback(
                                         if (isActive) HapticFeedbackConstants.TOGGLE_OFF
                                         else HapticFeedbackConstants.TOGGLE_ON
                                     )
-                                    tile.toggleClick()
+                                    if (isDualTarget) {
+                                        tile.toggleClick()
+                                    } else {
+                                        tile.mainClick(exp)
+                                    }
                                 },
                                 onLongClick = onLongClick,
                             )
@@ -587,7 +613,7 @@ private fun ZeroOneHeroConnectivityPill(
                 SmallTileContent(
                     iconProvider = { resolveTileIcon(icon) },
                     color = iconTint,
-                    size = { 21.dp },
+                    size = { if (spec.useSemanticHyperOsAccents) 24.dp else 21.dp },
                 )
             }
 
@@ -1580,6 +1606,22 @@ private fun ZeroOneControlCenterTile(
     val isClickable = uiState.handlesMainClick
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Authentic HyperOS 3 elastic micro-pop when toggling circular tiles
+    val hyperPopScale = remember { Animatable(1f) }
+    var lastActiveState by remember { mutableIntStateOf(uiState.visualState) }
+    LaunchedEffect(uiState.visualState, spec.useSemanticHyperOsAccents) {
+        if (spec.useSemanticHyperOsAccents && uiState.visualState != lastActiveState) {
+            lastActiveState = uiState.visualState
+            hyperPopScale.snapTo(0.90f)
+            hyperPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.48f, stiffness = 520f),
+            )
+        } else {
+            lastActiveState = uiState.visualState
+        }
+    }
+
     val targetBg =
         when {
             isActive -> spec.tileActiveBg
@@ -1652,6 +1694,12 @@ private fun ZeroOneControlCenterTile(
             controller = expandableController,
             modifier =
                 Modifier.size(tileSize)
+                    .thenIf(spec.useSemanticHyperOsAccents) {
+                        Modifier.graphicsLayer {
+                            scaleX = hyperPopScale.value
+                            scaleY = hyperPopScale.value
+                        }
+                    }
                     .thenIf(spec.cardShadowElevation > 0.dp) {
                         Modifier.shadow(
                             elevation = spec.cardShadowElevation,
@@ -1886,6 +1934,234 @@ private fun ZeroOneControlCenterFooter(
                 }
             }
         }
+    }
+}
+
+/**
+ * Authentic HyperOS 3 Smart Hub / Connected Devices quick strip positioned between the Bento row
+ * and the 4-column tile grid. Every slot is wired to real live Android system controls:
+ * 1. Audio Output / Active Bluetooth audio device (live AudioManager check -> Output Switcher)
+ * 2. Smart Home / Device Controls (live `controls` tile or native SystemUI ControlsActivity)
+ * 3. Screen Cast / Wireless Display (live `cast` tile or Settings.ACTION_CAST_SETTINGS)
+ * 4. More Connected Devices `•••` (live `bt` tile detail dialog or Bluetooth Settings)
+ */
+@Composable
+private fun ZeroOneHyperOsSmartHubStrip(
+    spec: ZeroOneCcStyleSpec,
+    allTiles: List<TileViewModel>,
+    detailsViewModel: DetailsViewModel?,
+    onMediaOutputClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+
+    val btAudioConnected = remember(audioManager, allTiles) {
+        runCatching {
+            audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.any { dev ->
+                dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+            } == true
+        }.getOrDefault(false)
+    }
+
+    val controlsTile = remember(allTiles) {
+        allTiles.firstOrNull { it.spec.spec.equals("controls", ignoreCase = true) }
+    }
+    val castTile = remember(allTiles) {
+        allTiles.firstOrNull { it.spec.spec.equals("cast", ignoreCase = true) }
+    }
+    val btTile = remember(allTiles) {
+        allTiles.firstOrNull { it.spec.spec.equals("bt", ignoreCase = true) }
+    }
+
+    val stripShape = RoundedCornerShape(spec.heroPillCorner)
+    val slotBg = Color.White.copy(alpha = 0.08f)
+    val slotActiveBg = Color(0xFFF7FFFFFF)
+    val hyperBlue = Color(0xFF3482FF)
+
+    Row(
+        modifier =
+            modifier
+                .height(68.dp)
+                .dualShadeControlGesture()
+                .clip(stripShape)
+                .background(spec.mediaCardBg, stripShape)
+                .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 1. Live Audio Output / Bluetooth Headset
+        HyperOsSmartHubButton(
+            active = btAudioConnected,
+            slotBg = slotBg,
+            slotActiveBg = slotActiveBg,
+            contentDescription = "Audio output",
+            onClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                onMediaOutputClick()
+            },
+        ) {
+            Icon(
+                painter =
+                    painterResource(
+                        if (btAudioConnected) R.drawable.ic_bluetooth_connected
+                        else R.drawable.ic_media_home_devices
+                    ),
+                contentDescription = null,
+                tint = if (btAudioConnected) hyperBlue else Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+
+        // 2. Smart Home / Device Controls
+        val controlsExp = rememberExpandableController(color = { slotBg }, shape = CircleShape)
+        Expandable(
+            controller = controlsExp,
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(slotBg),
+            useModifierBasedImplementation = true,
+        ) { exp ->
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().clickable {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        val opened =
+                            controlsTile != null &&
+                                QsDetailedView.isEnabled &&
+                                detailsViewModel?.onTileClicked(controlsTile.spec) == true
+                        if (!opened) {
+                            if (controlsTile != null) {
+                                controlsTile.mainClick(exp)
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(context, ControlsActivity::class.java)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.controls_icon),
+                    contentDescription = "Device controls",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        // 3. Cast / Wireless Display
+        val castExp = rememberExpandableController(color = { slotBg }, shape = CircleShape)
+        Expandable(
+            controller = castExp,
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(slotBg),
+            useModifierBasedImplementation = true,
+        ) { exp ->
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().clickable {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        val opened =
+                            castTile != null &&
+                                QsDetailedView.isEnabled &&
+                                detailsViewModel?.onTileClicked(castTile.spec) == true
+                        if (!opened) {
+                            if (castTile != null) {
+                                castTile.mainClick(exp)
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_CAST_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_cast_connected),
+                    contentDescription = "Cast",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        // 4. More Connected Devices (•••)
+        val moreExp = rememberExpandableController(color = { slotBg }, shape = CircleShape)
+        Expandable(
+            controller = moreExp,
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(slotBg),
+            useModifierBasedImplementation = true,
+        ) { exp ->
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().clickable {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        val opened =
+                            btTile != null &&
+                                QsDetailedView.isEnabled &&
+                                detailsViewModel?.onTileClicked(btTile.spec) == true
+                        if (!opened) {
+                            if (btTile != null) {
+                                btTile.mainClick(exp)
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier.size(4.5.dp).clip(CircleShape).background(Color.White)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HyperOsSmartHubButton(
+    active: Boolean,
+    slotBg: Color,
+    slotActiveBg: Color,
+    contentDescription: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier.size(48.dp)
+                .clip(CircleShape)
+                .background(if (active) slotActiveBg else slotBg)
+                .clickable(onClick = onClick)
+                .semantics {
+                    this.contentDescription = contentDescription
+                    role = Role.Button
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 

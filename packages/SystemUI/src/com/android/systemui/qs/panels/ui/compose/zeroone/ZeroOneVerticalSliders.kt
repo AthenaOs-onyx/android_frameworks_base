@@ -250,7 +250,14 @@ fun ZeroOneVerticalBrightnessSlider(
                 viewModel.onIconClick()
             }
         },
-        onLongPress = null,
+        onLongPress = {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        },
     )
 }
 
@@ -522,6 +529,14 @@ private fun ZeroOneVerticalCapsuleSlider(
     val latestOnLongPress by rememberUpdatedState(onLongPress)
     val latestFraction by rememberUpdatedState(fraction)
 
+    var overscrollNorm by remember { mutableFloatStateOf(0f) }
+    val animatedOverscroll by animateFloatAsState(
+        targetValue = overscrollNorm,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 420f),
+        label = "ZeroOneSliderOverscroll",
+    )
+    val overscrollTranslationPx = with(density) { (animatedOverscroll * 5.dp.toPx()) }
+
     val scaleXAnim by animateFloatAsState(
         targetValue = if (isDragging) 1.035f else 1f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
@@ -533,7 +548,10 @@ private fun ZeroOneVerticalCapsuleSlider(
         label = "ZeroOneSliderScaleY",
     )
     val grabBarAlpha by animateFloatAsState(
-        targetValue = if (fraction > 0.16f) (if (isDragging) 0.42f else 0.22f) else 0f,
+        targetValue =
+            if (spec.preset == ZeroOneQsPreset.HYPER_OS) 0f
+            else if (fraction > 0.16f) (if (isDragging) 0.42f else 0.22f)
+            else 0f,
         animationSpec = tween(160),
         label = "ZeroOneSliderGrabAlpha",
     )
@@ -547,8 +565,10 @@ private fun ZeroOneVerticalCapsuleSlider(
         modifier =
             modifier
                 .graphicsLayer {
-                    scaleX = scaleXAnim
-                    scaleY = scaleYAnim
+                    val stretch = abs(animatedOverscroll)
+                    scaleX = scaleXAnim - (stretch * 0.025f)
+                    scaleY = scaleYAnim + (stretch * 0.045f)
+                    translationY = -overscrollTranslationPx
                 }
                 .dualShadeControlGesture()
                 .clip(shape)
@@ -579,6 +599,7 @@ private fun ZeroOneVerticalCapsuleSlider(
                 }
                 .pointerInput(Unit) {
                     var currentDragFrac = 0f
+                    var rawDragFrac = 0f
                     detectVerticalDragGestures(
                         onDragStart = { startOffset ->
                             // Start smoothly from the current fill or finger position.
@@ -586,16 +607,31 @@ private fun ZeroOneVerticalCapsuleSlider(
                             currentDragFrac =
                                 if (abs(fingerFrac - latestFraction) > 0.15f) fingerFrac
                                 else latestFraction
+                            rawDragFrac = currentDragFrac
+                            overscrollNorm = 0f
                             latestOnDragStart(currentDragFrac)
                         },
                         onVerticalDrag = { change, dragAmount ->
                             change.consume()
                             val h = sizePx.height.toFloat().coerceAtLeast(1f)
-                            currentDragFrac = (currentDragFrac - dragAmount / h).coerceIn(0f, 1f)
+                            rawDragFrac -= dragAmount / h
+                            currentDragFrac = rawDragFrac.coerceIn(0f, 1f)
+                            overscrollNorm =
+                                when {
+                                    rawDragFrac > 1f -> ((rawDragFrac - 1f) * 2.2f).coerceIn(0f, 1f)
+                                    rawDragFrac < 0f -> (rawDragFrac * 2.2f).coerceIn(-1f, 0f)
+                                    else -> 0f
+                                }
                             latestOnDragFraction(currentDragFrac)
                         },
-                        onDragEnd = { latestOnDragEnd() },
-                        onDragCancel = { latestOnDragEnd() },
+                        onDragEnd = {
+                            overscrollNorm = 0f
+                            latestOnDragEnd()
+                        },
+                        onDragCancel = {
+                            overscrollNorm = 0f
+                            latestOnDragEnd()
+                        },
                     )
                 }
     ) {
@@ -724,11 +760,15 @@ private fun ZeroOneVerticalCapsuleSlider(
                         },
                 contentAlignment = Alignment.Center,
             ) {
+                val sunRotation =
+                    if (!isVolume && spec.preset == ZeroOneQsPreset.HYPER_OS) fraction * 180f else 0f
                 Icon(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(21.dp),
+                    modifier =
+                        Modifier.size(if (spec.preset == ZeroOneQsPreset.HYPER_OS) 23.dp else 21.dp)
+                            .graphicsLayer { rotationZ = sunRotation },
                 )
             }
             if (autoIndicatorActive) {

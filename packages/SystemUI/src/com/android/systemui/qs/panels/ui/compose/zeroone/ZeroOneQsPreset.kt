@@ -179,6 +179,7 @@ data class ZeroOneCcStyleSpec(
     val useColumnAlignedSliders: Boolean = false,
     val useSemanticHyperOsAccents: Boolean = false,
     val centerEditFooter: Boolean = false,
+    val showHyperOsSmartHub: Boolean = false,
 )
 
 /**
@@ -466,6 +467,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 useColumnAlignedSliders = true,
                 useSemanticHyperOsAccents = true,
                 centerEditFooter = true,
+                showHyperOsSmartHub = true,
             )
         }
 
