@@ -49,6 +49,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.android.packageinstaller.common.ApkDeleteHelper
 import com.android.packageinstaller.common.EventResultPersister
 import com.android.packageinstaller.common.EventResultPersister.OutOfIdsException
 import com.android.packageinstaller.common.InstallEventReceiver
@@ -153,6 +154,10 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
      */
     private var newPackageInfo: PackageInfo? = null
     private var wasUserConfirmationTriggeredByPia = false
+    private var sourceApkUri: Uri? = null
+    var deleteApkAfterInstall: Boolean = false
+    val canDeleteSourceApk: Boolean
+        get() = ApkDeleteHelper.canDeleteUri(sourceApkUri)
 
     /**
      * Extracts information from the incoming install intent, checks caller's permission to install
@@ -184,6 +189,10 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
         } else {
             sessionId = SessionInfo.INVALID_ID
         }
+        if (sourceApkUri == null && !isSessionInstall) {
+            sourceApkUri = intent.data?.takeIf { ContentResolver.SCHEME_CONTENT == it.scheme }
+        }
+
 
         stagedSessionId = intent.getIntExtra(EXTRA_STAGED_SESSION_ID, SessionInfo.INVALID_ID)
 
@@ -784,8 +793,11 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
         val (existingUpdateOwner, requestedUpdateOwner) =
             getUpdateOwners(newPackageInfo, userActionReason, isAppUpdating)
 
-        return InstallUserActionRequired(USER_ACTION_REASON_INSTALL_CONFIRMATION, appSnippet,
-            isAppUpdating, existingUpdateOwner, requestedUpdateOwner)
+        return InstallUserActionRequired(
+            USER_ACTION_REASON_INSTALL_CONFIRMATION, appSnippet,
+            isAppUpdating, existingUpdateOwner, requestedUpdateOwner,
+            canDeleteApk = canDeleteSourceApk,
+        )
     }
 
     /**
@@ -801,8 +813,11 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
         val (existingUpdateOwner, requestedUpdateOwner) =
             getUpdateOwners(newPackageInfo, userActionReason, isAppUpdating)
 
-        return InstallUserActionRequired(USER_ACTION_REASON_INSTALL_CONFIRMATION, appSnippet,
-            isAppUpdating, existingUpdateOwner, requestedUpdateOwner)
+        return InstallUserActionRequired(
+            USER_ACTION_REASON_INSTALL_CONFIRMATION, appSnippet,
+            isAppUpdating, existingUpdateOwner, requestedUpdateOwner,
+            canDeleteApk = canDeleteSourceApk,
+        )
     }
 
     private fun getUpdateOwners(
@@ -1221,6 +1236,10 @@ class InstallRepository(private val context: Context) : EventResultPersister.Eve
 
         if (statusCode == PackageInstaller.STATUS_SUCCESS) {
             extractedObbFiles = emptyList()
+            if (deleteApkAfterInstall && sourceApkUri != null) {
+                ApkDeleteHelper.deleteApkAsync(context, sourceApkUri)
+                sourceApkUri = null
+            }
             val resultIntent = if (shouldReturnResult) {
                 Intent().putExtra(Intent.EXTRA_INSTALL_RESULT, PackageManager.INSTALL_SUCCEEDED)
             } else {
