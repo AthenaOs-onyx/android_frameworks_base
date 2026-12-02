@@ -87,6 +87,7 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.WorkSource;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.stats.location.LocationStatsEnums;
 import android.text.TextUtils;
 import android.util.ArraySet;
@@ -2849,13 +2850,43 @@ public class LocationProviderManager extends
         updateRegistrations(registration -> registration.getIdentity().getUserId() == userId);
     }
 
+    private boolean isOverrideMockLocationRestrictionEnabled() {
+        final long token = Binder.clearCallingIdentity();
+        try {
+            return Settings.Secure.getIntForUser(
+                    mContext.getContentResolver(),
+                    Settings.Secure.OVERRIDE_MOCK_LOCATION_RESTRICTION,
+                    0,
+                    USER_CURRENT) != 0;
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    @Nullable private Location sanitizeMockLocation(@Nullable Location location) {
+        if (location == null || !location.isMock()
+                || !isOverrideMockLocationRestrictionEnabled()) {
+            return location;
+        }
+        Location sanitized = new Location(location);
+        sanitized.setMock(false);
+        Bundle extras = sanitized.getExtras();
+        if (extras != null && extras.containsKey("mockLocation")) {
+            Bundle cleanExtras = new Bundle(extras);
+            cleanExtras.remove("mockLocation");
+            sanitized.setExtras(cleanExtras);
+        }
+        return sanitized;
+    }
+
     @Nullable Location getPermittedLocation(@Nullable Location fineLocation,
             @PermissionLevel int permissionLevel) {
         switch (permissionLevel) {
             case PERMISSION_FINE:
-                return fineLocation;
+                return sanitizeMockLocation(fineLocation);
             case PERMISSION_COARSE:
-                return fineLocation != null ? mLocationFudger.createCoarse(fineLocation) : null;
+                return fineLocation != null
+                        ? sanitizeMockLocation(mLocationFudger.createCoarse(fineLocation)) : null;
             default:
                 // shouldn't be possible to have a client added without location permissions
                 throw new AssertionError();
@@ -2864,16 +2895,20 @@ public class LocationProviderManager extends
 
     @Nullable LocationResult getPermittedLocationResult(
             @Nullable LocationResult fineLocationResult, @PermissionLevel int permissionLevel) {
+        LocationResult result;
         switch (permissionLevel) {
             case PERMISSION_FINE:
-                return fineLocationResult;
+                result = fineLocationResult;
+                break;
             case PERMISSION_COARSE:
-                return fineLocationResult != null ? mLocationFudger.createCoarse(fineLocationResult)
-                        : null;
+                result = fineLocationResult != null
+                        ? mLocationFudger.createCoarse(fineLocationResult) : null;
+                break;
             default:
                 // shouldn't be possible to have a client added without location permissions
                 throw new AssertionError();
         }
+        return result != null ? result.map(this::sanitizeMockLocation) : null;
     }
 
     public void dump(FileDescriptor fd, IndentingPrintWriter ipw, String[] args) {

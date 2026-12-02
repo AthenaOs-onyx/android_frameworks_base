@@ -14947,6 +14947,14 @@ public final class Settings {
         public static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
 
         /**
+         * Control whether mock locations are reported as real locations to apps.
+         * @hide
+         */
+        @Readable
+        public static final String OVERRIDE_MOCK_LOCATION_RESTRICTION =
+                "override_mock_location_restriction";
+
+        /**
          * Whether to pulse ambient on new music tracks
          * @hide
          */
