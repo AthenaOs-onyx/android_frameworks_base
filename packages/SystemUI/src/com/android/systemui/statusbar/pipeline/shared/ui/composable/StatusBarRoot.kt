@@ -414,6 +414,9 @@ fun StatusBarRoot(
                 onViewCreated(phoneStatusBarView)
                 phoneStatusBarView
             },
+            update = { phoneStatusBarView ->
+                phoneStatusBarView.setDynamicIslandBounds(statusBarViewModel.dynamicIslandBounds)
+            },
             modifier =
                 modifier
                     .thenIf(StatusBarEventForwardingModernization.isEnabled) {

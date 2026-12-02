@@ -87,8 +87,34 @@ public class PhoneStatusBarView extends FrameLayout {
      */
     private int mCutoutSideNudge = 0;
 
+    /** Window-coordinate bounds of the centered Dynamic Island pill (empty when hidden). */
+    private final Rect mDynamicIslandBounds = new Rect();
+    private final int[] mContentsLocation = new int[2];
+
     public PhoneStatusBarView(Context context, AttributeSet attrs) {
         super(context, attrs);
+    }
+
+    /**
+     * Reserves center space matching the active Dynamic Island pill so start-side notification
+     * icons overflow cleanly into the dot and end-side system icons never collide with the pill.
+     */
+    public void setDynamicIslandBounds(@Nullable Rect bounds) {
+        final int left = bounds != null ? bounds.left : 0;
+        final int top = bounds != null ? bounds.top : 0;
+        final int right = bounds != null ? bounds.right : 0;
+        final int bottom = bounds != null ? bounds.bottom : 0;
+        if (mDynamicIslandBounds.left == left
+                && mDynamicIslandBounds.top == top
+                && mDynamicIslandBounds.right == right
+                && mDynamicIslandBounds.bottom == bottom) {
+            return;
+        }
+        mDynamicIslandBounds.set(left, top, right, bottom);
+        updateCutoutLocation();
+        if (mCutoutSpace != null) {
+            mCutoutSpace.requestLayout();
+        }
     }
 
     void setLongPressGestureDetector(
@@ -383,7 +409,11 @@ public class PhoneStatusBarView extends FrameLayout {
             hasCornerCutout = true;
         }
 
-        if (mDisplayCutout == null || mDisplayCutout.isEmpty() || hasCornerCutout) {
+        boolean hasCenterCutout =
+                mDisplayCutout != null && !mDisplayCutout.isEmpty() && !hasCornerCutout;
+        boolean hasDynamicIsland = !mDynamicIslandBounds.isEmpty();
+
+        if (!hasCenterCutout && !hasDynamicIsland) {
             mCutoutSpace.setVisibility(View.GONE);
             return;
         }
@@ -391,12 +421,48 @@ public class PhoneStatusBarView extends FrameLayout {
         mCutoutSpace.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) mCutoutSpace.getLayoutParams();
 
-        Rect bounds = mDisplayCutout.getBoundingRectTop();
+        int cutoutWidth = 0;
+        int cutoutHeight = ViewGroup.LayoutParams.MATCH_PARENT;
+        if (hasCenterCutout) {
+            Rect bounds = mDisplayCutout.getBoundingRectTop();
+            bounds.left = bounds.left + mCutoutSideNudge;
+            bounds.right = bounds.right - mCutoutSideNudge;
+            cutoutWidth = Math.max(0, bounds.width());
+            cutoutHeight = bounds.height();
+        }
 
-        bounds.left = bounds.left + mCutoutSideNudge;
-        bounds.right = bounds.right - mCutoutSideNudge;
-        lp.width = bounds.width();
-        lp.height = bounds.height();
+        int islandWidth = 0;
+        if (hasDynamicIsland) {
+            final float density = getResources().getDisplayMetrics().density;
+            final int gapPx = Math.round(6f * density);
+            islandWidth = mDynamicIslandBounds.width() + 2 * gapPx;
+
+            if (mStatusBarContents != null && mStatusBarContents.getWidth() > 0) {
+                mStatusBarContents.getLocationInWindow(mContentsLocation);
+                final int contentsInnerLeft =
+                        mContentsLocation[0] + mStatusBarContents.getPaddingLeft();
+                final int contentsInnerRight =
+                        mContentsLocation[0] + mStatusBarContents.getWidth()
+                                - mStatusBarContents.getPaddingRight();
+                final int contentsInnerWidth = Math.max(0, contentsInnerRight - contentsInnerLeft);
+                if (contentsInnerWidth > 0) {
+                    final int centerX = (contentsInnerLeft + contentsInnerRight) / 2;
+                    final int leftHalfNeeded =
+                            Math.max(0, centerX - (mDynamicIslandBounds.left - gapPx));
+                    final int rightHalfNeeded =
+                            Math.max(0, (mDynamicIslandBounds.right + gapPx) - centerX);
+                    final int symmetricNeeded = 2 * Math.max(leftHalfNeeded, rightHalfNeeded);
+                    islandWidth = Math.max(islandWidth, symmetricNeeded);
+                    // Preserve enough room on each side for clock and battery/signal icons.
+                    final int minSidePx = Math.round(72f * density);
+                    final int maxCenterWidth = Math.max(cutoutWidth, contentsInnerWidth - 2 * minSidePx);
+                    islandWidth = Math.min(islandWidth, maxCenterWidth);
+                }
+            }
+        }
+
+        lp.width = Math.max(cutoutWidth, islandWidth);
+        lp.height = cutoutHeight;
     }
 
     private void updateSafeInsets() {
