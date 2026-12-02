@@ -23,12 +23,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.platform.ComposeView
 import com.android.app.tracing.coroutines.coroutineScopeTraced
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.lifecycle.repeatWhenAttached
@@ -36,6 +38,8 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.Events
 import com.android.systemui.volume.dialog.dagger.factory.VolumeDialogComponentFactory
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibilityInteractor
+import com.android.systemui.volume.dialog.ui.compose.ZEROONE_VOLUME_PANEL_STYLE_KEY
+import com.android.systemui.volume.dialog.ui.compose.ZeroOneVolumePanelStyle
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -57,6 +61,8 @@ constructor(
     }
 
     private var volumePanelOnLeft: Boolean = false
+    private var activeStyle: ZeroOneVolumePanelStyle = ZeroOneVolumePanelStyle.STOCK
+    private var customExpandedCentered: Boolean = false
 
     private val volumePanelOnLeftObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -80,6 +86,19 @@ constructor(
         val win = window ?: return
         val side = if (volumePanelOnLeft) Gravity.LEFT else Gravity.RIGHT
         val dialogView = win.decorView
+
+        if (activeStyle != ZeroOneVolumePanelStyle.STOCK) {
+            dialogView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+            win.setLayout(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            win.setGravity(
+                if (customExpandedCentered) Gravity.CENTER
+                else (side or Gravity.CENTER_VERTICAL)
+            )
+            return
+        }
 
         dialogView.layoutDirection =
             if (volumePanelOnLeft)
@@ -125,6 +144,46 @@ constructor(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumePanelOnLeft = LineageSettings.Secure.getIntForUser(
+            context.contentResolver,
+            LineageSettings.Secure.VOLUME_PANEL_ON_LEFT,
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
+        val styleId = Settings.Secure.getIntForUser(
+            context.contentResolver,
+            ZEROONE_VOLUME_PANEL_STYLE_KEY,
+            ZeroOneVolumePanelStyle.STOCK.id,
+            UserHandle.USER_CURRENT,
+        )
+        activeStyle = ZeroOneVolumePanelStyle.fromId(styleId)
+
+        if (activeStyle != ZeroOneVolumePanelStyle.STOCK) {
+            val composeView = ComposeView(context)
+            setContentView(composeView)
+            composeView.repeatWhenAttached {
+                coroutineScopeTraced("[Volume]zeroone_dialog") {
+                    val component = componentFactory.create(this)
+                    with(component.zeroOneVolumeDialogViewBinder()) {
+                        bind(
+                            dialog = this@VolumeDialog,
+                            root = composeView,
+                            style = activeStyle,
+                            isOnLeft = { volumePanelOnLeft },
+                            onExpandedChanged = { _, centered ->
+                                if (customExpandedCentered != centered) {
+                                    customExpandedCentered = centered
+                                    applyLayoutAndGravity()
+                                }
+                            },
+                        )
+                    }
+                    awaitCancellation()
+                }
+            }
+            return
+        }
+
         if (isVolumeDialogVertical) {
             setContentView(R.layout.volume_dialog)
         } else {
