@@ -247,11 +247,13 @@ fun ContentScope.ZeroOneControlCenterLayout(
             // MediaHierarchyManager animates Notification Shade <-> QS media at a locked 120fps
             // with zero double-transform fighting or layout feedback jitter.
             val mediaSlotMod =
-                Modifier.weight(1f)
-                    .fillMaxHeight()
-                    .thenIf(!attachLegacyMediaHost) {
-                        Modifier.dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
-                    }
+                if (!attachLegacyMediaHost) {
+                    Modifier.weight(1f)
+                        .fillMaxHeight()
+                        .dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
+                } else {
+                    Modifier.weight(1f).fillMaxHeight()
+                }
             if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
                 Element(Media.Elements.MediaCarousel, mediaSlotMod) {
                     ZeroOneBentoMediaCard(
@@ -582,6 +584,7 @@ private fun ZeroOneHeroConnectivityPill(
             // the right label/status zone opens the in-shade network/device panel.
             val iconBadgeShape = RoundedCornerShape(heroIconCorner)
             val useHyperSplitTap = spec.useSemanticHyperOsAccents && isClickable
+            val iconInteractionSource = remember { MutableInteractionSource() }
             val iconModifier =
                 if (spec.heroUsesIconDisc || isDualTarget || useHyperSplitTap) {
                     Modifier.size(44.dp)
@@ -589,7 +592,7 @@ private fun ZeroOneHeroConnectivityPill(
                         .background(discBg)
                         .thenIf(isDualTarget || useHyperSplitTap) {
                             Modifier.combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = iconInteractionSource,
                                 indication = null,
                                 onClick = {
                                     view.performHapticFeedback(
