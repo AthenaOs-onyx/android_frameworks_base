@@ -10,7 +10,6 @@ import android.content.Context
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
 import android.view.View
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -19,7 +18,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,12 +77,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -120,6 +123,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -174,8 +178,8 @@ constructor(
         dialog: Dialog,
         root: ComposeView,
         style: ZeroOneVolumePanelStyle,
-        isOnLeft: () -> Boolean,
-        onExpandedChanged: (expanded: Boolean, centered: Boolean) -> Unit,
+        isOnLeftFlow: StateFlow<Boolean>,
+        onTouchableBoundsChanged: (left: Int, top: Int, right: Int, bottom: Int) -> Unit,
     ) {
         val visibleFlow = MutableStateFlow(false)
         val expandedFlow = MutableStateFlow(false)
@@ -200,6 +204,7 @@ constructor(
             PlatformTheme {
                 val visible by visibleFlow.collectAsStateWithLifecycle()
                 val expanded by expandedFlow.collectAsStateWithLifecycle()
+                val onLeft by isOnLeftFlow.collectAsStateWithLifecycle()
                 val dialogState by stateInteractor.volumeDialogState.collectAsStateWithLifecycle(
                     initialValue = VolumeDialogStateModel()
                 )
@@ -211,7 +216,6 @@ constructor(
                 val scope = rememberCoroutineScope()
 
                 LaunchedEffect(expanded) {
-                    onExpandedChanged(expanded, expanded && style.centerWhenExpanded)
                     visibilityInteractor.resetDismissTimeout()
                 }
 
@@ -249,7 +253,7 @@ constructor(
                     style = style,
                     visible = visible,
                     expanded = expanded,
-                    onLeft = isOnLeft(),
+                    onLeft = onLeft,
                     blurSupported = blurSupported,
                     dialogState = dialogState,
                     audioManager = audioManager,
@@ -267,6 +271,7 @@ constructor(
                     onOpenSettings = { settingsInteractor.onButtonClicked() },
                     onOpenAppVolume = { appVolumeInteractor.onButtonClicked() },
                     onUserTouch = { visibilityInteractor.resetDismissTimeout() },
+                    onTouchableBoundsChanged = onTouchableBoundsChanged,
                 )
             }
         }
@@ -293,6 +298,7 @@ private fun ZeroOneVolumeDialogContent(
     onOpenSettings: () -> Unit,
     onOpenAppVolume: () -> Unit,
     onUserTouch: () -> Unit,
+    onTouchableBoundsChanged: (left: Int, top: Int, right: Int, bottom: Int) -> Unit,
 ) {
     val activeStream = when {
         dialogState.activeStream != VolumeDialogStateModel.NO_ACTIVE_STREAM -> dialogState.activeStream
@@ -323,188 +329,251 @@ private fun ZeroOneVolumeDialogContent(
         baseOrder.map { buildStreamItem(it, dialogState, audioManager) }
     }
 
+    val sideAlignment = if (onLeft) Alignment.CenterStart else Alignment.CenterEnd
+    val expandedAlignment = if (style.centerWhenExpanded) Alignment.Center else sideAlignment
     val sidePaddingStart = if (onLeft) 14.dp else 12.dp
     val sidePaddingEnd = if (onLeft) 12.dp else 14.dp
+    val edgeOrigin = TransformOrigin(if (onLeft) 0f else 1f, 0.5f)
+    val centeredOrigin = TransformOrigin(if (onLeft) 0.22f else 0.78f, 0.5f)
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(150)) + scaleIn(
-            initialScale = 0.88f,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
-        ),
-        exit = fadeOut(tween(140)) + scaleOut(
-            targetScale = 0.90f,
-            animationSpec = tween(150),
-        ),
-    ) {
-        Box(
-            modifier = Modifier.padding(
-                start = if (expanded && style.centerWhenExpanded) 16.dp else sidePaddingStart,
-                end = if (expanded && style.centerWhenExpanded) 16.dp else sidePaddingEnd,
-                top = 12.dp,
-                bottom = 12.dp,
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedContent(
-                targetState = expanded,
-                transitionSpec = {
-                    (fadeIn(tween(160)) + scaleIn(
-                        initialScale = 0.92f,
-                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 440f),
-                    )) togetherWith (fadeOut(tween(120)) + scaleOut(
-                        targetScale = 0.94f,
-                        animationSpec = tween(120),
-                    ))
+    // Render collapsed pill and expanded panel as independent full-size GPU-animated layers inside
+    // a fixed MATCH_PARENT window. Neither view is ever width-squished by SizeTransform and
+    // expanding/collapsing triggers zero WindowManager relayouts during the animation.
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Layer 1: Collapsed side pill
+        AnimatedVisibility(
+            visible = visible && !expanded,
+            modifier = Modifier
+                .align(sideAlignment)
+                .padding(
+                    start = sidePaddingStart,
+                    end = sidePaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                )
+                .onGloballyPositioned { coords ->
+                    if (!expanded && coords.size.width > 0 && coords.size.height > 0) {
+                        val pos = coords.positionInWindow()
+                        onTouchableBoundsChanged(
+                            pos.x.roundToInt(),
+                            pos.y.roundToInt(),
+                            (pos.x + coords.size.width).roundToInt(),
+                            (pos.y + coords.size.height).roundToInt(),
+                        )
+                    }
                 },
-                label = "zeroone_vol_expand",
-            ) { isExpanded ->
-                when (style) {
-                    ZeroOneVolumePanelStyle.ONE_UI -> {
-                        if (isExpanded) {
-                            OneUiExpandedPanel(
-                                streams = expandedStreams,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                captionsVisible = captionsVisible,
-                                captionsEnabled = captionsEnabled,
-                                settingsVisible = settingsVisible,
-                                appVolumeVisible = appVolumeVisible,
-                                onCollapse = { onToggleExpand(false) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onToggleCaptions = onToggleCaptions,
-                                onOpenSettings = onOpenSettings,
-                                onOpenAppVolume = onOpenAppVolume,
-                                onUserTouch = onUserTouch,
-                            )
-                        } else {
-                            OneUiCollapsedPill(
-                                item = activeItem,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                onExpand = { onToggleExpand(true) },
-                                onSetVolume = onSetVolume,
-                                onIconTap = {
-                                    if (activeItem.isRing) onCycleRinger()
-                                    else onSetVolume(activeItem.stream, if (activeItem.level > activeItem.min) activeItem.min else (activeItem.max / 2).coerceAtLeast(1))
-                                },
-                                onUserTouch = onUserTouch,
-                            )
-                        }
-                    }
+            enter = fadeIn(tween(130)) +
+                slideInHorizontally(
+                    initialOffsetX = { if (onLeft) -it / 3 else it / 3 },
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
+                ) +
+                scaleIn(
+                    initialScale = 0.90f,
+                    transformOrigin = edgeOrigin,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
+                ),
+            exit = fadeOut(tween(90)) +
+                scaleOut(
+                    targetScale = 0.90f,
+                    transformOrigin = edgeOrigin,
+                    animationSpec = tween(105),
+                ),
+        ) {
+            when (style) {
+                ZeroOneVolumePanelStyle.ONE_UI -> OneUiCollapsedPill(
+                    item = activeItem,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    onExpand = { onToggleExpand(true) },
+                    onSetVolume = onSetVolume,
+                    onIconTap = {
+                        if (activeItem.isRing) onCycleRinger()
+                        else onSetVolume(
+                            activeItem.stream,
+                            if (activeItem.level > activeItem.min) activeItem.min
+                            else (activeItem.max / 2).coerceAtLeast(1),
+                        )
+                    },
+                    onUserTouch = onUserTouch,
+                )
 
-                    ZeroOneVolumePanelStyle.MY_UI -> {
-                        if (isExpanded) {
-                            MyUiExpandedPanel(
-                                streams = expandedStreams,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                captionsVisible = captionsVisible,
-                                captionsEnabled = captionsEnabled,
-                                settingsVisible = settingsVisible,
-                                onCollapse = { onToggleExpand(false) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onToggleCaptions = onToggleCaptions,
-                                onOpenSettings = onOpenSettings,
-                                onUserTouch = onUserTouch,
-                            )
-                        } else {
-                            MyUiCollapsedPill(
-                                item = activeItem,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                onExpand = { onToggleExpand(true) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onUserTouch = onUserTouch,
-                            )
-                        }
-                    }
+                ZeroOneVolumePanelStyle.MY_UI -> MyUiCollapsedPill(
+                    item = activeItem,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    onExpand = { onToggleExpand(true) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onUserTouch = onUserTouch,
+                )
 
-                    ZeroOneVolumePanelStyle.COLOR_OS -> {
-                        if (isExpanded) {
-                            ColorOsExpandedPanel(
-                                streams = expandedStreams,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                settingsVisible = settingsVisible,
-                                onCollapse = { onToggleExpand(false) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onOpenSettings = onOpenSettings,
-                                onUserTouch = onUserTouch,
-                            )
-                        } else {
-                            ColorOsCollapsedPill(
-                                item = activeItem,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                onExpand = { onToggleExpand(true) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onUserTouch = onUserTouch,
-                            )
-                        }
-                    }
+                ZeroOneVolumePanelStyle.COLOR_OS -> ColorOsCollapsedPill(
+                    item = activeItem,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    onExpand = { onToggleExpand(true) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onUserTouch = onUserTouch,
+                )
 
-                    ZeroOneVolumePanelStyle.HYPER_OS -> {
-                        if (isExpanded) {
-                            HyperOsExpandedPanel(
-                                streams = expandedStreams,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                captionsVisible = captionsVisible,
-                                captionsEnabled = captionsEnabled,
-                                settingsVisible = settingsVisible,
-                                onCollapse = { onToggleExpand(false) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onToggleCaptions = onToggleCaptions,
-                                onOpenSettings = onOpenSettings,
-                                onUserTouch = onUserTouch,
-                            )
-                        } else {
-                            HyperOsCollapsedPill(
-                                item = activeItem,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                onExpand = { onToggleExpand(true) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onUserTouch = onUserTouch,
-                            )
-                        }
-                    }
+                ZeroOneVolumePanelStyle.HYPER_OS -> HyperOsCollapsedPill(
+                    item = activeItem,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    onExpand = { onToggleExpand(true) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onUserTouch = onUserTouch,
+                )
 
-                    // EXPANDABLE (and defensive fallback)
-                    else -> {
-                        if (isExpanded) {
-                            ExpandableSidePanel(
-                                streams = expandedStreams,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                settingsVisible = settingsVisible,
-                                onCollapse = { onToggleExpand(false) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onOpenSettings = onOpenSettings,
-                                onUserTouch = onUserTouch,
-                            )
-                        } else {
-                            ExpandableCollapsedPill(
-                                item = activeItem,
-                                ringerMode = dialogState.ringerModeInternal,
-                                blurSupported = blurSupported,
-                                onExpand = { onToggleExpand(true) },
-                                onSetVolume = onSetVolume,
-                                onCycleRinger = onCycleRinger,
-                                onUserTouch = onUserTouch,
-                            )
-                        }
+                else -> ExpandableCollapsedPill(
+                    item = activeItem,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    onExpand = { onToggleExpand(true) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onUserTouch = onUserTouch,
+                )
+            }
+        }
+
+        // Layer 2: Full-width expanded multi-stream panel
+        val expandedEnter = if (style.centerWhenExpanded) {
+            fadeIn(tween(150)) +
+                slideInHorizontally(
+                    initialOffsetX = { if (onLeft) -it / 5 else it / 5 },
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+                ) +
+                scaleIn(
+                    initialScale = 0.86f,
+                    transformOrigin = centeredOrigin,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+                )
+        } else {
+            fadeIn(tween(140)) +
+                scaleIn(
+                    initialScale = 0.84f,
+                    transformOrigin = edgeOrigin,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 480f),
+                )
+        }
+        val expandedExit = if (style.centerWhenExpanded) {
+            fadeOut(tween(115)) +
+                slideOutHorizontally(
+                    targetOffsetX = { if (onLeft) -it / 6 else it / 6 },
+                    animationSpec = tween(125),
+                ) +
+                scaleOut(
+                    targetScale = 0.88f,
+                    transformOrigin = centeredOrigin,
+                    animationSpec = tween(125),
+                )
+        } else {
+            fadeOut(tween(110)) +
+                scaleOut(
+                    targetScale = 0.86f,
+                    transformOrigin = edgeOrigin,
+                    animationSpec = tween(125),
+                )
+        }
+
+        AnimatedVisibility(
+            visible = visible && expanded,
+            modifier = Modifier
+                .align(expandedAlignment)
+                .padding(
+                    start = if (style.centerWhenExpanded) 16.dp else sidePaddingStart,
+                    end = if (style.centerWhenExpanded) 16.dp else sidePaddingEnd,
+                    top = 12.dp,
+                    bottom = 12.dp,
+                )
+                .onGloballyPositioned { coords ->
+                    if (expanded && coords.size.width > 0 && coords.size.height > 0) {
+                        val pos = coords.positionInWindow()
+                        onTouchableBoundsChanged(
+                            pos.x.roundToInt(),
+                            pos.y.roundToInt(),
+                            (pos.x + coords.size.width).roundToInt(),
+                            (pos.y + coords.size.height).roundToInt(),
+                        )
                     }
-                }
+                },
+            enter = expandedEnter,
+            exit = expandedExit,
+        ) {
+            when (style) {
+                ZeroOneVolumePanelStyle.ONE_UI -> OneUiExpandedPanel(
+                    streams = expandedStreams,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    captionsVisible = captionsVisible,
+                    captionsEnabled = captionsEnabled,
+                    settingsVisible = settingsVisible,
+                    appVolumeVisible = appVolumeVisible,
+                    onCollapse = { onToggleExpand(false) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onToggleCaptions = onToggleCaptions,
+                    onOpenSettings = onOpenSettings,
+                    onOpenAppVolume = onOpenAppVolume,
+                    onUserTouch = onUserTouch,
+                )
+
+                ZeroOneVolumePanelStyle.MY_UI -> MyUiExpandedPanel(
+                    streams = expandedStreams,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    captionsVisible = captionsVisible,
+                    captionsEnabled = captionsEnabled,
+                    settingsVisible = settingsVisible,
+                    onCollapse = { onToggleExpand(false) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onToggleCaptions = onToggleCaptions,
+                    onOpenSettings = onOpenSettings,
+                    onUserTouch = onUserTouch,
+                )
+
+                ZeroOneVolumePanelStyle.COLOR_OS -> ColorOsExpandedPanel(
+                    streams = expandedStreams,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    settingsVisible = settingsVisible,
+                    onCollapse = { onToggleExpand(false) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onOpenSettings = onOpenSettings,
+                    onUserTouch = onUserTouch,
+                )
+
+                ZeroOneVolumePanelStyle.HYPER_OS -> HyperOsExpandedPanel(
+                    streams = expandedStreams,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    captionsVisible = captionsVisible,
+                    captionsEnabled = captionsEnabled,
+                    settingsVisible = settingsVisible,
+                    onCollapse = { onToggleExpand(false) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onToggleCaptions = onToggleCaptions,
+                    onOpenSettings = onOpenSettings,
+                    onUserTouch = onUserTouch,
+                )
+
+                else -> ExpandableSidePanel(
+                    streams = expandedStreams,
+                    ringerMode = dialogState.ringerModeInternal,
+                    blurSupported = blurSupported,
+                    settingsVisible = settingsVisible,
+                    onCollapse = { onToggleExpand(false) },
+                    onSetVolume = onSetVolume,
+                    onCycleRinger = onCycleRinger,
+                    onOpenSettings = onOpenSettings,
+                    onUserTouch = onUserTouch,
+                )
             }
         }
     }
@@ -1587,6 +1656,14 @@ private fun SmallChipButton(
     }
 }
 
+private class BlurDrawCache(
+    var colorArgb: Int = 0,
+    var radius: Int = -1,
+    var cornerPx: Float = -1f,
+    var width: Int = -1,
+    var height: Int = -1,
+)
+
 @Composable
 private fun Modifier.volumeFrostedBlur(
     shape: Shape,
@@ -1608,6 +1685,7 @@ private fun Modifier.volumeFrostedBlur(
     var blurDrawable by remember(view) {
         mutableStateOf(view.viewRootImpl?.createBackgroundBlurDrawable()?.apply { setBlurRadius(0) })
     }
+    val cache = remember(view) { BlurDrawCache() }
     DisposableEffect(view) {
         val attachListener = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
@@ -1633,23 +1711,44 @@ private fun Modifier.volumeFrostedBlur(
             view.removeOnAttachStateChangeListener(attachListener)
             alphaSync.dispose()
             blurDrawable?.setBlurRadius(0)
+            blurDrawable?.setVisible(false, false)
         }
     }
 
     val active = blurSupported && effectiveRadius > 0 && blurDrawable != null
     SideEffect {
-        if (!active) blurDrawable?.setBlurRadius(0)
+        if (!active) {
+            blurDrawable?.setBlurRadius(0)
+            cache.radius = 0
+        }
     }
     val clipped = clip(shape)
     if (!active) {
         return clipped.background(fallbackFillColor)
     }
     val drawable = blurDrawable!!
+    val fillArgb = blurFillColor.toArgb()
     return clipped.drawBehind {
-        drawable.setColor(blurFillColor.toArgb())
-        drawable.setBlurRadius(effectiveRadius)
-        drawable.setCornerRadius(cornerRadius.toPx())
-        drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+        val w = size.width.toInt()
+        val h = size.height.toInt()
+        val cornerPx = cornerRadius.toPx()
+        if (cache.colorArgb != fillArgb) {
+            drawable.setColor(fillArgb)
+            cache.colorArgb = fillArgb
+        }
+        if (cache.radius != effectiveRadius) {
+            drawable.setBlurRadius(effectiveRadius)
+            cache.radius = effectiveRadius
+        }
+        if (cache.cornerPx != cornerPx) {
+            drawable.setCornerRadius(cornerPx)
+            cache.cornerPx = cornerPx
+        }
+        if (cache.width != w || cache.height != h) {
+            drawable.setBounds(0, 0, w, h)
+            cache.width = w
+            cache.height = h
+        }
         drawIntoCanvas { canvas -> drawable.draw(canvas.nativeCanvas) }
     }
 }

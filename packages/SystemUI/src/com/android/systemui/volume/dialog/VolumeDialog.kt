@@ -18,6 +18,7 @@ package com.android.systemui.volume.dialog
 
 import android.content.Context
 import android.database.ContentObserver
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -28,6 +29,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.platform.ComposeView
@@ -44,6 +46,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import lineageos.providers.LineageSettings
 
 class VolumeDialog
@@ -61,8 +64,17 @@ constructor(
     }
 
     private var volumePanelOnLeft: Boolean = false
+    private val volumePanelOnLeftFlow = MutableStateFlow(false)
     private var activeStyle: ZeroOneVolumePanelStyle = ZeroOneVolumePanelStyle.STOCK
-    private var customExpandedCentered: Boolean = false
+    private var customComposeView: ComposeView? = null
+    private val customTouchableBounds = Rect()
+    private val customInsetsListener =
+        ViewTreeObserver.OnComputeInternalInsetsListener { info ->
+            info.setTouchableInsets(
+                ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION
+            )
+            info.touchableRegion.set(customTouchableBounds)
+        }
 
     private val volumePanelOnLeftObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -77,6 +89,7 @@ constructor(
 
                 if (volumePanelOnLeft != onLeft) {
                     volumePanelOnLeft = onLeft
+                    volumePanelOnLeftFlow.value = onLeft
                     applyLayoutAndGravity()
                 }
             }
@@ -88,15 +101,15 @@ constructor(
         val dialogView = win.decorView
 
         if (activeStyle != ZeroOneVolumePanelStyle.STOCK) {
+            // Keep a fixed full-screen transparent overlay window with TOUCHABLE_INSETS_REGION
+            // restricted to the visible volume card so expand/collapse animates smoothly on the
+            // GPU at 120fps without per-frame WindowManager relayouts or surface reallocations.
             dialogView.layoutDirection = View.LAYOUT_DIRECTION_LTR
             win.setLayout(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            win.setGravity(
-                if (customExpandedCentered) Gravity.CENTER
-                else (side or Gravity.CENTER_VERTICAL)
-            )
+            win.setGravity(Gravity.FILL)
             return
         }
 
@@ -159,7 +172,9 @@ constructor(
         activeStyle = ZeroOneVolumePanelStyle.fromId(styleId)
 
         if (activeStyle != ZeroOneVolumePanelStyle.STOCK) {
+            volumePanelOnLeftFlow.value = volumePanelOnLeft
             val composeView = ComposeView(context)
+            customComposeView = composeView
             setContentView(composeView)
             composeView.repeatWhenAttached {
                 coroutineScopeTraced("[Volume]zeroone_dialog") {
@@ -169,11 +184,15 @@ constructor(
                             dialog = this@VolumeDialog,
                             root = composeView,
                             style = activeStyle,
-                            isOnLeft = { volumePanelOnLeft },
-                            onExpandedChanged = { _, centered ->
-                                if (customExpandedCentered != centered) {
-                                    customExpandedCentered = centered
-                                    applyLayoutAndGravity()
+                            isOnLeftFlow = volumePanelOnLeftFlow,
+                            onTouchableBoundsChanged = { left, top, right, bottom ->
+                                if (customTouchableBounds.left != left ||
+                                    customTouchableBounds.top != top ||
+                                    customTouchableBounds.right != right ||
+                                    customTouchableBounds.bottom != bottom
+                                ) {
+                                    customTouchableBounds.set(left, top, right, bottom)
+                                    composeView.requestLayout()
                                 }
                             },
                         )
@@ -213,11 +232,19 @@ constructor(
             context.contentResolver, LineageSettings.Secure.VOLUME_PANEL_ON_LEFT,
             0, UserHandle.USER_CURRENT
         ) != 0
+        volumePanelOnLeftFlow.value = volumePanelOnLeft
+        customComposeView?.viewTreeObserver?.takeIf { it.isAlive }?.let { vto ->
+            vto.removeOnComputeInternalInsetsListener(customInsetsListener)
+            vto.addOnComputeInternalInsetsListener(customInsetsListener)
+        }
         applyLayoutAndGravity()
     }
 
     override fun onStop() {
         super.onStop()
+        customTouchableBounds.setEmpty()
+        customComposeView?.viewTreeObserver?.takeIf { it.isAlive }
+            ?.removeOnComputeInternalInsetsListener(customInsetsListener)
         context.contentResolver.unregisterContentObserver(volumePanelOnLeftObserver)
     }
 
