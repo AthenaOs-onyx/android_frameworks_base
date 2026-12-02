@@ -227,20 +227,25 @@ fun ContentScope.ZeroOneControlCenterLayout(
         val showBrightness = containerViewModel.isBrightnessSliderVisible
         val screenWidthDp = LocalConfiguration.current.screenWidthDp
         val effectiveSliderWidth =
-            if (screenWidthDp < 360) (spec.sliderWidth - 6.dp).coerceAtLeast(48.dp)
+            if (screenWidthDp < 360) (spec.sliderWidth - 6.dp).coerceAtLeast(50.dp)
             else spec.sliderWidth
+        val attachLegacyMediaHost =
+            !MediaControlsInComposeFlag.isEnabled && qsMediaHost != null && qsMediaVisible
 
         Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .height(spec.bentoHeight)
-                    .dualShadePart(rank = 1.2f, key = "zo_cc_bento_row"),
+            modifier = Modifier.fillMaxWidth().height(spec.bentoHeight),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Left: Full-bleed Bento Media Card (takes remaining width ~234-248dp)
-            // Wrap in Media.Elements.MediaCarousel for Compose ReMedia shared-element morphing,
-            // and pass qsMediaHost + qsExpansion for smooth legacy MediaHierarchyManager tracking.
-            val mediaSlotMod = Modifier.weight(1f).fillMaxHeight()
+            // Left: Full-bleed Bento Media Card (takes remaining width ~230-244dp)
+            // Keep MediaHost out of dualShadePart parent translation/scale transforms so
+            // MediaHierarchyManager animates Notification Shade <-> QS media at a locked 120fps
+            // with zero double-transform fighting or layout feedback jitter.
+            val mediaSlotMod =
+                Modifier.weight(1f)
+                    .fillMaxHeight()
+                    .thenIf(!attachLegacyMediaHost) {
+                        Modifier.dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
+                    }
             if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
                 Element(Media.Elements.MediaCarousel, mediaSlotMod) {
                     ZeroOneBentoMediaCard(
@@ -271,7 +276,8 @@ fun ContentScope.ZeroOneControlCenterLayout(
 
             // Right: Slender Vertical Brightness + Volume Capsule Sliders (56-60dp each)
             Row(
-                modifier = Modifier.fillMaxHeight(),
+                modifier =
+                    Modifier.fillMaxHeight().dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (showBrightness) {
@@ -644,7 +650,12 @@ private fun ZeroOneBentoMediaCard(
                 onDispose { qsMediaHost.expandedMatchesParentHeight = false }
             }
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val t = ((qsExpansion() - 0.80f) / 0.16f).coerceIn(0f, 1f)
+                        val smooth = t * t * (3f - 2f * t)
+                        alpha = 1f - smooth
+                    },
                 factory = {
                     qsMediaHost.hostView.apply {
                         (parent as? ViewGroup)?.removeView(this)
@@ -708,17 +719,19 @@ private fun ZeroOneBentoMediaCard(
             }
         } else {
             // When legacy MediaHierarchyManager is guiding a transition (0f < qsExpansion < 1f),
-            // let the real overlay player glide cleanly into/out of this slot and cross-fade our
-            // crisp Bento media card in once docked (0.76..1.0) so there is zero double-card ghosting.
+            // let the hardware overlay player glide cleanly into/out of this slot and smoothstep
+            // cross-fade our crisp Bento media card in once docked (0.80..0.98) while pausing
+            // mid-drag progress ticks so frame delivery stays locked at 120fps.
             ZeroOneLegacyOrIdleMediaCard(
                 spec = spec,
-                listening = listening,
+                listening = { listening() && (!attachLegacyHost || qsExpansion() >= 0.98f) },
                 onVolumeSettingsClicked = onVolumeSettingsClicked,
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {
                         alpha =
                             if (attachLegacyHost) {
-                                ((qsExpansion() - 0.76f) / 0.24f).coerceIn(0f, 1f)
+                                val t = ((qsExpansion() - 0.80f) / 0.18f).coerceIn(0f, 1f)
+                                t * t * (3f - 2f * t)
                             } else {
                                 1f
                             }

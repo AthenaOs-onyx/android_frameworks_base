@@ -32,6 +32,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -340,7 +341,7 @@ constructor(
                             quickQuickSettingsToQuickSettings(viewModel::animateTilesExpansion::get)
                         }
                         to(SceneKeys.EditMode) {
-                            spec = tween(durationMillis = EDIT_MODE_TIME_MILLIS)
+                            spec = spring(dampingRatio = 0.84f, stiffness = 420f)
                             toEditMode()
                         }
                     },
@@ -1288,7 +1289,7 @@ private class ExpansionTransition(currentProgress: Float) :
     }
 }
 
-private const val EDIT_MODE_TIME_MILLIS = 500
+private const val EDIT_MODE_TIME_MILLIS = 300
 
 /**
  * Performs different touch handling based on the state of the ComposeView:

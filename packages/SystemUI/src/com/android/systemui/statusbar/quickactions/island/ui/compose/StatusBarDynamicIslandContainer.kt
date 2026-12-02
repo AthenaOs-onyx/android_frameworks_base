@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.HapticFeedbackConstants
 import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.common.ui.compose.Icon as SysUiIcon
@@ -120,13 +121,23 @@ fun StatusBarDynamicIslandContainer(
     val showSatellite = secondaryChip != null && !popupVisible
     val satelliteOffsetCompensationPx = with(LocalDensity.current) { 21.dp.toPx() }
     val shownChip = chips.firstOrNull { it.isPopupShown }
+    val hasNotifAlert by islandActions.hasNotificationAlert.collectAsStateWithLifecycle()
     val stackChips = remember(chips) { islandCardStack(chips) }
     // Chosen when the popup opens and kept until it closes, so dismissing cards never swaps
     // the stack for the single-card popup while it is open.
     var stacked by remember { mutableStateOf(false) }
 
+    // Apple iPhone Dynamic Island mutual exclusion: incoming notification smoothly yields
+    // the expanded live-activity popup so the two windows never stack on top of each other.
+    LaunchedEffect(hasNotifAlert) {
+        if (hasNotifAlert && shownChip != null) {
+            shownChip.hidePopup()
+        }
+    }
+
     LaunchedEffect(shownChip) {
         if (shownChip != null) {
+            islandActions.dismissNotificationAlert()
             if (popupAnchorChip == null) {
                 stacked =
                     stackChips.size >= ISLAND_STACK_MIN_CARDS &&
@@ -320,7 +331,7 @@ fun StatusBarDynamicIslandContainer(
                         Modifier.size(34.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF06070A))
-                            .border(1.dp, Color.White.copy(alpha = 0.11f), CircleShape)
+                            .border(0.5.dp, Color.White.copy(alpha = 0.06f), CircleShape)
                             .clickable {
                                 islandView.performHapticFeedback(
                                     HapticFeedbackConstants.CONTEXT_CLICK

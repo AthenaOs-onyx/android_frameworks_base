@@ -76,6 +76,11 @@ constructor(
     private val _uiState = MutableStateFlow(IslandUiState())
     val uiState: StateFlow<IslandUiState> = _uiState.asStateFlow()
 
+    override val hasNotificationAlert: StateFlow<Boolean> =
+        _uiState
+            .map { it.notificationAlert != null }
+            .stateIn(applicationScope, SharingStarted.Eagerly, false)
+
     private val autoDismissJobs = ConcurrentHashMap<String, Job>()
     @Volatile private var notifAlertJob: Job? = null
     @Volatile private var alertHeld = false
@@ -556,6 +561,14 @@ constructor(
         if (alertReplyActive) abandonAlertReply()
     }
 
+    fun dismissNotificationAlertIfNonCall() {
+        if (alertReplyActive) return
+        val alert = _uiState.value.notificationAlert ?: return
+        if (!alert.isActiveCall()) {
+            dismissNotificationAlert()
+        }
+    }
+
     fun onOverlayImeVisibilityChanged(visible: Boolean) {
         val wasVisible = overlayImeVisible
         overlayImeVisible = visible
@@ -571,7 +584,7 @@ constructor(
         dismissNotificationAlert()
     }
 
-    fun dismissNotificationAlert() {
+    override fun dismissNotificationAlert() {
         alertHeld = false
         if (alertReplyActive) {
             alertReplyActive = false
@@ -622,6 +635,10 @@ constructor(
         }
 
         notifAlertJob?.cancel()
+        // Apple iPhone Dynamic Island single-surface handoff: if the user had the expanded
+        // live-activity card open, smoothly collapse it so the incoming notification takes focus
+        // instead of stacking behind an open popup.
+        onCollapseRequested?.invoke()
         _uiState.value = current.copy(notificationAlert = notification)
 
         if (hasProgress) return

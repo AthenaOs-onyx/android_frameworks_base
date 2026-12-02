@@ -93,8 +93,8 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
     val rimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.16f),
-                Color.White.copy(alpha = 0.09f),
+                Color.White.copy(alpha = 0.08f),
+                Color.White.copy(alpha = 0.03f),
             )
         )
     }

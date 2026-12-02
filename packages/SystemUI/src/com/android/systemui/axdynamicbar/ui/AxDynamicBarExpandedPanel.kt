@@ -1,6 +1,7 @@
 package com.android.systemui.axdynamicbar.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.MotionEvent
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ComposeView
@@ -172,14 +174,23 @@ constructor(
         val view =
             ComposeView(context).apply {
                 setContent { PlatformTheme { OverlayContent(viewModel, statusBarTop, hasCutout) } }
-                // Outside taps on the expanded island are handled in Compose. This listener only
-                // sees touches no child consumed, which is the area around the alert while replying.
+                // Outside taps on the expanded island are handled in Compose. While a transient
+                // notification alert is open, FLAG_WATCH_OUTSIDE_TOUCH delivers ACTION_OUTSIDE
+                // without consuming the touch underneath so tapping anywhere in the active app
+                // smoothly dismisses the alert back to the island pill (Apple Dynamic Island UX).
                 setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN && replyCaptureActive) {
-                        viewModel.interactor.onOverlayTouchOutsideCard()
-                        true
-                    } else {
-                        false
+                    when {
+                        event.actionMasked == MotionEvent.ACTION_DOWN && replyCaptureActive -> {
+                            viewModel.interactor.onOverlayTouchOutsideCard()
+                            true
+                        }
+                        event.actionMasked == MotionEvent.ACTION_OUTSIDE &&
+                            !replyCaptureActive &&
+                            !viewModel.isExpanded.value -> {
+                            viewModel.interactor.dismissNotificationAlertIfNonCall()
+                            false
+                        }
+                        else -> false
                     }
                 }
                 setOnApplyWindowInsetsListener { v, insets ->
@@ -205,6 +216,7 @@ constructor(
         // Not focusable until a reply field asks. Expanding must not take the
         // foreground app's window focus or its IME session.
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR or
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
@@ -302,11 +314,16 @@ constructor(
 private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int, hasCutout: Boolean) {
     val density = LocalDensity.current
     val isLargeScreen = Utilities.isLargeScreen(LocalContext.current)
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val largeScreenExtra = if (isLargeScreen) 4.dp else 0.dp
-    // Anchor flush around the top camera cutout like iOS Dynamic Island (~6dp from screen top)
-    val topPad = if (hasCutout) 6.dp + largeScreenExtra
-        else with(density) { statusBarHeightPx.toDp() } + largeScreenExtra
+    // Anchor flush around the top camera cutout in portrait (~6dp), and give comfortable
+    // breathing room (~16dp) in landscape so notifications never hug the top bezel.
+    val topPad = when {
+        isLandscape -> 16.dp + largeScreenExtra
+        hasCutout -> 6.dp + largeScreenExtra
+        else -> with(density) { statusBarHeightPx.toDp() } + largeScreenExtra
+    }
     val chipState by viewModel.chipState.collectAsStateWithLifecycle()
     val isExpanded by viewModel.isExpanded.collectAsStateWithLifecycle()
     val uiState by viewModel.interactor.uiState.collectAsStateWithLifecycle()

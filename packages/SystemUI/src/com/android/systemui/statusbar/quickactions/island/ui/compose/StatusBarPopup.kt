@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.quickactions.island.ui.compose
 
+import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewTreeObserver
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
@@ -124,9 +126,10 @@ fun StatusBarPopup(
 ) {
     val context = LocalContext.current
     val density = Density(context)
-    // Anchor right around the top camera cutout like iOS Dynamic Island (~6dp from top edge),
-    // never floating below the status bar.
-    val topMarginPx = with(density) { 6.dp.roundToPx() }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Anchor around the top camera cutout in portrait (~6dp), and add breathing room (~16dp)
+    // in landscape so the popup never hugs the top bezel when the cutout sits on a side edge.
+    val topMarginPx = with(density) { (if (isLandscape) 16.dp else 6.dp).roundToPx() }
     val sideGapPx = with(density) { 4.dp.roundToPx() }
     val sideMarginPx = with(density) { 8.dp.roundToPx() }
     val slideInPx = with(density) { 20.dp.toPx() }

@@ -201,16 +201,20 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                     listOf(Color.White, Color(0xFFF2F5F9))
                 }
             )
-            val subtleBorder = ZeroOneBorderSpec(
-                width = 0.75.dp,
-                brush = SolidColor(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)),
-            )
+            val subtleBorder = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 0.75.dp,
+                    brush = SolidColor(Color.Black.copy(alpha = 0.06f)),
+                )
+            }
             ZeroOneCcStyleSpec(
                 preset = preset,
                 heroPillCorner = 34.dp,
                 mediaCorner = 26.dp,
-                sliderCorner = 27.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
                 tileShape = CircleShape,
                 tileSize = 66.dp,
                 bentoHeight = 172.dp,
@@ -302,8 +306,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 26.dp,
                 mediaCorner = 24.dp,
-                sliderCorner = 26.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 27.dp,
+                sliderWidth = 56.dp,
                 tileShape = CircleShape,
                 tileSize = 64.dp,
                 bentoHeight = 172.dp,
@@ -367,17 +371,21 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             // accent icon & dark bold text), 22dp vertical pure-white sliders, icon-only circular grid.
             val inactiveCard = if (isDark) Color(0xFF202226).copy(alpha = 0.72f) else Color(0xFFE7EBF0).copy(alpha = 0.82f)
             val activeCard = Color.White.copy(alpha = 0.96f)
-            val subtleRim = ZeroOneBorderSpec(
-                width = 0.8.dp,
-                brush = SolidColor(if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.70f)),
-            )
+            val subtleRim = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 0.8.dp,
+                    brush = SolidColor(Color.White.copy(alpha = 0.70f)),
+                )
+            }
             val hyperAccent = lerp(scheme.primary, iOSBlue, 0.35f)
             ZeroOneCcStyleSpec(
                 preset = preset,
                 heroPillCorner = 22.dp,
                 mediaCorner = 22.dp,
-                sliderCorner = 21.dp,
-                sliderWidth = 52.dp,
+                sliderCorner = 22.dp,
+                sliderWidth = 54.dp,
                 tileShape = CircleShape,
                 tileSize = 66.dp,
                 bentoHeight = 172.dp,
@@ -467,8 +475,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 34.dp,
                 mediaCorner = 28.dp,
-                sliderCorner = 27.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
                 tileShape = CircleShape,
                 tileSize = 66.dp,
                 bentoHeight = 174.dp,
@@ -536,21 +544,25 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             val originActiveGrad = Brush.linearGradient(
                 listOf(scheme.primary, lerp(scheme.primary, scheme.tertiary, 0.55f))
             )
-            val originRim = ZeroOneBorderSpec(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.28f else 0.80f),
-                        Color.White.copy(alpha = 0.05f),
-                    )
-                ),
-            )
+            val originRim = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.80f),
+                            Color.White.copy(alpha = 0.05f),
+                        )
+                    ),
+                )
+            }
             ZeroOneCcStyleSpec(
                 preset = preset,
                 heroPillCorner = 22.dp,
                 mediaCorner = 24.dp,
-                sliderCorner = 24.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 25.dp,
+                sliderWidth = 56.dp,
                 tileShape = RoundedCornerShape(21.dp),
                 tileSize = 64.dp,
                 bentoHeight = 172.dp,
@@ -672,8 +684,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 heroActiveCorner = 30.dp,
                 heroIconActiveCorner = 15.dp,
                 mediaCorner = 28.dp,
-                sliderCorner = 27.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
                 tileShape = CircleShape,
                 tileActiveCorner = 22.dp,
                 tileInactiveCorner = 33.dp,
@@ -751,10 +763,14 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             val sliderTrackTonal =
                 if (isDark) scheme.surfaceContainerHigh
                 else scheme.surfaceContainerHighest
-            val editBorder = ZeroOneBorderSpec(
-                width = 1.dp,
-                brush = SolidColor(scheme.primary.copy(alpha = 0.38f)),
-            )
+            val editBorder = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 1.dp,
+                    brush = SolidColor(scheme.primary.copy(alpha = 0.38f)),
+                )
+            }
 
             ZeroOneCcStyleSpec(
                 preset = preset,
@@ -762,8 +778,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 heroActiveCorner = 20.dp,
                 heroIconActiveCorner = 14.dp,
                 mediaCorner = 30.dp,
-                sliderCorner = 21.dp,
-                sliderWidth = 52.dp,
+                sliderCorner = 22.dp,
+                sliderWidth = 54.dp,
                 sliderFillTopCorner = 14.dp,
                 tileShape = CircleShape,
                 tileActiveCorner = 18.dp,
@@ -841,40 +857,44 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 if (isDark) listOf(Color(0xFF0A0E16), Color(0xFF161C28))
                 else listOf(Color(0xFFD2DDEB), Color(0xFFE3EBF5))
             )
-            val softRim = ZeroOneBorderSpec(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    if (isDark) {
-                        listOf(
-                            Color.White.copy(alpha = 0.16f),
-                            Color.White.copy(alpha = 0.04f),
-                            Color.Black.copy(alpha = 0.28f),
-                        )
-                    } else {
+            val softRim = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
                         listOf(
                             Color.White.copy(alpha = 0.98f),
                             Color.White.copy(alpha = 0.30f),
                             Color(0xFFCBD5E1).copy(alpha = 0.50f),
                         )
-                    }
-                ),
-            )
+                    ),
+                )
+            }
             val satinTop = lerp(Color(0xFF7DD3FC), scheme.primary, 0.28f)
             val satinBottom = lerp(Color(0xFF3B82F6), scheme.primary, 0.35f)
             val satinActiveBrush = Brush.linearGradient(listOf(satinTop, satinBottom))
-            val softActiveRim = ZeroOneBorderSpec(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isDark) 0.36f else 0.72f),
-                        satinBottom.copy(alpha = 0.25f),
-                    )
-                ),
-            )
-            val softHeroActiveRim = ZeroOneBorderSpec(
-                width = 1.1.dp,
-                brush = SolidColor(satinTop.copy(alpha = if (isDark) 0.38f else 0.32f)),
-            )
+            val softActiveRim = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.72f),
+                            satinBottom.copy(alpha = 0.25f),
+                        )
+                    ),
+                )
+            }
+            val softHeroActiveRim = if (isDark) {
+                null
+            } else {
+                ZeroOneBorderSpec(
+                    width = 1.1.dp,
+                    brush = SolidColor(satinTop.copy(alpha = 0.32f)),
+                )
+            }
             val brightCeramicBrush = Brush.verticalGradient(
                 if (isDark) listOf(Color(0xFFFFFFFF), Color(0xFFFDE68A))
                 else listOf(Color(0xFFFFFFFF), Color(0xFFF3F6FC))
@@ -891,8 +911,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 heroActiveCorner = 26.dp,
                 heroIconActiveCorner = 16.dp,
                 mediaCorner = 28.dp,
-                sliderCorner = 27.dp,
-                sliderWidth = 54.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 56.dp,
                 sliderFillInset = 4.dp,
                 tileShape = RoundedCornerShape(23.dp),
                 tileSize = 66.dp,
@@ -927,13 +947,14 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 sliderFillBrush = brightCeramicBrush,
                 volumeSliderFillBg = Color.White,
                 volumeSliderFillBrush = volCeramicBrush,
-                sliderBorder = ZeroOneBorderSpec(
-                    width = 0.85.dp,
-                    brush = SolidColor(
-                        if (isDark) Color.White.copy(alpha = 0.08f)
-                        else Color.White.copy(alpha = 0.72f)
-                    ),
-                ),
+                sliderBorder = if (isDark) {
+                    null
+                } else {
+                    ZeroOneBorderSpec(
+                        width = 0.85.dp,
+                        brush = SolidColor(Color.White.copy(alpha = 0.72f)),
+                    )
+                },
                 brightnessIconOnFill = if (isDark) Color(0xFF92400E) else Color(0xFFD97706),
                 brightnessIconOnTrack = if (isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
                 volumeIconOnFill = if (isDark) Color(0xFF0F172A) else Color(0xFF2563EB),
@@ -969,8 +990,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 24.dp,
                 mediaCorner = 24.dp,
-                sliderCorner = 20.dp,
-                sliderWidth = 58.dp,
+                sliderCorner = 21.dp,
+                sliderWidth = 60.dp,
                 tileShape = CircleShape,
                 tileSize = 56.dp,
                 bentoHeight = 170.dp,

@@ -33,6 +33,8 @@ interface IslandActions {
         get() = kotlinx.coroutines.flow.MutableStateFlow(false)
     val mediaControlChipModel: kotlinx.coroutines.flow.StateFlow<com.android.systemui.statusbar.quickactions.island.media.shared.model.MediaControlChipModel?>
         get() = kotlinx.coroutines.flow.MutableStateFlow(null)
+    val hasNotificationAlert: kotlinx.coroutines.flow.StateFlow<Boolean>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     val onFocusableRequested: ((Boolean) -> Unit)?
         get() = null
@@ -41,6 +43,7 @@ interface IslandActions {
     val mediaSessionManager: MediaSessionManager?
         get() = null
     fun collapseIsland()
+    fun dismissNotificationAlert() {}
     fun dismissEvent(event: IslandEvent)
     fun togglePlayPause()
     fun skipNext()

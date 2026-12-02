@@ -20,8 +20,9 @@ import com.android.compose.animation.scene.TransitionBuilder
 import com.android.systemui.qs.composefragment.SceneKeys
 
 fun TransitionBuilder.toEditMode() {
-    fractionRange(start = 0.5f) { fade(SceneKeys.EditMode.rootElementKey) }
-    fractionRange(end = 0.5f) {
+    // Overlapping fluid cross-fade so Edit Mode enters smoothly without a blank 50% gap.
+    fractionRange(start = 0.20f) { fade(SceneKeys.EditMode.rootElementKey) }
+    fractionRange(end = 0.55f) {
         fade(SceneKeys.QuickQuickSettings.rootElementKey)
         fade(SceneKeys.QuickSettings.rootElementKey)
     }

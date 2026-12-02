@@ -18,6 +18,7 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -55,6 +56,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -119,11 +121,15 @@ private fun Title(style: TextStyle, modifier: Modifier = Modifier) {
 private fun NavigationArrow(
     onStopEditing: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = Color.Transparent,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
+    val view = LocalView.current
     IconButton(
-        modifier = modifier,
-        onClick = onStopEditing,
+        modifier = modifier.padding(start = 6.dp),
+        onClick = {
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            onStopEditing()
+        },
         colors =
             IconButtonDefaults.iconButtonColors(
                 containerColor = containerColor,

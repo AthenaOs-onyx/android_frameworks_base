@@ -1595,8 +1595,8 @@ private object EditModeTileDefaults {
     val GridBackgroundCornerRadius = 28.dp
     val TilePlacementSpec =
         spring(
-            stiffness = Spring.StiffnessMediumLow,
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium,
+            dampingRatio = 0.78f,
             visibilityThreshold = IntOffset.VisibilityThreshold,
         )
 
