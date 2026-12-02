@@ -78,11 +78,13 @@ import androidx.compose.ui.window.PopupProperties
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.shared.IslandCardAction
+import com.android.systemui.axdynamicbar.shared.LocalIslandTheme
 import com.android.systemui.axdynamicbar.shared.ObsidianAmber
 import com.android.systemui.axdynamicbar.shared.ObsidianCrimson
 import com.android.systemui.axdynamicbar.shared.ObsidianEmerald
 import com.android.systemui.axdynamicbar.shared.ObsidianMaxWidth
 import com.android.systemui.axdynamicbar.shared.ObsidianPagerIndicator
+import com.android.systemui.axdynamicbar.shared.rememberObservedIslandTheme
 import com.android.systemui.axdynamicbar.ui.compose.AlarmExpanded
 import com.android.systemui.axdynamicbar.ui.compose.LocalDismissSwipeLock
 import com.android.systemui.axdynamicbar.ui.compose.MediaCard
@@ -400,7 +402,11 @@ fun StatusBarPopup(
         ) {
             val swipeLock = remember { mutableStateOf(false) }
             val pagerScope = rememberCoroutineScope()
-            CompositionLocalProvider(LocalDismissSwipeLock provides swipeLock) {
+            val islandTheme = rememberObservedIslandTheme()
+            CompositionLocalProvider(
+                LocalDismissSwipeLock provides swipeLock,
+                LocalIslandTheme provides islandTheme,
+            ) {
                 Box(
                     modifier =
                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -791,8 +797,13 @@ private fun IslandPopupWindow(
             content = content,
         )
     } else {
+        val hostView = LocalView.current
+        val density = Density(LocalContext.current)
+        val cutoutBottomPx =
+            hostView.rootWindowInsets?.displayCutout?.boundingRectTop?.bottom ?: 0
+        val belowCutoutGapPx = with(density) { 6.dp.roundToPx() }
         val topCenterProvider =
-            remember(chipBoundsInScreen, topMarginPx, sideMarginPx) {
+            remember(chipBoundsInScreen, topMarginPx, sideMarginPx, cutoutBottomPx, belowCutoutGapPx) {
                 object : PopupPositionProvider {
                     override fun calculatePosition(
                         anchorBounds: IntRect,
@@ -809,10 +820,16 @@ private fun IslandPopupWindow(
                         val x =
                             (centerX - popupContentSize.width / 2)
                                 .coerceIn(sideMarginPx.coerceAtMost(maxX), maxX)
-                        val chipTop = chipBoundsInScreen?.top?.roundToInt()
+                        // Position cleanly below the top camera cutout & compact pill so the
+                        // punch-hole camera never obscures the title row of expanded cards.
+                        val topClearancePx =
+                            maxOf(
+                                cutoutBottomPx,
+                                chipBoundsInScreen?.bottom?.roundToInt() ?: 0,
+                            )
                         val y =
-                            if (chipTop != null) {
-                                (chipTop - topMarginPx).coerceAtLeast(topMarginPx)
+                            if (topClearancePx > 0) {
+                                topClearancePx + belowCutoutGapPx
                             } else {
                                 topMarginPx
                             }

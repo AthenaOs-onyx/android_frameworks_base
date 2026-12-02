@@ -73,6 +73,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.systemui.axdynamicbar.shared.DynamicIslandTheme
+import com.android.systemui.axdynamicbar.shared.currentIslandPalette
+import com.android.systemui.axdynamicbar.shared.rememberObservedIslandTheme
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.quickactions.island.shared.DynamicIslandFeatureSettings
@@ -117,21 +120,36 @@ fun StatusBarDynamicIslandChip(
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         mediaOpenApp?.invoke()
     }
+    val islandTheme = rememberObservedIslandTheme()
+    val themedPalette =
+        if (islandTheme != DynamicIslandTheme.OBSIDIAN) {
+            currentIslandPalette(islandTheme)
+        } else {
+            null
+        }
     val chipBackgroundColor =
-        colors.chipBackground(
-            isPopupShown = viewModel.isPopupShown,
-            colorScheme = MaterialTheme.colorScheme,
-        )
+        themedPalette?.bg
+            ?: colors.chipBackground(
+                isPopupShown = viewModel.isPopupShown,
+                colorScheme = MaterialTheme.colorScheme,
+            )
     val chipContentColor =
-        colors.chipContent(
-            isPopupShown = viewModel.isPopupShown,
-            colorScheme = MaterialTheme.colorScheme,
-        )
+        themedPalette?.onCard
+            ?: colors.chipContent(
+                isPopupShown = viewModel.isPopupShown,
+                colorScheme = MaterialTheme.colorScheme,
+            )
     val chipOutline =
-        colors.chipOutline(
-            isPopupShown = viewModel.isPopupShown,
-            colorScheme = MaterialTheme.colorScheme,
-        )
+        when {
+            themedPalette == null ->
+                colors.chipOutline(
+                    isPopupShown = viewModel.isPopupShown,
+                    colorScheme = MaterialTheme.colorScheme,
+                )
+            !themedPalette.hasBorder -> Color.Transparent
+            themedPalette.accentBorder -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+            else -> themedPalette.border
+        }
     val configuredWidth = rememberDynamicIslandWidth()
     if (viewModel.popupContent.isUtilityStatusContent() && viewModel.icons.isNotEmpty()) {
         UtilityStatusIslandChip(

@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.HapticFeedbackConstants
 import com.android.systemui.axdynamicbar.shared.IslandActions
+import com.android.systemui.axdynamicbar.shared.currentIslandPalette
+import com.android.systemui.axdynamicbar.shared.rememberObservedIslandTheme
 import com.android.systemui.common.ui.compose.Icon as SysUiIcon
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipId
 import com.android.systemui.statusbar.quickactions.island.ui.model.PopupChipModel
@@ -316,6 +318,9 @@ fun StatusBarDynamicIslandContainer(
                 val isArt =
                     satChip.popupContent is PopupContentModel.Media ||
                         satChip.popupContent is PopupContentModel.LiveScore
+                val satPalette = currentIslandPalette(rememberObservedIslandTheme())
+                val satBorderColor =
+                    if (satPalette.hasBorder) satPalette.border else Color.Transparent
                 val satTint =
                     when {
                         isArt -> Color.Unspecified
@@ -324,14 +329,14 @@ fun StatusBarDynamicIslandContainer(
                         satChip.popupContent is PopupContentModel.Flashlight -> Color(0xFFFFCC00)
                         satChip.popupContent is PopupContentModel.Alarm -> Color(0xFFFFCC00)
                         satChip.popupContent is PopupContentModel.ScreenRecord -> Color(0xFFFF453A)
-                        else -> Color.White
+                        else -> satPalette.onCard
                     }
                 Box(
                     modifier =
                         Modifier.size(34.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF06070A))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.06f), CircleShape)
+                            .background(satPalette.bg)
+                            .border(0.5.dp, satBorderColor, CircleShape)
                             .clickable {
                                 islandView.performHapticFeedback(
                                     HapticFeedbackConstants.CONTEXT_CLICK

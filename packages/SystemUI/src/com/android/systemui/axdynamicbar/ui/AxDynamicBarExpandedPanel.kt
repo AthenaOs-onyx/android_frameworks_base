@@ -39,6 +39,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 
@@ -320,12 +321,15 @@ private fun OverlayContent(viewModel: AxDynamicBarChipViewModel, statusBarHeight
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val largeScreenExtra = if (isLargeScreen) 4.dp else 0.dp
-    // Anchor flush around the top camera cutout in portrait (~6dp), and give comfortable
-    // breathing room (~16dp) in landscape so notifications never hug the top bezel.
+    val cutoutBottomPx =
+        LocalView.current.rootWindowInsets?.displayCutout?.boundingRectTop?.bottom ?: 0
+    val safeTopPx = maxOf(cutoutBottomPx, statusBarHeightPx)
+    // Position cleanly below the top camera cutout / status bar in portrait so the punch-hole
+    // camera never obscures the title row, and give comfortable breathing room in landscape.
     val topPad = when {
         isLandscape -> 16.dp + largeScreenExtra
-        hasCutout -> 6.dp + largeScreenExtra
-        else -> with(density) { statusBarHeightPx.toDp() } + largeScreenExtra
+        hasCutout -> with(density) { safeTopPx.toDp() } + 6.dp + largeScreenExtra
+        else -> with(density) { statusBarHeightPx.toDp() } + 6.dp + largeScreenExtra
     }
     val chipState by viewModel.chipState.collectAsStateWithLifecycle()
     val isExpanded by viewModel.isExpanded.collectAsStateWithLifecycle()

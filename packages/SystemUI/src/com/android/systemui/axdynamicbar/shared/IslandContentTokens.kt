@@ -8,7 +8,12 @@ import com.android.systemui.res.R
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import androidx.core.graphics.ColorUtils
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -45,8 +50,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -203,6 +210,42 @@ enum class DynamicIslandTheme(val id: Int) {
 
 internal val LocalIslandTheme = compositionLocalOf { DynamicIslandTheme.OBSIDIAN }
 
+/**
+ * Observes `Settings.Secure.ax_dynamic_bar_theme` live so centered Dynamic Island surfaces
+ * (`StatusBarDynamicIslandChip` and `StatusBarPopup`) react instantly to theme switches.
+ */
+@Composable
+internal fun rememberObservedIslandTheme(): DynamicIslandTheme {
+    val context = LocalContext.current
+    fun read(): DynamicIslandTheme =
+        DynamicIslandTheme.fromId(
+            Settings.Secure.getIntForUser(
+                context.contentResolver,
+                "ax_dynamic_bar_theme",
+                DynamicIslandTheme.OBSIDIAN.id,
+                UserHandle.USER_CURRENT,
+            )
+        )
+    var theme by remember(context) { mutableStateOf(read()) }
+    DisposableEffect(context) {
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    theme = read()
+                }
+            }
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor("ax_dynamic_bar_theme"),
+            false,
+            observer,
+            UserHandle.USER_ALL,
+        )
+        theme = read()
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return theme
+}
+
 internal data class IslandThemePalette(
     val bg: Color,
     val blurBg: Color,
@@ -223,8 +266,9 @@ internal data class IslandThemePalette(
 )
 
 @Composable
-internal fun currentIslandPalette(): IslandThemePalette {
-    val theme = LocalIslandTheme.current
+internal fun currentIslandPalette(
+    theme: DynamicIslandTheme = LocalIslandTheme.current,
+): IslandThemePalette {
     val scheme = MaterialTheme.colorScheme
     val isDark = isSystemInDarkTheme()
     return when (theme) {
