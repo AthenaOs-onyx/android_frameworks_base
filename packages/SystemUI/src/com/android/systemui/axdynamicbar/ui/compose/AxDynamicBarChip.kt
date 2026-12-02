@@ -77,10 +77,13 @@ import com.android.systemui.axdynamicbar.shared.SizeBadge
 import com.android.systemui.axdynamicbar.shared.SpaceMd
 import com.android.systemui.axdynamicbar.shared.SpaceSm
 import com.android.systemui.axdynamicbar.shared.SpaceXs
+import com.android.systemui.axdynamicbar.shared.DynamicIslandTheme
+import com.android.systemui.axdynamicbar.shared.LocalIslandTheme
 import com.android.systemui.axdynamicbar.shared.TsBadge
 import com.android.systemui.axdynamicbar.shared.chipAccentColorFor
 import com.android.systemui.axdynamicbar.shared.chipContentColorOn
 import com.android.systemui.axdynamicbar.shared.chipProgressFor
+import com.android.systemui.axdynamicbar.shared.statusBarDynamicChipBorder
 import com.android.systemui.axdynamicbar.shared.statusBarDynamicChipFill
 import com.android.systemui.axdynamicbar.shared.textKeyFor
 import com.android.systemui.axdynamicbar.shared.toScaledBitmap
@@ -104,6 +107,8 @@ fun AxDynamicBarChip(
     val isOnKeyguard by viewModel.isOnKeyguard.collectAsStateWithLifecycle()
     val keyguardCarrier by viewModel.keyguardCarrierText.collectAsStateWithLifecycle()
     val chipStyle by viewModel.chipStyle.collectAsStateWithLifecycle()
+    val islandThemeId by viewModel.islandTheme.collectAsStateWithLifecycle()
+    val islandTheme = remember(islandThemeId) { DynamicIslandTheme.fromId(islandThemeId) }
 
     var toggleCount by remember { mutableIntStateOf(0) }
     
@@ -225,9 +230,13 @@ fun AxDynamicBarChip(
                     },
                     label = "chip_event",
                 ) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalIslandTheme provides islandTheme,
+                    ) {
                     val event = displayEvent
                     val rawAccent = chipAccentColorFor(event)
                     val targetFill = statusBarDynamicChipFill(rawAccent)
+                    val chipBorder = statusBarDynamicChipBorder(rawAccent)
                     val fillColor by animateColorAsState(
                         targetFill, MaterialTheme.motionScheme.fastEffectsSpec(), label = "chip_fill",
                     )
@@ -271,7 +280,13 @@ fun AxDynamicBarChip(
                                 )
                                 .clip(ChipShape)
                                 .background(fillColor)
-                                .border(0.75.dp, Color.White.copy(alpha = 0.15f), ChipShape)
+                                .then(
+                                    if (chipBorder != null) {
+                                        Modifier.border(0.75.dp, chipBorder, ChipShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .then(
                                     if (progress != null) {
                                         val trackColor = lerp(fillColor, contentColor, 0.2f)
@@ -408,6 +423,7 @@ fun AxDynamicBarChip(
                             }
                         }
                     }
+                }
                 }
                 }
             }

@@ -111,6 +111,37 @@ internal fun Modifier.surfaceBlur(shape: Shape, cornerRadius: Dp): Modifier {
     }
 }
 
+/**
+ * Clips to [shape] and applies live cross-window backdrop blur tinted with [blurFillColor],
+ * gracefully falling back to solid [fallbackFillColor] when blur is unavailable or suppressed.
+ */
+@Composable
+internal fun Modifier.surfaceBlurTinted(
+    shape: Shape,
+    cornerRadius: Dp,
+    blurFillColor: Color,
+    fallbackFillColor: Color,
+): Modifier {
+    val active = rememberSurfaceBlurActive()
+    val drawable = rememberBackgroundBlurDrawable()
+    val blurRadius = dimensionResource(R.dimen.volume_dialog_background_surface_blur_radius)
+    val density = LocalDensity.current
+    val clipped = clip(shape)
+    SideEffect {
+        if (!active) drawable?.setBlurRadius(0)
+    }
+    if (!active || drawable == null) {
+        return clipped.background(fallbackFillColor)
+    }
+    return clipped.drawBehind {
+        drawable.setColor(blurFillColor.toArgb())
+        drawable.setBlurRadius(with(density) { blurRadius.roundToPx() })
+        drawable.setCornerRadius(cornerRadius.toPx())
+        drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+        drawIntoCanvas { canvas -> drawable.draw(canvas.nativeCanvas) }
+    }
+}
+
 @Composable
 private fun rememberBackgroundBlurDrawable(): BackgroundBlurDrawable? {
     val view = LocalView.current

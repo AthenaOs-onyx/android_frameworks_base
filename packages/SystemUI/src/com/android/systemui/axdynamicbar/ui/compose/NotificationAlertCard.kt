@@ -93,11 +93,10 @@ import com.android.systemui.axdynamicbar.shared.surfaceBlur
 import com.android.systemui.axdynamicbar.shared.GreenAccent
 import com.android.systemui.axdynamicbar.shared.LocalObsidianIsland
 import com.android.systemui.axdynamicbar.shared.ObsidianAccent
-import com.android.systemui.axdynamicbar.shared.ObsidianBg
-import com.android.systemui.axdynamicbar.shared.ObsidianCapsuleShape
 import com.android.systemui.axdynamicbar.shared.ObsidianOnAccent
 import com.android.systemui.axdynamicbar.shared.ObsidianSky
 import com.android.systemui.axdynamicbar.shared.OnCardText
+import com.android.systemui.axdynamicbar.shared.dynamicIslandSurface
 import com.android.systemui.axdynamicbar.shared.RedAccent
 import com.android.systemui.axdynamicbar.shared.ShapeCard
 import com.android.systemui.axdynamicbar.shared.ShapeChip
@@ -236,16 +235,6 @@ fun NotificationAlertCard(
         onDispose { interactor.onNotificationAlertInteractionEnd() }
     }
 
-    val auraColor = remember(accent) { accent.copy(alpha = 0.24f) }
-    val rimBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.03f),
-            )
-        )
-    }
-
     MagneticSwipeToDismiss(
         onDismiss = {
             if (showReply) interactor.onFocusableRequested?.invoke(false)
@@ -263,21 +252,7 @@ fun NotificationAlertCard(
                         onEnd = { gesturePressed = false },
                     )
                 }
-                .shadow(24.dp, ObsidianCapsuleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(ObsidianCapsuleShape)
-                .background(ObsidianBg)
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(auraColor, Color.Transparent),
-                            center = Offset(size.width * 0.20f, 0f),
-                            radius = size.width * 0.62f,
-                        ),
-                        radius = size.width * 0.62f,
-                        center = Offset(size.width * 0.20f, 0f),
-                    )
-                }
-                .border(1.dp, rimBrush, ObsidianCapsuleShape),
+                .dynamicIslandSurface(accent),
         ) {
             SceneTransitionLayout(state = stlState) {
                 scene(AlertCardScenes.Compact) {

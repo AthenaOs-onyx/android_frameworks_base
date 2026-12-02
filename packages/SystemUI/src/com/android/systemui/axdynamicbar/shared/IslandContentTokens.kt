@@ -183,19 +183,229 @@ internal fun tonalContainer(accent: Color, emphasis: Float = 0.22f): Color {
 
 internal val LocalObsidianIsland = compositionLocalOf { false }
 
-internal val ObsidianBg = Color(0xFF06070A)
-internal val ObsidianSurface = Color(0xFF141822)
-internal val ObsidianBorder = Color.White.copy(alpha = 0.13f)
-internal val ObsidianOnCard = Color(0xFFF6F8FF)
-internal val ObsidianSecondary = Color(0xA6F6F8FF)
-internal val ObsidianPillBg = Color.White.copy(alpha = 0.11f)
-internal val ObsidianIconBtnBg = Color.White.copy(alpha = 0.09f)
+/**
+ * Selectable visual themes for ZeroOne Dynamic Island (persisted in Secure
+ * `ax_dynamic_bar_theme`). Changes apply live without restarting SystemUI.
+ */
+enum class DynamicIslandTheme(val id: Int) {
+    OBSIDIAN(0),
+    LIQUID_GLASS(1),
+    MATERIAL_YOU(2),
+    HYPER_OS(3),
+    NEON_GLOW(4),
+    MINIMAL_LIGHT(5);
+
+    companion object {
+        fun fromId(id: Int): DynamicIslandTheme =
+            entries.firstOrNull { it.id == id } ?: OBSIDIAN
+    }
+}
+
+internal val LocalIslandTheme = compositionLocalOf { DynamicIslandTheme.OBSIDIAN }
+
+internal data class IslandThemePalette(
+    val bg: Color,
+    val blurBg: Color,
+    val surface: Color,
+    val border: Color,
+    val onCard: Color,
+    val secondary: Color,
+    val pillBg: Color,
+    val iconBtnBg: Color,
+    val cornerRadius: Dp,
+    val auraAlpha: Float,
+    val useLiveBlur: Boolean,
+    val hasBorder: Boolean,
+    val borderWidth: Dp,
+    val accentBorder: Boolean,
+    val shadowElevation: Dp,
+    val pagerDotInactive: Color,
+)
+
+@Composable
+internal fun currentIslandPalette(): IslandThemePalette {
+    val theme = LocalIslandTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val isDark = isSystemInDarkTheme()
+    return when (theme) {
+        DynamicIslandTheme.OBSIDIAN -> IslandThemePalette(
+            bg = Color(0xFF06070A),
+            blurBg = Color(0xFF06070A),
+            surface = Color(0xFF141822),
+            border = Color.White.copy(alpha = 0.08f),
+            onCard = Color(0xFFF6F8FF),
+            secondary = Color(0xA6F6F8FF),
+            pillBg = Color.White.copy(alpha = 0.11f),
+            iconBtnBg = Color.White.copy(alpha = 0.09f),
+            cornerRadius = 34.dp,
+            auraAlpha = 0.24f,
+            useLiveBlur = false,
+            hasBorder = true,
+            borderWidth = 1.dp,
+            accentBorder = false,
+            shadowElevation = 24.dp,
+            pagerDotInactive = Color.White.copy(alpha = 0.30f),
+        )
+        DynamicIslandTheme.LIQUID_GLASS -> if (isDark) {
+            IslandThemePalette(
+                bg = Color(0xEE10141D),
+                blurBg = Color(0x8F10141D),
+                surface = Color(0xFF1C2230),
+                border = Color.White.copy(alpha = 0.22f),
+                onCard = Color(0xFFF6F9FF),
+                secondary = Color(0xB8F6F9FF),
+                pillBg = Color.White.copy(alpha = 0.14f),
+                iconBtnBg = Color.White.copy(alpha = 0.12f),
+                cornerRadius = 32.dp,
+                auraAlpha = 0.16f,
+                useLiveBlur = true,
+                hasBorder = true,
+                borderWidth = 1.dp,
+                accentBorder = false,
+                shadowElevation = 20.dp,
+                pagerDotInactive = Color.White.copy(alpha = 0.34f),
+            )
+        } else {
+            IslandThemePalette(
+                bg = Color(0xF0F4F7FC),
+                blurBg = Color(0x9EF4F7FC),
+                surface = Color(0xFFE7ECF5),
+                border = Color.White.copy(alpha = 0.72f),
+                onCard = Color(0xFF121620),
+                secondary = Color(0xA8121620),
+                pillBg = Color.Black.copy(alpha = 0.08f),
+                iconBtnBg = Color.Black.copy(alpha = 0.07f),
+                cornerRadius = 32.dp,
+                auraAlpha = 0.14f,
+                useLiveBlur = true,
+                hasBorder = true,
+                borderWidth = 1.dp,
+                accentBorder = false,
+                shadowElevation = 18.dp,
+                pagerDotInactive = Color.Black.copy(alpha = 0.24f),
+            )
+        }
+        DynamicIslandTheme.MATERIAL_YOU -> {
+            val darkSurface = ColorUtils.calculateLuminance(scheme.surfaceContainerHigh.toArgb()) < 0.5
+            IslandThemePalette(
+                bg = scheme.surfaceContainerHigh,
+                blurBg = scheme.surfaceContainerHigh,
+                surface = scheme.surfaceContainerHighest,
+                border = Color.Transparent,
+                onCard = scheme.onSurface,
+                secondary = scheme.onSurfaceVariant,
+                pillBg = scheme.secondaryContainer.copy(alpha = if (darkSurface) 0.55f else 0.78f),
+                iconBtnBg = scheme.surfaceContainerHighest,
+                cornerRadius = 28.dp,
+                auraAlpha = 0.10f,
+                useLiveBlur = false,
+                hasBorder = false,
+                borderWidth = 0.dp,
+                accentBorder = false,
+                shadowElevation = 16.dp,
+                pagerDotInactive = scheme.onSurface.copy(alpha = 0.28f),
+            )
+        }
+        DynamicIslandTheme.HYPER_OS -> if (isDark) {
+            IslandThemePalette(
+                bg = Color(0xEC16181E),
+                blurBg = Color(0xB516181E),
+                surface = Color(0xFF23262F),
+                border = Color.Transparent,
+                onCard = Color(0xFFF7F8FA),
+                secondary = Color(0xA8F7F8FA),
+                pillBg = Color.White.copy(alpha = 0.12f),
+                iconBtnBg = Color.White.copy(alpha = 0.10f),
+                cornerRadius = 30.dp,
+                auraAlpha = 0f,
+                useLiveBlur = true,
+                hasBorder = false,
+                borderWidth = 0.dp,
+                accentBorder = false,
+                shadowElevation = 18.dp,
+                pagerDotInactive = Color.White.copy(alpha = 0.30f),
+            )
+        } else {
+            IslandThemePalette(
+                bg = Color(0xF0F4F6FA),
+                blurBg = Color(0xC2F4F6FA),
+                surface = Color(0xFFE6EAF2),
+                border = Color.Transparent,
+                onCard = Color(0xFF151821),
+                secondary = Color(0x9E151821),
+                pillBg = Color.Black.copy(alpha = 0.08f),
+                iconBtnBg = Color.Black.copy(alpha = 0.07f),
+                cornerRadius = 30.dp,
+                auraAlpha = 0f,
+                useLiveBlur = true,
+                hasBorder = false,
+                borderWidth = 0.dp,
+                accentBorder = false,
+                shadowElevation = 16.dp,
+                pagerDotInactive = Color.Black.copy(alpha = 0.24f),
+            )
+        }
+        DynamicIslandTheme.NEON_GLOW -> IslandThemePalette(
+            bg = Color(0xFF000000),
+            blurBg = Color(0xFF000000),
+            surface = Color(0xFF0E1118),
+            border = scheme.primary.copy(alpha = 0.72f),
+            onCard = Color(0xFFFFFFFF),
+            secondary = Color(0xB3F0F4FF),
+            pillBg = Color.White.copy(alpha = 0.12f),
+            iconBtnBg = Color.White.copy(alpha = 0.10f),
+            cornerRadius = 34.dp,
+            auraAlpha = 0.38f,
+            useLiveBlur = false,
+            hasBorder = true,
+            borderWidth = 1.25.dp,
+            accentBorder = true,
+            shadowElevation = 24.dp,
+            pagerDotInactive = Color.White.copy(alpha = 0.32f),
+        )
+        DynamicIslandTheme.MINIMAL_LIGHT -> IslandThemePalette(
+            bg = Color(0xFFF8F9FC),
+            blurBg = Color(0xFFF8F9FC),
+            surface = Color(0xFFEBEEF5),
+            border = Color.Black.copy(alpha = 0.07f),
+            onCard = Color(0xFF141720),
+            secondary = Color(0x9E141720),
+            pillBg = Color.Black.copy(alpha = 0.07f),
+            iconBtnBg = Color.Black.copy(alpha = 0.06f),
+            cornerRadius = 28.dp,
+            auraAlpha = 0f,
+            useLiveBlur = false,
+            hasBorder = true,
+            borderWidth = 0.75.dp,
+            accentBorder = false,
+            shadowElevation = 14.dp,
+            pagerDotInactive = Color.Black.copy(alpha = 0.22f),
+        )
+    }
+}
+
+internal val ObsidianBg: Color
+    @Composable get() = currentIslandPalette().bg
+internal val ObsidianSurface: Color
+    @Composable get() = currentIslandPalette().surface
+internal val ObsidianBorder: Color
+    @Composable get() = currentIslandPalette().border
+internal val ObsidianOnCard: Color
+    @Composable get() = currentIslandPalette().onCard
+internal val ObsidianSecondary: Color
+    @Composable get() = currentIslandPalette().secondary
+internal val ObsidianPillBg: Color
+    @Composable get() = currentIslandPalette().pillBg
+internal val ObsidianIconBtnBg: Color
+    @Composable get() = currentIslandPalette().iconBtnBg
 internal val ObsidianActiveTintBg = Color(0x428EA8FF)
 internal val ObsidianActiveTintFg = Color(0xFFA5BCFF)
 internal val ObsidianAccent = Color(0xFF6C8CFF)
 internal val ObsidianOnAccent = Color(0xFF07102A)
-internal val ObsidianCapsuleCorner = 34.dp
-internal val ObsidianCapsuleShape = RoundedCornerShape(ObsidianCapsuleCorner)
+internal val ObsidianCapsuleCorner: Dp
+    @Composable get() = currentIslandPalette().cornerRadius
+internal val ObsidianCapsuleShape: RoundedCornerShape
+    @Composable get() = RoundedCornerShape(ObsidianCapsuleCorner)
 internal val ObsidianMaxWidth = 356.dp
 internal val ObsidianEmerald = Color(0xFF4ADE80)
 internal val ObsidianAmber = Color(0xFFFBBF24)
@@ -283,10 +493,44 @@ internal fun chipContentColorOn(background: Color): Color {
     return if (luminance > 0.4) ChipContentDark else Color.White
 }
 
-/** Status bar pill: obsidian fill with a subtle whisper of the event accent. */
+/** Status bar pill fill adapted to the active [DynamicIslandTheme]. */
 @Composable
 internal fun statusBarDynamicChipFill(accent: Color): Color {
-    return lerp(Color(0xFF0A0D14), accent, 0.16f)
+    val theme = LocalIslandTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val isDark = isSystemInDarkTheme()
+    return when (theme) {
+        DynamicIslandTheme.OBSIDIAN -> lerp(Color(0xFF0A0D14), accent, 0.16f)
+        DynamicIslandTheme.LIQUID_GLASS -> if (isDark) {
+            lerp(Color(0xD6121722), accent, 0.18f)
+        } else {
+            lerp(Color(0xE0F2F6FC), accent, 0.14f)
+        }
+        DynamicIslandTheme.MATERIAL_YOU -> lerp(scheme.surfaceContainerHigh, accent, 0.24f)
+        DynamicIslandTheme.HYPER_OS -> if (isDark) {
+            Color(0xD916181E)
+        } else {
+            Color(0xE8F4F6FA)
+        }
+        DynamicIslandTheme.NEON_GLOW -> lerp(Color(0xFF000000), accent, 0.14f)
+        DynamicIslandTheme.MINIMAL_LIGHT -> lerp(Color(0xFFF8F9FC), accent, 0.10f)
+    }
+}
+
+/** Status bar pill hairline border for the active [DynamicIslandTheme], or null if borderless. */
+@Composable
+internal fun statusBarDynamicChipBorder(accent: Color): Color? {
+    val theme = LocalIslandTheme.current
+    val isDark = isSystemInDarkTheme()
+    return when (theme) {
+        DynamicIslandTheme.OBSIDIAN -> Color.White.copy(alpha = 0.14f)
+        DynamicIslandTheme.LIQUID_GLASS ->
+            if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.72f)
+        DynamicIslandTheme.MATERIAL_YOU -> null
+        DynamicIslandTheme.HYPER_OS -> null
+        DynamicIslandTheme.NEON_GLOW -> accent.copy(alpha = 0.78f)
+        DynamicIslandTheme.MINIMAL_LIGHT -> Color.Black.copy(alpha = 0.08f)
+    }
 }
 
 internal fun darkenColor(color: Color, keep: Float = 0.35f): Color =
@@ -401,8 +645,85 @@ private fun rememberPaletteColor(drawable: Drawable): Color? {
 }
 
 /**
- * Fluid Obsidian Capsule container for ZeroOne Dynamic Island 2.0.
- * Pure #06070A obsidian with subtle radial Monet/event aura and vertical specular hairline rim.
+ * Shared themed surface modifier for both expanded Dynamic Island capsules and incoming
+ * notification alert cards. Applies live backdrop blur (Liquid Glass / HyperOS), optional radial
+ * accent aura, and theme-appropriate rim or borderless finish.
+ */
+@Composable
+internal fun Modifier.dynamicIslandSurface(accent: Color = MaterialTheme.colorScheme.primary): Modifier {
+    val palette = currentIslandPalette()
+    val shape = RoundedCornerShape(palette.cornerRadius)
+    val auraColor = remember(accent, palette.auraAlpha) {
+        if (palette.auraAlpha > 0f) accent.copy(alpha = palette.auraAlpha) else Color.Transparent
+    }
+    val borderBrush = remember(accent, palette.border, palette.hasBorder, palette.accentBorder) {
+        if (!palette.hasBorder) {
+            null
+        } else if (palette.accentBorder) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    accent.copy(alpha = 0.80f),
+                    accent.copy(alpha = 0.26f),
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    palette.border,
+                    palette.border.copy(alpha = palette.border.alpha * 0.35f),
+                )
+            )
+        }
+    }
+
+    val base = this
+        .shadow(
+            elevation = palette.shadowElevation,
+            shape = shape,
+            ambientColor = Color.Black,
+            spotColor = Color.Black,
+        )
+        .then(
+            if (palette.useLiveBlur) {
+                Modifier.surfaceBlurTinted(
+                    shape = shape,
+                    cornerRadius = palette.cornerRadius,
+                    blurFillColor = palette.blurBg,
+                    fallbackFillColor = palette.bg,
+                )
+            } else {
+                Modifier.clip(shape).background(palette.bg)
+            }
+        )
+        .then(
+            if (palette.auraAlpha > 0f) {
+                Modifier.drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(auraColor, Color.Transparent),
+                            center = Offset(size.width * 0.20f, 0f),
+                            radius = size.width * 0.62f,
+                        ),
+                        radius = size.width * 0.62f,
+                        center = Offset(size.width * 0.20f, 0f),
+                    )
+                }
+            } else {
+                Modifier
+            }
+        )
+        .then(
+            if (borderBrush != null && palette.borderWidth > 0.dp) {
+                Modifier.border(palette.borderWidth, borderBrush, shape)
+            } else {
+                Modifier
+            }
+        )
+    return base
+}
+
+/**
+ * Fluid themed Capsule container for ZeroOne Dynamic Island 2.0.
  */
 @Composable
 internal fun ObsidianCapsuleContainer(
@@ -411,39 +732,11 @@ internal fun ObsidianCapsuleContainer(
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val auraColor = remember(accent) { accent.copy(alpha = 0.24f) }
-    val rimBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.03f),
-            )
-        )
-    }
     CompositionLocalProvider(LocalObsidianIsland provides true) {
         Box(
             modifier =
                 modifier
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = ObsidianCapsuleShape,
-                        ambientColor = Color.Black,
-                        spotColor = Color.Black,
-                    )
-                    .clip(ObsidianCapsuleShape)
-                    .background(ObsidianBg)
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(auraColor, Color.Transparent),
-                                center = Offset(size.width * 0.20f, 0f),
-                                radius = size.width * 0.62f,
-                            ),
-                            radius = size.width * 0.62f,
-                            center = Offset(size.width * 0.20f, 0f),
-                        )
-                    }
-                    .border(1.dp, rimBrush, ObsidianCapsuleShape)
+                    .dynamicIslandSurface(accent)
                     .padding(contentPadding),
             content = content,
         )
@@ -459,12 +752,19 @@ internal fun ObsidianPagerIndicator(
     modifier: Modifier = Modifier,
 ) {
     if (pageCount <= 1) return
+    val palette = currentIslandPalette()
     Row(
         modifier =
             modifier
                 .clip(ShapeChip)
-                .background(ObsidianBg.copy(alpha = 0.86f))
-                .border(0.75.dp, Color.White.copy(alpha = 0.12f), ShapeChip)
+                .background(palette.bg.copy(alpha = 0.88f))
+                .then(
+                    if (palette.hasBorder) {
+                        Modifier.border(0.75.dp, palette.border, ShapeChip)
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -477,7 +777,7 @@ internal fun ObsidianPagerIndicator(
                 label = "island_pager_dot_w",
             )
             val dotColor by animateColorAsState(
-                targetValue = if (active) ObsidianOnCard else Color.White.copy(alpha = 0.30f),
+                targetValue = if (active) palette.onCard else palette.pagerDotInactive,
                 label = "island_pager_dot_c",
             )
             Box(

@@ -122,6 +122,7 @@ constructor(
     val isDozing: StateFlow<Boolean> = interactor.isDozing
     val keyguardBatteryChipMode: StateFlow<Int> = interactor.settings.keyguardBatteryChipMode
     val chipStyle: StateFlow<Int> = interactor.settings.chipStyle
+    val islandTheme: StateFlow<Int> = interactor.settings.islandTheme
 
     val keyguardBatteryInfo: StateFlow<KeyguardBatteryInfo> =
         combine(
