@@ -23,17 +23,42 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.android.compose.animation.Expandable
+import com.android.systemui.common.ui.compose.Icon as SysUiIcon
+import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
+import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneModularEditMode
+import com.android.systemui.qs.panels.ui.compose.zeroone.rememberZeroOneCcStyleSpec
+import com.android.systemui.shade.ui.viewmodel.ShadeHeaderViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -203,6 +228,12 @@ constructor(
 
         LaunchedEffectWithLifecycle(key1 = Unit) { contentViewModel.detectShadeModeChanges() }
 
+        val zeroOnePreset = rememberZeroOneQsPreset()
+        val tileDetailsOverlay =
+            activeTileDetailsWhileVisible(quickSettingsContainerViewModel.detailsViewModel)
+        val useFullBleedOemBackdrop =
+            zeroOnePreset != ZeroOneQsPreset.DEFAULT && tileDetailsOverlay == null
+
         Box(
             modifier =
                 modifier
@@ -218,6 +249,7 @@ constructor(
                 enableTransparency = contentViewModel.isTransparencyEnabled,
                 onScrimClicked = contentViewModel::onScrimClicked,
                 panelTopSpacing = 8.dp,
+                panelBackgroundColor = if (useFullBleedOemBackdrop) Color.Transparent else null,
                 onBackgroundPlaced = { bounds, topCornerRadius, bottomCornerRadius ->
                     contentViewModel.onShadeOverlayBoundsChanged(bounds)
                     contentViewModel.onPanelShapeInWindowChanged(
@@ -350,16 +382,31 @@ private fun ContentScope.QuickSettingsContainer(
     ) { state ->
         when (state) {
             ShadeBodyState.Editing -> {
-                EditMode(
-                    viewModel = containerViewModel.editModeViewModel,
-                    modifier =
-                        modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
-                                vertical = QuickSettingsShade.Dimensions.VerticalPadding,
-                            ),
-                )
+                val activePreset = rememberZeroOneQsPreset()
+                if (activePreset != ZeroOneQsPreset.DEFAULT) {
+                    ZeroOneModularEditMode(
+                        preset = activePreset,
+                        viewModel = containerViewModel.editModeViewModel,
+                        modifier =
+                            modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
+                                    vertical = 8.dp,
+                                ),
+                    )
+                } else {
+                    EditMode(
+                        viewModel = containerViewModel.editModeViewModel,
+                        modifier =
+                            modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
+                                    vertical = QuickSettingsShade.Dimensions.VerticalPadding,
+                                ),
+                    )
+                }
             }
 
             ShadeBodyState.TileDetails -> {
@@ -425,32 +472,46 @@ private fun ContentScope.QuickSettingsLayout(
 
         val toolbarViewModel =
             rememberViewModel("QuickSettingsLayout") { toolbarViewModelFactory.create() }
+        val zeroOnePreset = rememberZeroOneQsPreset()
 
-        Toolbar(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .requiredHeight(QuickSettingsShade.Dimensions.ToolbarHeight)
-                    .sysuiResTag("quick_settings_toolbar")
-                    .shadePanelSwipe(enabled = isDualShade),
-            viewModel = toolbarViewModel,
-            isFullyVisible = { layoutState.isIdle(contentKey) },
-        )
-
-        VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
-
-        if (LocalSceneContainerPreloadedResources.current.isFullWidthShade) {
-            QuickSettingsOverlayHeader(
-                viewModel = qsContainerViewModel.shadeHeaderViewModel,
+        if (zeroOnePreset != ZeroOneQsPreset.DEFAULT) {
+            ZeroOneOemShadeHeader(
+                preset = zeroOnePreset,
+                headerViewModel = qsContainerViewModel.shadeHeaderViewModel,
+                toolbarViewModel = toolbarViewModel,
+                onEditClick = { qsContainerViewModel.editModeViewModel.startEditing() },
                 modifier =
-                    Modifier.element(QuickSettingsShade.Elements.Header)
-                        .dualShadePart(rank = 0f, key = "header")
+                    Modifier.fillMaxWidth()
+                        .dualShadePart(rank = 0.2f, key = "zo_oem_header")
                         .shadePanelSwipe(enabled = isDualShade),
             )
-            VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
+            VerticalSeparator(10.dp)
+        } else {
+            Toolbar(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .requiredHeight(QuickSettingsShade.Dimensions.ToolbarHeight)
+                        .sysuiResTag("quick_settings_toolbar")
+                        .shadePanelSwipe(enabled = isDualShade),
+                viewModel = toolbarViewModel,
+                isFullyVisible = { layoutState.isIdle(contentKey) },
+            )
+
+            VerticalSeparator(QuickSettingsShade.Dimensions.ToolbarBottomPadding)
+
+            if (LocalSceneContainerPreloadedResources.current.isFullWidthShade) {
+                QuickSettingsOverlayHeader(
+                    viewModel = qsContainerViewModel.shadeHeaderViewModel,
+                    modifier =
+                        Modifier.element(QuickSettingsShade.Elements.Header)
+                            .dualShadePart(rank = 0f, key = "header")
+                            .shadePanelSwipe(enabled = isDualShade),
+                )
+                VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
+            }
         }
 
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState)) {
-            val zeroOnePreset = rememberZeroOneQsPreset()
             if (zeroOnePreset != ZeroOneQsPreset.DEFAULT) {
                 ZeroOneControlCenterLayout(
                     preset = zeroOnePreset,
@@ -463,6 +524,7 @@ private fun ContentScope.QuickSettingsLayout(
                             audioDetailsViewModelFactory.create()
                         )
                     },
+                    isEditButtonAllowed = zeroOnePreset == ZeroOneQsPreset.HYPER_OS,
                     useSharedElements = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -584,6 +646,106 @@ private fun ContentScope.QuickSettingsLayout(
             }
 
             VerticalSeparator(QuickSettingsShade.Dimensions.VerticalPadding)
+        }
+    }
+}
+
+@Composable
+private fun ZeroOneOemShadeHeader(
+    preset: ZeroOneQsPreset,
+    headerViewModel: ShadeHeaderViewModel,
+    toolbarViewModel: ToolbarViewModel,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spec = rememberZeroOneCcStyleSpec(preset)
+    val dateText = headerViewModel.shorterDateText.ifBlank { headerViewModel.longerDateText }
+    val showEditInHeader = preset != ZeroOneQsPreset.HYPER_OS
+    val chipBg = spec.footerPillBg
+    val chipFg = spec.footerIconTint
+    val editDesc = stringResource(R.string.qs_edit_edit_tab)
+
+    Row(
+        modifier = modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = dateText,
+            style =
+                TextStyle(
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.1.sp,
+                ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showEditInHeader) {
+                Box(
+                    modifier =
+                        Modifier.size(36.dp)
+                            .clip(CircleShape)
+                            .background(chipBg)
+                            .clickable(onClick = onEditClick)
+                            .semantics {
+                                contentDescription = editDesc
+                                role = Role.Button
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = null,
+                        tint = chipFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            ZeroOneOemHeaderActionButton(
+                model = toolbarViewModel.settingsButtonViewModel,
+                containerColor = chipBg,
+                iconTint = chipFg,
+            )
+
+            if (showEditInHeader) {
+                ZeroOneOemHeaderActionButton(
+                    model = toolbarViewModel.powerButtonViewModel,
+                    containerColor = chipBg,
+                    iconTint = chipFg,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZeroOneOemHeaderActionButton(
+    model: FooterActionsButtonViewModel?,
+    containerColor: Color,
+    iconTint: Color,
+) {
+    if (model == null) return
+    Expandable(
+        color = containerColor,
+        shape = CircleShape,
+        onClick = model.onClick,
+        modifier = Modifier.size(36.dp).semantics { role = Role.Button },
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SysUiIcon(
+                icon = model.icon,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

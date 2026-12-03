@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -783,6 +784,175 @@ private fun ZeroOneVerticalCapsuleSlider(
         }
 
         // Specular outer rim drawn over fill + track so edges stay crisp at 100% fill
+        spec.sliderBorder?.let { rim ->
+            Box(modifier = Modifier.fillMaxSize().border(rim.width, rim.brush, shape))
+        }
+    }
+}
+
+/**
+ * Horizontal capsule Brightness slider (Nothing OS Control Center style, Image 6).
+ * Supports horizontal drag, tap-to-seek, haptics, and tapping the left sun icon to toggle
+ * Adaptive Brightness while locking horizontal shade swipe via [dualShadeControlGesture].
+ */
+@Composable
+fun ZeroOneHorizontalBrightnessSlider(
+    viewModel: BrightnessSliderViewModel,
+    spec: ZeroOneCcStyleSpec,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val gamma = viewModel.currentBrightness.value
+    val minVal = viewModel.minBrightness.value
+    val maxVal = viewModel.maxBrightness.value
+    val span = (maxVal - minVal).coerceAtLeast(1)
+    val autoMode = viewModel.autoMode
+    val restriction by
+        viewModel.policyRestriction.collectAsStateWithLifecycle(
+            initialValue = PolicyRestriction.NoRestriction
+        )
+    val hapticsEnabled =
+        rememberSystemIntSetting(Settings.System.QS_BRIGHTNESS_SLIDER_HAPTIC, 1) == 1
+    val isRestricted = restriction is PolicyRestriction.Restricted
+    val externalFraction =
+        if (gamma == BrightnessSliderViewModel.initialValue.value) {
+            0.5f
+        } else {
+            ((gamma - minVal).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        }
+
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(externalFraction) }
+    var lastHapticBucket by remember { mutableIntStateOf(-1) }
+    var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+    DisposableEffectWithLifecycle(Unit) {
+        onDispose {
+            if (isDragging) {
+                isDragging = false
+                viewModel.setIsDragging(false)
+            }
+        }
+    }
+
+    val targetFraction = if (isDragging) dragFraction else externalFraction
+    val animatedFraction by
+        animateFloatAsState(
+            targetValue = targetFraction,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "ZeroOneHorizBrightnessFill",
+        )
+    val displayFraction = if (isDragging) dragFraction else animatedFraction
+    val iconRes =
+        BrightnessSliderViewModel.getIconForPercentage((displayFraction * 100f).coerceIn(0f, 100f))
+    val hasAutoBrightness = remember(context) {
+        context.resources.getBoolean(com.android.internal.R.bool.config_automatic_brightness_available)
+    }
+
+    fun fractionToGamma(f: Float): Int =
+        (minVal + (f.coerceIn(0f, 1f) * span).roundToInt()).coerceIn(minVal, maxVal)
+
+    fun maybeTick(f: Float) {
+        if (!hapticsEnabled) return
+        val bucket = (f.coerceIn(0f, 1f) * 16f).roundToInt()
+        if (bucket != lastHapticBucket) {
+            lastHapticBucket = bucket
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+
+    val shape = CircleShape
+    val currentRestricted by rememberUpdatedState(isRestricted)
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .dualShadeControlGesture()
+                .clip(shape)
+                .background(spec.sliderTrackBg, shape)
+                .onSizeChanged { sizePx = it }
+                .pointerInput(hasAutoBrightness) {
+                    detectTapGestures { offset ->
+                        if (currentRestricted) return@detectTapGestures
+                        val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                        if (hasAutoBrightness && offset.x <= 56.dp.toPx()) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            val next =
+                                if (autoMode) Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                                else Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                            Settings.System.putInt(
+                                context.contentResolver,
+                                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                                next,
+                            )
+                        } else {
+                            val f = (offset.x / w).coerceIn(0f, 1f)
+                            maybeTick(f)
+                            scope.launch { viewModel.onDrag(Drag.Stopped(GammaBrightness(fractionToGamma(f)))) }
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { startOffset ->
+                            if (currentRestricted) return@detectHorizontalDragGestures
+                            val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                            val f = (startOffset.x / w).coerceIn(0f, 1f)
+                            isDragging = true
+                            dragFraction = f
+                            viewModel.setIsDragging(true)
+                            maybeTick(f)
+                            scope.launch { viewModel.onDrag(Drag.Dragging(GammaBrightness(fractionToGamma(f)))) }
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            if (!isDragging || currentRestricted) return@detectHorizontalDragGestures
+                            change.consume()
+                            val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                            val f = (change.position.x / w).coerceIn(0f, 1f)
+                            dragFraction = f
+                            maybeTick(f)
+                            scope.launch { viewModel.onDrag(Drag.Dragging(GammaBrightness(fractionToGamma(f)))) }
+                        },
+                        onDragEnd = {
+                            if (!isDragging) return@detectHorizontalDragGestures
+                            val finalF = dragFraction
+                            isDragging = false
+                            viewModel.setIsDragging(false)
+                            scope.launch { viewModel.onDrag(Drag.Stopped(GammaBrightness(fractionToGamma(finalF)))) }
+                        },
+                        onDragCancel = {
+                            if (!isDragging) return@detectHorizontalDragGestures
+                            isDragging = false
+                            viewModel.setIsDragging(false)
+                        },
+                    )
+                },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Active capsule fill
+        Box(
+            modifier =
+                Modifier.fillMaxHeight()
+                    .fillMaxWidth(displayFraction.coerceIn(0.14f, 1f))
+                    .clip(shape)
+                    .background(spec.sliderFillBg, shape)
+        )
+        // Left sun / auto-brightness icon
+        Box(
+            modifier = Modifier.padding(start = 16.dp).size(26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = "Brightness",
+                tint = spec.brightnessIconOnFill,
+                modifier = Modifier.size(21.dp),
+            )
+        }
         spec.sliderBorder?.let { rim ->
             Box(modifier = Modifier.fillMaxSize().border(rim.width, rim.brush, shape))
         }

@@ -9,8 +9,10 @@ package com.android.systemui.qs.panels.ui.compose.zeroone
 
 import android.app.ActivityOptions
 import android.app.BroadcastOptions
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -277,14 +279,53 @@ fun ContentScope.ZeroOneControlCenterLayout(
     val spec = rememberZeroOneCcStyleSpec(preset)
     val showLabels = rememberZeroOneCcShowLabels(preset)
     val allTiles = containerViewModel.tileGridViewModel.tileViewModels
-    val heroTiles = remember(allTiles) { allTiles.take(2) }
-    val gridTiles = remember(allTiles) { if (allTiles.size > 2) allTiles.drop(2) else emptyList() }
     val detailsViewModel = containerViewModel.detailsViewModel
     val showEditButton =
         isEditButtonAllowed && rememberQsSystemBoolSetting(Settings.System.QS_SHOW_EDIT_BUTTON, true)
 
+    val showMediaModule = rememberZeroOneCcModuleEnabled(ZEROONE_QS_CC_SHOW_MEDIA_KEY, true)
+    val showSlidersModule = rememberZeroOneCcModuleEnabled(ZEROONE_QS_CC_SHOW_SLIDERS_KEY, true)
+    val showRingerModule =
+        rememberZeroOneCcModuleEnabled(ZEROONE_QS_CC_SHOW_RINGER_KEY, spec.defaultRingerModule)
+    val showWideRowModule =
+        rememberZeroOneCcModuleEnabled(ZEROONE_QS_CC_SHOW_WIDE_ROW_KEY, spec.defaultSecondaryWideRow)
+    val showSmartHubModule =
+        rememberZeroOneCcModuleEnabled(ZEROONE_QS_CC_SHOW_SMARTHUB_KEY, spec.showHyperOsSmartHub)
+
     // Keep all tiles subscribed to live QSTile callbacks while QS is visible.
     TileListener(allTiles, listening)
+
+    if (spec.isNothingLayout) {
+        ZeroOneNothingControlCenterLayout(
+            spec = spec,
+            allTiles = allTiles,
+            showLabels = showLabels,
+            showMediaModule = showMediaModule,
+            showSlidersModule = showSlidersModule,
+            showRingerModule = showRingerModule,
+            containerViewModel = containerViewModel,
+            mediaViewModelFactory = mediaViewModelFactory,
+            mediaUiBehavior = mediaUiBehavior,
+            onVolumeSettingsClicked = onVolumeSettingsClicked,
+            qsMediaHost = qsMediaHost,
+            qsMediaVisible = qsMediaVisible,
+            qsExpansion = qsExpansion,
+            listening = listening,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val heroTiles = remember(allTiles) { allTiles.take(2) }
+    val secondaryWideTiles =
+        remember(allTiles, showWideRowModule) {
+            if (showWideRowModule && allTiles.size > 2) allTiles.drop(2).take(2) else emptyList()
+        }
+    val gridTiles =
+        remember(allTiles, secondaryWideTiles.size) {
+            val dropCount = 2 + secondaryWideTiles.size
+            if (allTiles.size > dropCount) allTiles.drop(dropCount) else emptyList()
+        }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -327,7 +368,7 @@ fun ContentScope.ZeroOneControlCenterLayout(
             }
         }
 
-        // 2. Signature Bento Row: Generous Full-Bleed Media Card + Slender Vertical Capsule Sliders
+        // 2. Signature Bento Row: Media Card + Vertical Capsule Sliders (both modular)
         val showBrightness = containerViewModel.isBrightnessSliderVisible
         val screenWidthDp = LocalConfiguration.current.screenWidthDp
         val effectiveSliderWidth =
@@ -336,86 +377,127 @@ fun ContentScope.ZeroOneControlCenterLayout(
         val attachLegacyMediaHost =
             !MediaControlsInComposeFlag.isEnabled && qsMediaHost != null && qsMediaVisible
 
-        Row(
-            modifier = Modifier.fillMaxWidth().height(spec.bentoHeight),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Left: Full-bleed Bento Media Card (takes remaining width ~230-244dp)
-            // Keep MediaHost out of dualShadePart parent translation/scale transforms so
-            // MediaHierarchyManager animates Notification Shade <-> QS media at a locked 120fps
-            // with zero double-transform fighting or layout feedback jitter.
-            val mediaSlotMod =
-                if (!attachLegacyMediaHost) {
-                    Modifier.weight(1f)
-                        .fillMaxHeight()
-                        .dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
-                } else {
-                    Modifier.weight(1f).fillMaxHeight()
+        if (showMediaModule || showSlidersModule) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(spec.bentoHeight),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showMediaModule) {
+                    val mediaSlotMod =
+                        if (!attachLegacyMediaHost) {
+                            Modifier.weight(1f)
+                                .fillMaxHeight()
+                                .dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
+                        } else {
+                            Modifier.weight(1f).fillMaxHeight()
+                        }
+                    if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
+                        Element(Media.Elements.MediaCarousel, mediaSlotMod) {
+                            ZeroOneBentoMediaCard(
+                                spec = spec,
+                                mediaViewModelFactory = mediaViewModelFactory,
+                                mediaUiBehavior = mediaUiBehavior,
+                                listening = listening,
+                                onVolumeSettingsClicked = onVolumeSettingsClicked,
+                                qsMediaHost = qsMediaHost,
+                                qsMediaVisible = qsMediaVisible,
+                                qsExpansion = qsExpansion,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        ZeroOneBentoMediaCard(
+                            spec = spec,
+                            mediaViewModelFactory = mediaViewModelFactory,
+                            mediaUiBehavior = mediaUiBehavior,
+                            listening = listening,
+                            onVolumeSettingsClicked = onVolumeSettingsClicked,
+                            qsMediaHost = qsMediaHost,
+                            qsMediaVisible = qsMediaVisible,
+                            qsExpansion = qsExpansion,
+                            modifier = mediaSlotMod,
+                        )
+                    }
                 }
-            if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
-                Element(Media.Elements.MediaCarousel, mediaSlotMod) {
-                    ZeroOneBentoMediaCard(
-                        spec = spec,
-                        mediaViewModelFactory = mediaViewModelFactory,
-                        mediaUiBehavior = mediaUiBehavior,
-                        listening = listening,
-                        onVolumeSettingsClicked = onVolumeSettingsClicked,
-                        qsMediaHost = qsMediaHost,
-                        qsMediaVisible = qsMediaVisible,
-                        qsExpansion = qsExpansion,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            } else {
-                ZeroOneBentoMediaCard(
-                    spec = spec,
-                    mediaViewModelFactory = mediaViewModelFactory,
-                    mediaUiBehavior = mediaUiBehavior,
-                    listening = listening,
-                    onVolumeSettingsClicked = onVolumeSettingsClicked,
-                    qsMediaHost = qsMediaHost,
-                    qsMediaVisible = qsMediaVisible,
-                    qsExpansion = qsExpansion,
-                    modifier = mediaSlotMod,
-                )
-            }
 
-            // Right: Vertical Brightness + Volume Sliders.
-            // In HyperOS 3 column-aligned mode, the two sliders share the right half (weight 1f)
-            // so Media (left 2 cols) + Brightness (col 3) + Volume (col 4) align 1:1 with the grid.
+                if (showSlidersModule) {
+                    Row(
+                        modifier =
+                            Modifier.thenIf(spec.useColumnAlignedSliders || !showMediaModule) {
+                                    Modifier.weight(1f)
+                                }
+                                .fillMaxHeight()
+                                .dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(
+                                if (spec.useColumnAlignedSliders || !showMediaModule) 12.dp else 10.dp
+                            ),
+                    ) {
+                        if (showBrightness) {
+                            val brightMod =
+                                if (spec.useColumnAlignedSliders || !showMediaModule) {
+                                    Modifier.weight(1f).fillMaxHeight()
+                                } else {
+                                    Modifier.width(effectiveSliderWidth).fillMaxHeight()
+                                }
+                            ZeroOneVerticalBrightnessSlider(
+                                viewModel = containerViewModel.brightnessSliderViewModel,
+                                spec = spec,
+                                modifier = brightMod,
+                            )
+                        }
+
+                        val volMod =
+                            if (spec.useColumnAlignedSliders || !showMediaModule) {
+                                Modifier.weight(1f).fillMaxHeight()
+                            } else {
+                                Modifier.width(effectiveSliderWidth).fillMaxHeight()
+                            }
+                        ZeroOneVerticalVolumeSlider(
+                            viewModel = volumeSliderViewModel,
+                            spec = spec,
+                            onSettingsClicked = onVolumeSettingsClicked,
+                            modifier = volMod,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2.3. Optional 3-Way Ringer Mode Segmented Pill (Ring / Vibrate / Silent)
+        if (showRingerModule) {
+            ZeroOneRingerModePill(
+                spec = spec,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .dualShadePart(rank = 1.5f, key = "zo_cc_ringer_pill"),
+            )
+        }
+
+        // 2.4. OxygenOS 16 Signature Row-3 Dual Wide Pills (e.g., Mobile data + Flashlight)
+        if (secondaryWideTiles.isNotEmpty()) {
             Row(
                 modifier =
-                    Modifier.thenIf(spec.useColumnAlignedSliders) { Modifier.weight(1f) }
-                        .fillMaxHeight()
-                        .dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
-                horizontalArrangement =
-                    Arrangement.spacedBy(if (spec.useColumnAlignedSliders) 12.dp else 10.dp),
+                    Modifier.fillMaxWidth()
+                        .dualShadePart(rank = 1.65f, key = "zo_cc_secondary_wide_row"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (showBrightness) {
-                    val brightMod =
-                        if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
-                        else Modifier.width(effectiveSliderWidth).fillMaxHeight()
-                    ZeroOneVerticalBrightnessSlider(
-                        viewModel = containerViewModel.brightnessSliderViewModel,
+                secondaryWideTiles.forEach { tile ->
+                    ZeroOneSecondaryWidePill(
+                        tile = tile,
                         spec = spec,
-                        modifier = brightMod,
+                        detailsViewModel = detailsViewModel,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-
-                val volMod =
-                    if (spec.useColumnAlignedSliders) Modifier.weight(1f).fillMaxHeight()
-                    else Modifier.width(effectiveSliderWidth).fillMaxHeight()
-                ZeroOneVerticalVolumeSlider(
-                    viewModel = volumeSliderViewModel,
-                    spec = spec,
-                    onSettingsClicked = onVolumeSettingsClicked,
-                    modifier = volMod,
-                )
+                if (secondaryWideTiles.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
 
         // 2.5. Authentic HyperOS 3 Smart Hub / Connected Devices Strip
-        if (spec.showHyperOsSmartHub) {
+        if (showSmartHubModule) {
             ZeroOneHyperOsSmartHubStrip(
                 spec = spec,
                 allTiles = allTiles,
@@ -427,23 +509,17 @@ fun ContentScope.ZeroOneControlCenterLayout(
             )
         }
 
-        // 3. Paginated 4-Column Control Center Tile Grid
+        // 3. 4-Column Control Center Tile Grid (Vertical for HyperOS = zero swipe-sideways conflict)
         val rowsPerPage = if (showLabels) spec.gridRowsWithLabels else spec.gridRowsIconOnly
         val pageSize = (spec.gridColumns * rowsPerPage).coerceAtLeast(4)
-        val pages = remember(gridTiles, pageSize) { gridTiles.chunked(pageSize) }
+        val pages =
+            remember(gridTiles, pageSize, spec.useVerticalTileGrid) {
+                if (spec.useVerticalTileGrid) listOf(gridTiles) else gridTiles.chunked(pageSize)
+            }
         val pagerState = rememberPagerState(initialPage = 0) { pages.size.coerceAtLeast(1) }
         val dualShadeMotion = LocalDualShadeMotion.current
 
         if (gridTiles.isNotEmpty()) {
-            LaunchedEffect(listening, pagerState) {
-                snapshotFlow { listening() }
-                    .collect { active ->
-                        if (active && dualShadeMotion == null && pagerState.currentPage != 0) {
-                            pagerState.scrollToPage(0)
-                        }
-                    }
-            }
-
             BoxWithConstraints(
                 modifier =
                     Modifier.fillMaxWidth().dualShadePart(rank = 2.4f, key = "zo_cc_tile_pager")
@@ -452,17 +528,8 @@ fun ContentScope.ZeroOneControlCenterLayout(
                 val maxPerTile = ((maxWidth - (12.dp * (cols - 1))) / cols).coerceAtLeast(52.dp)
                 val effectiveTileSize = spec.tileSize.coerceAtMost(maxPerTile)
 
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth(),
-                    pageSpacing = 12.dp,
-                    beyondViewportPageCount = 1,
-                    verticalAlignment = Alignment.Top,
-                ) { pageIndex ->
-                    val pageTiles = pages.getOrElse(pageIndex) { emptyList() }
-                    val tileRows = remember(pageTiles, cols) {
-                        pageTiles.chunked(cols)
-                    }
+                if (spec.useVerticalTileGrid) {
+                    val tileRows = remember(gridTiles, cols) { gridTiles.chunked(cols) }
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 14.dp),
@@ -473,9 +540,6 @@ fun ContentScope.ZeroOneControlCenterLayout(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 rowTiles.forEach { tile ->
-                                    // Keep grid tiles inside QuickSettingsContent rather than
-                                    // shared elements with QQS row 2, so QQS tiles fade cleanly
-                                    // instead of flying straight over the Bento Media + Sliders.
                                     ZeroOneControlCenterTile(
                                         tile = tile,
                                         spec = spec,
@@ -487,6 +551,52 @@ fun ContentScope.ZeroOneControlCenterLayout(
                                 }
                                 repeat(cols - rowTiles.size) {
                                     Spacer(Modifier.width(effectiveTileSize))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LaunchedEffect(listening, pagerState) {
+                        snapshotFlow { listening() }
+                            .collect { active ->
+                                if (active && dualShadeMotion == null && pagerState.currentPage != 0) {
+                                    pagerState.scrollToPage(0)
+                                }
+                            }
+                    }
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth(),
+                        pageSpacing = 12.dp,
+                        beyondViewportPageCount = 1,
+                        userScrollEnabled = pages.size > 1,
+                        verticalAlignment = Alignment.Top,
+                    ) { pageIndex ->
+                        val pageTiles = pages.getOrElse(pageIndex) { emptyList() }
+                        val tileRows = remember(pageTiles, cols) { pageTiles.chunked(cols) }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 14.dp),
+                        ) {
+                            tileRows.forEach { rowTiles ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    rowTiles.forEach { tile ->
+                                        ZeroOneControlCenterTile(
+                                            tile = tile,
+                                            spec = spec,
+                                            tileSize = effectiveTileSize,
+                                            showLabel = showLabels,
+                                            detailsViewModel = detailsViewModel,
+                                            modifier = Modifier.width(effectiveTileSize),
+                                        )
+                                    }
+                                    repeat(cols - rowTiles.size) {
+                                        Spacer(Modifier.width(effectiveTileSize))
+                                    }
                                 }
                             }
                         }
@@ -1864,7 +1974,7 @@ private fun ZeroOneControlCenterTile(
                         textAlign = TextAlign.Center,
                         lineHeight = 13.sp,
                     ),
-                maxLines = 1,
+                maxLines = if (spec.twoLineTileLabels) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
             )
@@ -2242,4 +2352,683 @@ private fun Context.resolveTileIcon(icon: IconProvider): SysUiIcon {
             SysUiIcon.Loaded(it.getDrawable(this), null)
         }
     } ?: SysUiIcon.Resource(R.drawable.ic_error_outline, null)
+}
+
+/**
+ * Live 3-way Ringer Mode segmented pill (Ring / Vibrate / Silent) used by OxygenOS 16 modular
+ * layouts and Nothing OS Control Center. Syncs live with [AudioManager.RINGER_MODE_CHANGED_ACTION].
+ */
+@Composable
+private fun ZeroOneRingerModePill(
+    spec: ZeroOneCcStyleSpec,
+    modifier: Modifier = Modifier,
+    height: Dp = 58.dp,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+    var ringerMode by remember {
+        mutableIntStateOf(audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL)
+    }
+
+    DisposableEffect(context, audioManager) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    ringerMode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+                }
+            }
+        runCatching {
+            context.registerReceiver(
+                receiver,
+                IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    val pillShape = RoundedCornerShape(height / 2)
+    val items =
+        listOf(
+            Triple(AudioManager.RINGER_MODE_NORMAL, R.drawable.ic_volume_ringer, "Ring"),
+            Triple(AudioManager.RINGER_MODE_VIBRATE, R.drawable.ic_volume_ringer_vibrate, "Vibrate"),
+            Triple(AudioManager.RINGER_MODE_SILENT, R.drawable.ic_volume_ringer_mute, "Silent"),
+        )
+
+    Row(
+        modifier =
+            modifier
+                .height(height)
+                .dualShadeControlGesture()
+                .clip(pillShape)
+                .background(spec.tileInactiveBg, pillShape)
+                .thenIf(spec.tileInactiveBorder != null) {
+                    Modifier.border(spec.tileInactiveBorder!!.width, spec.tileInactiveBorder.brush, pillShape)
+                }
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (mode, iconRes, label) ->
+            val selected = ringerMode == mode
+            val bg by
+                animateColorAsState(
+                    targetValue =
+                        if (selected) {
+                            if (spec.isNothingLayout) Color(0xFF42454A) else Color(0xFFF7FFFFFF)
+                        } else {
+                            Color.Transparent
+                        },
+                    animationSpec = tween(160),
+                    label = "RingerPillBg",
+                )
+            val tint by
+                animateColorAsState(
+                    targetValue =
+                        if (selected) {
+                            when {
+                                spec.isNothingLayout -> Color.White
+                                mode == AudioManager.RINGER_MODE_NORMAL -> Color(0xFF2979FF)
+                                else -> Color(0xFFEF4444)
+                            }
+                        } else {
+                            spec.tileInactiveIcon.copy(alpha = 0.72f)
+                        },
+                    animationSpec = tween(160),
+                    label = "RingerPillTint",
+                )
+            Box(
+                modifier =
+                    Modifier.weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(bg)
+                        .clickable {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            runCatching {
+                                audioManager?.ringerMode = mode
+                                ringerMode = mode
+                            }
+                        }
+                        .semantics {
+                            contentDescription = label
+                            role = Role.RadioButton
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Compact 2-wide capsule pill tile (OxygenOS 16 Row 3 e.g. Mobile data + Flashlight, and Nothing
+ * OS Row 4 wide pill). Tapping toggles or opens tile details.
+ */
+@Composable
+private fun ZeroOneSecondaryWidePill(
+    tile: TileViewModel,
+    spec: ZeroOneCcStyleSpec,
+    detailsViewModel: DetailsViewModel?,
+    modifier: Modifier = Modifier,
+    height: Dp = 58.dp,
+) {
+    LocalConfiguration.current
+    val resources = LocalResources.current
+    val view = LocalView.current
+    val uiState by
+        produceState(tile.currentState.toUiState(resources), tile, resources) {
+            tile.state.collect { value = it.toUiState(resources) }
+        }
+    val icon by
+        produceState(tile.currentState.toIconProvider(), tile) {
+            tile.state.collect { value = it.toIconProvider() }
+        }
+
+    val isActive = uiState.visualState == STATE_ACTIVE
+    val isDualTarget = uiState.handlesToggleClick
+    val isClickable = uiState.handlesMainClick
+    val shape = RoundedCornerShape(height / 2)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val activeSemantic =
+        if (spec.useSemanticHyperOsAccents) {
+            resolveHyperOsSemanticAccent(tile.spec.spec, fallback = spec.tileActiveIcon)
+        } else {
+            spec.tileActiveIcon
+        }
+    val targetBg =
+        if (isActive) {
+            if (spec.isNothingLayout) Color(0xFFF4F4F4) else spec.tileActiveBg
+        } else {
+            spec.tileInactiveBg
+        }
+    val animatedBg by animateColorAsState(targetBg, tween(180), label = "SecWideBg")
+    val iconColor by
+        animateColorAsState(
+            if (isActive) {
+                if (spec.isNothingLayout) Color(0xFF141517) else activeSemantic
+            } else {
+                spec.tileInactiveIcon
+            },
+            tween(180),
+            label = "SecWideIcon",
+        )
+    val textColor =
+        if (isActive) {
+            Color(0xFF141517)
+        } else {
+            spec.tileLabelColor
+        }
+    val subtitle = uiState.secondaryLabel?.takeIf { it.isNotBlank() }
+
+    val expandableController = rememberExpandableController(color = { animatedBg }, shape = shape)
+    Expandable(
+        controller = expandableController,
+        modifier =
+            modifier
+                .height(height)
+                .dualShadePress(interactionSource)
+                .dualShadeControlGesture()
+                .clip(shape)
+                .background(animatedBg, shape)
+                .thenIf(!isActive && spec.tileInactiveBorder != null) {
+                    Modifier.border(spec.tileInactiveBorder!!.width, spec.tileInactiveBorder.brush, shape)
+                },
+        useModifierBasedImplementation = true,
+    ) { exp ->
+        val onClick = {
+            if (isClickable) {
+                view.performHapticFeedback(
+                    if (isActive) HapticFeedbackConstants.TOGGLE_OFF
+                    else HapticFeedbackConstants.TOGGLE_ON
+                )
+                if (isDualTarget) {
+                    tile.toggleClick()
+                } else {
+                    val hasDetails =
+                        QsDetailedView.isEnabled && detailsViewModel?.onTileClicked(tile.spec) == true
+                    if (!hasDetails) {
+                        tile.mainClick(exp)
+                    }
+                }
+            }
+        }
+        val onLongClick: (() -> Unit)? =
+            if (uiState.handlesSettingsClick) {
+                {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    tile.settingsClick(exp)
+                }
+            } else null
+
+        Row(
+            modifier =
+                Modifier.fillMaxSize()
+                    .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                    .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SmallTileContent(
+                iconProvider = { resolveTileIcon(icon) },
+                color = iconColor,
+                size = { 21.dp },
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                BasicText(
+                    text = uiState.label,
+                    style =
+                        TextStyle(
+                            color = textColor,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 16.sp,
+                        ),
+                    maxLines = if (subtitle != null) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    BasicText(
+                        text = subtitle,
+                        style =
+                            TextStyle(
+                                color = textColor.copy(alpha = 0.65f),
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                            ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Authentic Nothing OS Control Center layout (Image 6 reference):
+ * - Top 2x2 Left: 4 matte circular tiles (Wi-Fi, Data, Hotspot/BT, Airplane)
+ * - Top 2x2 Right: Big square Bluetooth / Connected Audio Device widget card
+ * - Row 3: 2-wide 3-way Ringer Mode pill + 2 circular tiles
+ * - Row 4: 2-wide Pill tile + 2 circular tiles (Nothing Red #D71920 active highlight)
+ * - Remaining tiles in clean 4-col matte circular rows
+ * - Horizontal Brightness capsule slider
+ * - Full-width Media Player card at the bottom
+ */
+@Composable
+private fun ContentScope.ZeroOneNothingControlCenterLayout(
+    spec: ZeroOneCcStyleSpec,
+    allTiles: List<TileViewModel>,
+    showLabels: Boolean,
+    showMediaModule: Boolean,
+    showSlidersModule: Boolean,
+    showRingerModule: Boolean,
+    containerViewModel: QuickSettingsContainerViewModel,
+    mediaViewModelFactory: MediaViewModel.Factory,
+    mediaUiBehavior: MediaUiBehavior,
+    onVolumeSettingsClicked: () -> Unit,
+    qsMediaHost: MediaHost?,
+    qsMediaVisible: Boolean,
+    qsExpansion: () -> Float,
+    listening: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val detailsViewModel = containerViewModel.detailsViewModel
+    val btTile =
+        remember(allTiles) {
+            allTiles.firstOrNull {
+                val s = it.spec.spec.lowercase()
+                s == "bt" || "bluetooth" in s
+            }
+        }
+    val nonBtTiles =
+        remember(allTiles, btTile) {
+            if (btTile != null) allTiles.filterNot { it.spec == btTile.spec } else allTiles
+        }
+    val topQuad = remember(nonBtTiles) { nonBtTiles.take(4) }
+    val row3Right = remember(nonBtTiles) { nonBtTiles.drop(4).take(2) }
+    val row4Wide = remember(nonBtTiles) { nonBtTiles.drop(6).firstOrNull() }
+    val row4Right = remember(nonBtTiles) { nonBtTiles.drop(7).take(2) }
+    val remainingTiles = remember(nonBtTiles) { nonBtTiles.drop(9) }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GridAnchor()
+
+        // 1. Top Bento: Left 2x2 Circular Tiles + Right 2x2 Bluetooth / Audio Device Widget
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().dualShadePart(rank = 0.6f, key = "zo_nothing_top")
+        ) {
+            val circleSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 74.dp)
+            val blockHeight = (circleSize * 2) + 12.dp
+
+            Row(
+                modifier = Modifier.fillMaxWidth().height(blockHeight),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Left 2x2 circles
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        topQuad.take(2).forEach { tile ->
+                            ZeroOneControlCenterTile(
+                                tile = tile,
+                                spec = spec,
+                                tileSize = circleSize,
+                                showLabel = false,
+                                detailsViewModel = detailsViewModel,
+                                modifier = Modifier.width(circleSize),
+                            )
+                        }
+                        repeat((2 - topQuad.take(2).size).coerceAtLeast(0)) {
+                            Spacer(Modifier.width(circleSize))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        topQuad.drop(2).take(2).forEach { tile ->
+                            ZeroOneControlCenterTile(
+                                tile = tile,
+                                spec = spec,
+                                tileSize = circleSize,
+                                showLabel = false,
+                                detailsViewModel = detailsViewModel,
+                                modifier = Modifier.width(circleSize),
+                            )
+                        }
+                        repeat((2 - topQuad.drop(2).take(2).size).coerceAtLeast(0)) {
+                            Spacer(Modifier.width(circleSize))
+                        }
+                    }
+                }
+
+                // Right 2x2 Bluetooth / Connected Device Card
+                ZeroOneNothingDeviceWidgetCard(
+                    btTile = btTile,
+                    spec = spec,
+                    detailsViewModel = detailsViewModel,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+
+        // 2. Row 3: 2-wide 3-Way Ringer Pill + 2 circular tiles
+        if (showRingerModule || row3Right.isNotEmpty()) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().dualShadePart(rank = 1.2f, key = "zo_nothing_r3")
+            ) {
+                val circleSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 74.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showRingerModule) {
+                        ZeroOneRingerModePill(
+                            spec = spec,
+                            height = circleSize,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        row3Right.forEach { tile ->
+                            ZeroOneControlCenterTile(
+                                tile = tile,
+                                spec = spec,
+                                tileSize = circleSize,
+                                showLabel = false,
+                                detailsViewModel = detailsViewModel,
+                                modifier = Modifier.width(circleSize),
+                            )
+                        }
+                        repeat((2 - row3Right.size).coerceAtLeast(0)) {
+                            Spacer(Modifier.width(circleSize))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Row 4: 2-wide Pill Tile + 2 circular tiles (Nothing Red highlight on active)
+        if (row4Wide != null || row4Right.isNotEmpty()) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().dualShadePart(rank = 1.6f, key = "zo_nothing_r4")
+            ) {
+                val circleSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 74.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (row4Wide != null) {
+                        ZeroOneSecondaryWidePill(
+                            tile = row4Wide,
+                            spec = spec,
+                            detailsViewModel = detailsViewModel,
+                            height = circleSize,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        row4Right.forEach { tile ->
+                            ZeroOneControlCenterTile(
+                                tile = tile,
+                                spec = spec,
+                                tileSize = circleSize,
+                                showLabel = false,
+                                detailsViewModel = detailsViewModel,
+                                modifier = Modifier.width(circleSize),
+                            )
+                        }
+                        repeat((2 - row4Right.size).coerceAtLeast(0)) {
+                            Spacer(Modifier.width(circleSize))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Extra tiles (if user added more than 9 tiles)
+        if (remainingTiles.isNotEmpty()) {
+            BoxWithConstraints(
+                modifier =
+                    Modifier.fillMaxWidth().dualShadePart(rank = 2.0f, key = "zo_nothing_extra")
+            ) {
+                val circleSize = ((maxWidth - 36.dp) / 4f).coerceIn(56.dp, 74.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    remainingTiles.chunked(4).forEach { rowTiles ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            rowTiles.forEach { tile ->
+                                ZeroOneControlCenterTile(
+                                    tile = tile,
+                                    spec = spec,
+                                    tileSize = circleSize,
+                                    showLabel = showLabels,
+                                    detailsViewModel = detailsViewModel,
+                                    modifier = Modifier.width(circleSize),
+                                )
+                            }
+                            repeat(4 - rowTiles.size) { Spacer(Modifier.width(circleSize)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Horizontal Brightness Capsule Slider (Nothing OS signature)
+        if (showSlidersModule && containerViewModel.isBrightnessSliderVisible) {
+            ZeroOneHorizontalBrightnessSlider(
+                viewModel = containerViewModel.brightnessSliderViewModel,
+                spec = spec,
+                modifier = Modifier.dualShadePart(rank = 2.6f, key = "zo_nothing_brightness"),
+            )
+        }
+
+        // 6. Full-Width Media Player Card at the Bottom (Nothing OS Image 6)
+        if (showMediaModule) {
+            ZeroOneBentoMediaCard(
+                spec = spec,
+                mediaViewModelFactory = mediaViewModelFactory,
+                mediaUiBehavior = mediaUiBehavior,
+                listening = listening,
+                onVolumeSettingsClicked = onVolumeSettingsClicked,
+                qsMediaHost = qsMediaHost,
+                qsMediaVisible = qsMediaVisible,
+                qsExpansion = qsExpansion,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(148.dp)
+                        .dualShadePart(rank = 3.2f, key = "zo_nothing_media"),
+            )
+        }
+    }
+}
+
+/**
+ * Nothing OS 2x2 square Bluetooth / Connected Audio Device card (top-right bento in Image 6).
+ */
+@Composable
+private fun ZeroOneNothingDeviceWidgetCard(
+    btTile: TileViewModel?,
+    spec: ZeroOneCcStyleSpec,
+    detailsViewModel: DetailsViewModel?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val view = LocalView.current
+    val shape = RoundedCornerShape(24.dp)
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+
+    val btUiState =
+        if (btTile != null) {
+            produceState(btTile.currentState.toUiState(resources), btTile, resources) {
+                btTile.state.collect { value = it.toUiState(resources) }
+            }.value
+        } else null
+
+    val connectedDeviceName =
+        remember(audioManager, btUiState) {
+            runCatching {
+                audioManager
+                    ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                    ?.firstOrNull { dev ->
+                        dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                            dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                            dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                    }
+                    ?.productName
+                    ?.toString()
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+        }
+
+    val isActive = btUiState?.visualState == STATE_ACTIVE
+    val title =
+        connectedDeviceName
+            ?: btUiState?.secondaryLabel?.takeIf { it.isNotBlank() }
+            ?: btUiState?.label
+            ?: "Bluetooth"
+    val subtitle =
+        when {
+            connectedDeviceName != null -> "Connected"
+            isActive -> "On · Tap for devices"
+            else -> "Off"
+        }
+
+    val expandableController = rememberExpandableController(color = { spec.mediaCardBg }, shape = shape)
+    Expandable(
+        controller = expandableController,
+        modifier =
+            modifier
+                .dualShadeControlGesture()
+                .clip(shape)
+                .background(spec.mediaCardBg, shape)
+                .thenIf(spec.mediaCardBorder != null) {
+                    Modifier.border(spec.mediaCardBorder!!.width, spec.mediaCardBorder.brush, shape)
+                },
+        useModifierBasedImplementation = true,
+    ) { exp ->
+        Column(
+            modifier =
+                Modifier.fillMaxSize()
+                    .combinedClickable(
+                        onClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            if (btTile != null) {
+                                val opened =
+                                    QsDetailedView.isEnabled &&
+                                        detailsViewModel?.onTileClicked(btTile.spec) == true
+                                if (!opened) {
+                                    btTile.mainClick(exp)
+                                }
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        },
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            if (btTile != null && btUiState?.handlesToggleClick == true) {
+                                btTile.toggleClick()
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier =
+                    Modifier.size(56.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isActive) Color(0xFFD71920).copy(alpha = 0.22f)
+                            else Color.White.copy(alpha = 0.08f)
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_bluetooth_connected),
+                    contentDescription = null,
+                    tint = if (isActive) Color.White else Color.White.copy(alpha = 0.56f),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                BasicText(
+                    text = title,
+                    style =
+                        TextStyle(
+                            color = spec.mediaContentPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    text = subtitle,
+                    style =
+                        TextStyle(
+                            color = spec.mediaContentSecondary,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                        ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

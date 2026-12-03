@@ -24,7 +24,7 @@ import com.android.compose.settings.rememberSecureIntSetting
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.QSTileBorder
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.TileColors
 
-/** Settings.Secure key selecting the ZeroOne Control Center preset (0..8). */
+/** Settings.Secure key selecting the ZeroOne Control Center preset (0..9). */
 const val ZEROONE_QS_CC_STYLE_KEY = "zeroone_qs_cc_style"
 
 /**
@@ -35,18 +35,25 @@ const val ZEROONE_QS_CC_STYLE_KEY = "zeroone_qs_cc_style"
  */
 const val ZEROONE_QS_CC_SHOW_LABELS_KEY = "zeroone_qs_cc_show_labels"
 
+/** Modular Control Center card toggles (-1 = preset default, 0 = hidden, 1 = visible). */
+const val ZEROONE_QS_CC_SHOW_MEDIA_KEY = "zeroone_qs_cc_show_media"
+const val ZEROONE_QS_CC_SHOW_SLIDERS_KEY = "zeroone_qs_cc_show_sliders"
+const val ZEROONE_QS_CC_SHOW_RINGER_KEY = "zeroone_qs_cc_show_ringer"
+const val ZEROONE_QS_CC_SHOW_WIDE_ROW_KEY = "zeroone_qs_cc_show_wide_row"
+const val ZEROONE_QS_CC_SHOW_SMARTHUB_KEY = "zeroone_qs_cc_show_smarthub"
+
 /** Available Quick Settings Control Center style presets. */
 enum class ZeroOneQsPreset(val id: Int) {
     /** Standard Android 17 / ZeroOne Expressive QS layout. */
     DEFAULT(0),
 
-    /** OxygenOS 15: High-contrast matte pills, tall crisp capsules, labeled circular grid. */
+    /** OxygenOS 15/16: Frosted smoked glass, white semantic discs, modular wide pills, labeled grid. */
     OXYGEN_OS(1),
 
     /** ColorOS 16: Luminous frosted glass cards & capsules with glossy top specular rim. */
     COLOR_OS(2),
 
-    /** HyperOS 3: Bold rounded-rect hero cards & sliders with clean icon-only circular grid. */
+    /** HyperOS 2/3: Smoked frosted glass, crisp white active plates, vertical icon-only circular grid. */
     HYPER_OS(3),
 
     /** iOS 26 (Liquid Glass): Floating translucent glass capsules with glowing specular rims. */
@@ -62,7 +69,10 @@ enum class ZeroOneQsPreset(val id: Int) {
     M3_EXPRESSIVE(7),
 
     /** Soft Depth Modern UI: Tactile spatial elevation, recessed slider wells, satin ceramic surfaces. */
-    SOFT_DEPTH(8);
+    SOFT_DEPTH(8),
+
+    /** Nothing OS: High-contrast matte obsidian circles, 2x2 device widget, 3-way ringer pill & Nothing Red accent. */
+    NOTHING_OS(9);
 
     companion object {
         fun fromId(id: Int): ZeroOneQsPreset = entries.firstOrNull { it.id == id } ?: DEFAULT
@@ -84,9 +94,22 @@ fun rememberZeroOneCcShowLabels(preset: ZeroOneQsPreset): Boolean {
         0 -> false
         1 -> true
         else -> when (preset) {
-            ZeroOneQsPreset.HYPER_OS, ZeroOneQsPreset.IOS_GLASS -> false
+            ZeroOneQsPreset.HYPER_OS,
+            ZeroOneQsPreset.IOS_GLASS,
+            ZeroOneQsPreset.NOTHING_OS -> false
             else -> true
         }
+    }
+}
+
+/** Observes a modular Control Center slot override (-1 = follow preset default, 0 = off, 1 = on). */
+@Composable
+fun rememberZeroOneCcModuleEnabled(key: String, defaultEnabled: Boolean): Boolean {
+    val value = rememberSecureIntSetting(key, -1)
+    return when (value) {
+        0 -> false
+        1 -> true
+        else -> defaultEnabled
     }
 }
 
@@ -175,16 +198,21 @@ data class ZeroOneCcStyleSpec(
     val cardAmbientShadowColor: Color = Color.Black,
     val activeTileShadowColor: Color = Color.Transparent,
     val footerEditCorner: Dp = 99.dp,
-    // Authentic HyperOS 3 Control Center layout & semantic accent extensions
+    // Authentic HyperOS 2/3, OxygenOS 15/16, & Nothing OS layout extensions
     val useColumnAlignedSliders: Boolean = false,
     val useSemanticHyperOsAccents: Boolean = false,
     val centerEditFooter: Boolean = false,
     val showHyperOsSmartHub: Boolean = false,
+    val useVerticalTileGrid: Boolean = false,
+    val defaultSecondaryWideRow: Boolean = false,
+    val defaultRingerModule: Boolean = false,
+    val twoLineTileLabels: Boolean = false,
+    val isNothingLayout: Boolean = false,
 )
 
 /**
- * Resolves authentic POCO F7 HyperOS 3.0.303.0 (MIUISystemUIPlugin) semantic active icon colors
- * so active white hero cards and circular tiles match stock HyperOS 3 Control Center.
+ * Resolves authentic OEM semantic active icon colors (HyperOS 3 / OxygenOS 15-16)
+ * so active white hero cards and circular tiles match stock Control Center semantics.
  */
 internal fun resolveHyperOsSemanticAccent(
     tileSpec: String,
@@ -193,15 +221,17 @@ internal fun resolveHyperOsSemanticAccent(
 ): Color {
     val s = tileSpec.lowercase()
     return when {
-        "cell" in s || "mobile" in s || "data" in s || (heroIndex == 1 && "wifi" !in s) ->
-            Color(0xFF1DCD3A) // qs_miui_cellular_icon_enabled_color
+        "cell" in s || "mobile" in s || "data" in s || (heroIndex == 1 && "wifi" !in s && "bt" !in s && "bluetooth" !in s) ->
+            Color(0xFF1DCD3A) // cellular green
         "dnd" in s ->
-            Color(0xFF7767F9) // vp_o3_dnd_on
+            Color(0xFF7767F9) // DND violet
         "mute" in s || "silent" in s || "ringer" in s || "sound" in s || "alarm" in s || "record" in s ->
-            Color(0xFFFF4F3F) // vp_o3_silent_on
+            Color(0xFFFF4F3F) // mute / screen record red
         "flashlight" in s || "torch" in s || "battery" in s || "saver" in s || "night" in s || "bright" in s ->
-            Color(0xFFFF9F05) // brightness_window_brightness_icon_color
-        else -> fallback // #FF3482FF (vp_o3_volume_icon_normal / Wi-Fi / BT / Location / Rotation)
+            Color(0xFFFF9F05) // flashlight / sun amber
+        "dark" in s || "ui_mode" in s || "inversion" in s ->
+            Color(0xFF1A1C1E) // dark mode high-contrast charcoal on white disc
+        else -> fallback // #FF3482FF / #FF2979FF (Wi-Fi / BT / Location / Rotation / Controls)
     }
 }
 
@@ -212,25 +242,32 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
     val scheme = MaterialTheme.colorScheme
     val sunAmber = Color(0xFFF5A623)
     val iOSBlue = Color(0xFF0A84FF)
+    val oxygenBlue = Color(0xFF2979FF)
 
     return when (preset) {
         ZeroOneQsPreset.OXYGEN_OS -> {
-            // OxygenOS 15: Crisp matte charcoal/alabaster surfaces, pure high-contrast active discs,
-            // slender 58dp full-capsule sliders with luminous white gradient fill and golden sun icon.
-            val surfaceBg = if (isDark) Color(0xFF2B2C2F).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.78f)
-            val activePlate = if (isDark) Color(0xFFF3F4F6) else Color(0xFF1A1C1E)
-            val onActivePlate = if (isDark) Color(0xFF141517) else Color(0xFFF8F9FA)
-            val sliderTrack = if (isDark) Color(0xFF1E2024).copy(alpha = 0.88f) else Color(0xFFD2D8E0).copy(alpha = 0.82f)
-            val sliderFill = if (isDark) Color(0xFFF3F5F8) else Color.White
+            // Authentic OxygenOS 15/16 Control Center:
+            // Translucent smoked frosted glass over full-bleed wallpaper blur, wide hero pills with
+            // pure white semantic icon discs, column-aligned 2+1+1 Media + vertical luminous sliders,
+            // 2-wide quick pills row (Mobile data / Flashlight), and 4-column circular labeled grid
+            // with bright white active circles & semantic icon colors.
+            val frostedGlass = if (isDark) Color(0x5C1B1E26) else Color(0xBAFFFFFF)
+            val heroActiveGlass = if (isDark) Color(0x74242A36) else Color(0xE0FFFFFF)
+            val activePlate = if (isDark) Color(0xFFF7FFFFFF) else Color(0xFF1A1C1E)
+            val sliderTrack = if (isDark) Color(0x5C1B1E26) else Color(0x88CFD6E0)
+            val sliderFill = if (isDark) Color(0xEBFFFFFF) else Color.White
             val sliderFillGrad = Brush.verticalGradient(
                 if (isDark) {
-                    listOf(Color(0xFFFAFBFC), Color(0xFFE4E8EE))
+                    listOf(Color(0xF5FFFFFF), Color(0xDCE6ECF5))
                 } else {
-                    listOf(Color.White, Color(0xFFF2F5F9))
+                    listOf(Color.White, Color(0xFFF2F5FA))
                 }
             )
             val subtleBorder = if (isDark) {
-                null
+                ZeroOneBorderSpec(
+                    width = 0.65.dp,
+                    brush = SolidColor(Color.White.copy(alpha = 0.12f)),
+                )
             } else {
                 ZeroOneBorderSpec(
                     width = 0.75.dp,
@@ -241,61 +278,65 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 preset = preset,
                 heroPillCorner = 34.dp,
                 mediaCorner = 26.dp,
-                sliderCorner = 28.dp,
-                sliderWidth = 56.dp,
+                sliderCorner = 30.dp,
+                sliderWidth = 64.dp,
                 tileShape = CircleShape,
-                tileSize = 66.dp,
+                tileSize = 60.dp,
                 bentoHeight = 172.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
                 gridRowsIconOnly = 4,
                 heroUsesIconDisc = true,
-                heroActiveBg = surfaceBg,
+                heroActiveBg = heroActiveGlass,
                 heroActiveBrush = null,
-                heroInactiveBg = surfaceBg,
+                heroInactiveBg = frostedGlass,
                 heroInactiveBrush = null,
                 heroActiveBorder = subtleBorder,
                 heroInactiveBorder = subtleBorder,
                 heroIconDiscActiveBg = activePlate,
-                heroIconDiscInactiveBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
-                heroIconActiveTint = onActivePlate,
-                heroIconInactiveTint = if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF1E2022),
+                heroIconDiscInactiveBg = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                heroIconActiveTint = if (isDark) oxygenBlue else Color.White,
+                heroIconInactiveTint = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2022),
                 heroTitleActive = if (isDark) Color.White else Color(0xFF141517),
-                heroTitleInactive = if (isDark) Color.White.copy(alpha = 0.82f) else Color(0xFF1E2022),
-                heroSubtitleActive = if (isDark) Color.White.copy(alpha = 0.65f) else Color(0xFF4A4D52),
-                heroSubtitleInactive = if (isDark) Color.White.copy(alpha = 0.50f) else Color(0xFF6B7075),
-                mediaCardBg = surfaceBg,
+                heroTitleInactive = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2022),
+                heroSubtitleActive = if (isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF4A4D52),
+                heroSubtitleInactive = if (isDark) Color.White.copy(alpha = 0.54f) else Color(0xFF6B7075),
+                mediaCardBg = frostedGlass,
                 mediaCardBrush = null,
                 mediaCardBorder = subtleBorder,
                 mediaContentPrimary = if (isDark) Color.White else Color(0xFF141517),
-                mediaContentSecondary = if (isDark) Color.White.copy(alpha = 0.62f) else Color(0xFF55595E),
-                mediaAccentTint = if (isDark) Color.White else scheme.primary,
+                mediaContentSecondary = if (isDark) Color.White.copy(alpha = 0.64f) else Color(0xFF55595E),
+                mediaAccentTint = if (isDark) Color.White else oxygenBlue,
                 sliderTrackBg = sliderTrack,
                 sliderTrackBrush = null,
                 sliderFillBg = sliderFill,
                 sliderFillBrush = sliderFillGrad,
                 sliderBorder = subtleBorder,
                 brightnessIconOnFill = sunAmber,
-                brightnessIconOnTrack = if (isDark) sunAmber.copy(alpha = 0.90f) else Color(0xFF5A5E63),
-                volumeIconOnFill = Color(0xFF1A1C20),
-                volumeIconOnTrack = if (isDark) Color.White.copy(alpha = 0.82f) else Color(0xFF3A3D42),
+                brightnessIconOnTrack = if (isDark) sunAmber else Color(0xFF5A5E63),
+                volumeIconOnFill = oxygenBlue,
+                volumeIconOnTrack = if (isDark) oxygenBlue else Color(0xFF3A3D42),
                 sliderIconBadgeBg = null,
                 tileActiveBg = activePlate,
                 tileActiveBrush = null,
-                tileInactiveBg = surfaceBg,
+                tileInactiveBg = frostedGlass,
                 tileInactiveBrush = null,
-                tileUnavailableBg = surfaceBg.copy(alpha = 0.62f),
-                tileActiveIcon = onActivePlate,
-                tileInactiveIcon = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2022),
-                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.48f) else Color.Black.copy(alpha = 0.40f),
+                tileUnavailableBg = frostedGlass.copy(alpha = 0.45f),
+                tileActiveIcon = if (isDark) oxygenBlue else Color.White,
+                tileInactiveIcon = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF1E2022),
+                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.36f),
                 tileActiveBorder = null,
                 tileInactiveBorder = subtleBorder,
-                tileLabelColor = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2022),
-                footerPillBg = surfaceBg,
+                tileLabelColor = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF1E2022),
+                footerPillBg = frostedGlass,
                 footerPillBorder = subtleBorder,
                 footerDotActive = if (isDark) Color.White else Color(0xFF141517),
-                footerDotInactive = if (isDark) Color.White.copy(alpha = 0.32f) else Color.Black.copy(alpha = 0.25f),
-                footerIconTint = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF1A1C1E),
+                footerDotInactive = if (isDark) Color.White.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.25f),
+                footerIconTint = if (isDark) Color.White.copy(alpha = 0.92f) else Color(0xFF1A1C1E),
+                useColumnAlignedSliders = true,
+                useSemanticHyperOsAccents = true,
+                defaultSecondaryWideRow = true,
+                twoLineTileLabels = true,
             )
         }
 
@@ -407,12 +448,12 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             val hyperSunAmber = Color(0xFFFF9F05)
             ZeroOneCcStyleSpec(
                 preset = preset,
-                heroPillCorner = 24.dp,
-                mediaCorner = 24.dp,
-                sliderCorner = 24.dp,
+                heroPillCorner = 26.dp,
+                mediaCorner = 26.dp,
+                sliderCorner = 26.dp,
                 sliderWidth = 64.dp,
                 tileShape = CircleShape,
-                tileSize = 68.dp,
+                tileSize = 66.dp,
                 bentoHeight = 168.dp,
                 gridColumns = 4,
                 gridRowsWithLabels = 3,
@@ -468,6 +509,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 useSemanticHyperOsAccents = true,
                 centerEditFooter = true,
                 showHyperOsSmartHub = true,
+                useVerticalTileGrid = true,
             )
         }
 
@@ -1012,6 +1054,84 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             )
         }
 
+        ZeroOneQsPreset.NOTHING_OS -> {
+            // Nothing OS: Matte obsidian circular discs & 2x2 Bluetooth widget card,
+            // 3-way Ringer segmented pill, bold Nothing Red (#D71920) active accent,
+            // horizontal brightness capsule & full-bleed bottom media card.
+            val matteDark = if (isDark) Color(0xD8202124) else Color(0xEBEDEDED)
+            val matteTrack = if (isDark) Color(0xCC161719) else Color(0xFFDADCE0)
+            val nothingRed = Color(0xFFD71920)
+            val activePlate = if (isDark) Color(0xFFF4F4F4) else Color(0xFF141517)
+            val onActive = if (isDark) Color(0xFF141517) else Color.White
+            val subtleRim = ZeroOneBorderSpec(
+                width = 0.75.dp,
+                brush = SolidColor(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)),
+            )
+            ZeroOneCcStyleSpec(
+                preset = preset,
+                heroPillCorner = 32.dp,
+                mediaCorner = 24.dp,
+                sliderCorner = 28.dp,
+                sliderWidth = 60.dp,
+                tileShape = CircleShape,
+                tileSize = 66.dp,
+                bentoHeight = 148.dp,
+                gridColumns = 4,
+                gridRowsWithLabels = 3,
+                gridRowsIconOnly = 4,
+                heroUsesIconDisc = false,
+                heroActiveBg = activePlate,
+                heroActiveBrush = null,
+                heroInactiveBg = matteDark,
+                heroInactiveBrush = null,
+                heroActiveBorder = null,
+                heroInactiveBorder = subtleRim,
+                heroIconDiscActiveBg = nothingRed,
+                heroIconDiscInactiveBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
+                heroIconActiveTint = onActive,
+                heroIconInactiveTint = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1A1C1E),
+                heroTitleActive = onActive,
+                heroTitleInactive = if (isDark) Color.White else Color(0xFF141517),
+                heroSubtitleActive = onActive.copy(alpha = 0.70f),
+                heroSubtitleInactive = if (isDark) Color.White.copy(alpha = 0.56f) else Color(0xFF5A5E63),
+                mediaCardBg = matteDark,
+                mediaCardBrush = null,
+                mediaCardBorder = subtleRim,
+                mediaContentPrimary = if (isDark) Color.White else Color(0xFF141517),
+                mediaContentSecondary = if (isDark) Color.White.copy(alpha = 0.64f) else Color(0xFF5A5E63),
+                mediaAccentTint = nothingRed,
+                sliderTrackBg = matteTrack,
+                sliderTrackBrush = null,
+                sliderFillBg = if (isDark) Color(0xFF42454A) else Color(0xFF2B2D30),
+                sliderFillBrush = null,
+                sliderBorder = subtleRim,
+                brightnessIconOnFill = Color.White,
+                brightnessIconOnTrack = if (isDark) Color.White.copy(alpha = 0.80f) else Color(0xFF1E2022),
+                volumeIconOnFill = Color.White,
+                volumeIconOnTrack = if (isDark) Color.White.copy(alpha = 0.80f) else Color(0xFF1E2022),
+                sliderIconBadgeBg = null,
+                tileActiveBg = nothingRed,
+                tileActiveBrush = null,
+                tileInactiveBg = matteDark,
+                tileInactiveBrush = null,
+                tileUnavailableBg = matteDark.copy(alpha = 0.55f),
+                tileActiveIcon = Color.White,
+                tileInactiveIcon = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF1E2022),
+                tileUnavailableIcon = if (isDark) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.36f),
+                tileActiveBorder = null,
+                tileInactiveBorder = subtleRim,
+                tileLabelColor = if (isDark) Color.White.copy(alpha = 0.86f) else Color(0xFF1E2022),
+                footerPillBg = matteDark,
+                footerPillBorder = subtleRim,
+                footerDotActive = Color.White,
+                footerDotInactive = Color.White.copy(alpha = 0.30f),
+                footerIconTint = if (isDark) Color.White else Color(0xFF141517),
+                useVerticalTileGrid = true,
+                defaultRingerModule = true,
+                isNothingLayout = true,
+            )
+        }
+
         ZeroOneQsPreset.DEFAULT -> {
             // Unused by Control Center layout (DEFAULT keeps stock AOSP/ZeroOne path),
             // provided for completeness.
@@ -1152,4 +1272,5 @@ fun zeroOneHorizontalSliderCorner(preset: ZeroOneQsPreset): Dp? =
         ZeroOneQsPreset.ZEROONE_PRISM -> 26.dp
         ZeroOneQsPreset.M3_EXPRESSIVE -> 20.dp
         ZeroOneQsPreset.SOFT_DEPTH -> 26.dp
+        ZeroOneQsPreset.NOTHING_OS -> 28.dp
     }
