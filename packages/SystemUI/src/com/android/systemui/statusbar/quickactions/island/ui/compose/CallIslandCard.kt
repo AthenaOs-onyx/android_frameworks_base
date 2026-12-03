@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -103,12 +102,6 @@ fun CallIslandCard(event: IslandEvent.Call, modifier: Modifier = Modifier) {
         modifier =
             modifier
                 .widthIn(min = 336.dp, max = ObsidianMaxWidth)
-                .shadow(
-                    elevation = 24.dp,
-                    shape = ObsidianCapsuleShape,
-                    ambientColor = Color.Black,
-                    spotColor = Color.Black,
-                )
                 .clip(ObsidianCapsuleShape)
                 .background(ObsidianBg)
                 .drawBehind {
