@@ -694,7 +694,10 @@ private fun rememberPaletteColor(drawable: Drawable): Color? {
  * accent aura, and theme-appropriate rim or borderless finish.
  */
 @Composable
-internal fun Modifier.dynamicIslandSurface(accent: Color = MaterialTheme.colorScheme.primary): Modifier {
+internal fun Modifier.dynamicIslandSurface(
+    accent: Color = MaterialTheme.colorScheme.primary,
+    showShadow: Boolean = true,
+): Modifier {
     val palette = currentIslandPalette()
     val shape = RoundedCornerShape(palette.cornerRadius)
     val auraColor = remember(accent, palette.auraAlpha) {
@@ -721,11 +724,17 @@ internal fun Modifier.dynamicIslandSurface(accent: Color = MaterialTheme.colorSc
     }
 
     val base = this
-        .shadow(
-            elevation = palette.shadowElevation,
-            shape = shape,
-            ambientColor = Color.Black,
-            spotColor = Color.Black,
+        .then(
+            if (showShadow) {
+                Modifier.shadow(
+                    elevation = palette.shadowElevation,
+                    shape = shape,
+                    ambientColor = Color.Black,
+                    spotColor = Color.Black,
+                )
+            } else {
+                Modifier
+            }
         )
         .then(
             if (palette.useLiveBlur) {

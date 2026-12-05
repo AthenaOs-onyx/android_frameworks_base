@@ -60,6 +60,7 @@ class ZeroOneChargingAnimationView @JvmOverloads constructor(
                 STYLE_FLASH -> 500L
                 STYLE_GLOW_PULSE -> 1500L
                 STYLE_BATTERY_FILL -> 1400L
+                STYLE_ORBIT -> 1200L
                 else -> 500L
             }
             interpolator = if (style == STYLE_GLOW_PULSE) LinearInterpolator()
@@ -91,6 +92,7 @@ class ZeroOneChargingAnimationView @JvmOverloads constructor(
             STYLE_FLASH -> drawFlash(canvas)
             STYLE_GLOW_PULSE -> drawGlowPulse(canvas)
             STYLE_BATTERY_FILL -> drawBatteryFill(canvas)
+            STYLE_ORBIT -> drawOrbit(canvas)
         }
     }
 
@@ -227,9 +229,37 @@ class ZeroOneChargingAnimationView @JvmOverloads constructor(
         }
     }
 
+    private fun drawOrbit(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = min(width, height) * 0.13f
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
+        paint.alpha = 210
+        canvas.drawCircle(cx, cy, radius * 1.19f, paint)
+
+        paint.color = Color.WHITE
+        paint.alpha = 72
+        paint.strokeWidth = radius * 0.075f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.style = Paint.Style.STROKE
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.color = accentColor
+        val chargeSweep = batteryLevel.coerceIn(0, 100) * 3.6f * animationProgress
+        canvas.drawArc(cx - radius, cy - radius, cx + radius, cy + radius,
+            -90f, chargeSweep, false, paint)
+        paint.style = Paint.Style.FILL
+
+        textPaint.alpha = 255
+        textPaint.textSize = radius * 0.50f
+        canvas.drawText("$batteryLevel%", cx, cy - (textPaint.ascent() + textPaint.descent()) / 2f,
+            textPaint)
+    }
+
     companion object {
         const val STYLE_FLASH = 2
         const val STYLE_GLOW_PULSE = 3
         const val STYLE_BATTERY_FILL = 4
+        const val STYLE_ORBIT = 5
     }
 }
