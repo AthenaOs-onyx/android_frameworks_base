@@ -102,14 +102,25 @@ fun rememberZeroOneCcShowLabels(preset: ZeroOneQsPreset): Boolean {
     }
 }
 
-/** Observes a modular Control Center slot override (-1 = follow preset default, 0 = off, 1 = on). */
+internal fun ZeroOneQsPreset.moduleKey(key: String) = "$key.$id"
+
+/** Uses the old global value as a fallback for presets that have not been edited yet. */
 @Composable
-fun rememberZeroOneCcModuleEnabled(key: String, defaultEnabled: Boolean): Boolean {
-    val value = rememberSecureIntSetting(key, -1)
+fun rememberZeroOneCcModuleEnabled(
+    preset: ZeroOneQsPreset,
+    key: String,
+    defaultEnabled: Boolean,
+): Boolean {
+    val legacy = rememberSecureIntSetting(key, -1)
+    val value = rememberSecureIntSetting(preset.moduleKey(key), -1)
     return when (value) {
         0 -> false
         1 -> true
-        else -> defaultEnabled
+        else -> when (legacy) {
+            0 -> false
+            1 -> true
+            else -> defaultEnabled
+        }
     }
 }
 
@@ -432,6 +443,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 footerDotActive = if (isDark) Color.White else scheme.primary,
                 footerDotInactive = if (isDark) Color.White.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.24f),
                 footerIconTint = if (isDark) Color.White else Color(0xFF1A1C1E),
+                defaultSecondaryWideRow = true,
             )
         }
 
@@ -689,6 +701,8 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 footerDotActive = scheme.primary,
                 footerDotInactive = if (isDark) Color.White.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.24f),
                 footerIconTint = if (isDark) Color.White else Color(0xFF161A20),
+                defaultSecondaryWideRow = true,
+                useColumnAlignedSliders = true,
             )
         }
 
@@ -821,6 +835,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 footerDotInactive = if (isDark) Color.White.copy(alpha = 0.34f) else Color(0xFF0F172A).copy(alpha = 0.26f),
                 footerIconTint = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
                 footerEditCorner = 99.dp,
+                showHyperOsSmartHub = true,
             )
         }
 
@@ -1051,6 +1066,7 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
                 cardAmbientShadowColor = if (isDark) Color(0xFF020409) else Color(0xFF1E293B),
                 activeTileShadowColor = satinBottom,
                 footerEditCorner = 99.dp,
+                defaultRingerModule = true,
             )
         }
 

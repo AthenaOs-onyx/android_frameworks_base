@@ -26,19 +26,19 @@ internal fun ZeroOneModuleControls(preset: ZeroOneQsPreset) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ModuleChip(R.string.zeroone_qs_module_media, ZEROONE_QS_CC_SHOW_MEDIA_KEY, true)
-        ModuleChip(R.string.zeroone_qs_module_sliders, ZEROONE_QS_CC_SHOW_SLIDERS_KEY, true)
+        ModuleChip(preset, R.string.zeroone_qs_module_media, ZEROONE_QS_CC_SHOW_MEDIA_KEY, true)
+        ModuleChip(preset, R.string.zeroone_qs_module_sliders, ZEROONE_QS_CC_SHOW_SLIDERS_KEY, true)
         ModuleChip(
-            R.string.zeroone_qs_module_ringer, ZEROONE_QS_CC_SHOW_RINGER_KEY,
+            preset, R.string.zeroone_qs_module_ringer, ZEROONE_QS_CC_SHOW_RINGER_KEY,
             spec.defaultRingerModule,
         )
         if (!spec.isNothingLayout) {
             ModuleChip(
-                R.string.zeroone_qs_module_wide_tiles, ZEROONE_QS_CC_SHOW_WIDE_ROW_KEY,
+                preset, R.string.zeroone_qs_module_wide_tiles, ZEROONE_QS_CC_SHOW_WIDE_ROW_KEY,
                 spec.defaultSecondaryWideRow,
             )
             ModuleChip(
-                R.string.zeroone_qs_module_connected_devices, ZEROONE_QS_CC_SHOW_SMARTHUB_KEY,
+                preset, R.string.zeroone_qs_module_connected_devices, ZEROONE_QS_CC_SHOW_SMARTHUB_KEY,
                 spec.showHyperOsSmartHub,
             )
         }
@@ -46,12 +46,17 @@ internal fun ZeroOneModuleControls(preset: ZeroOneQsPreset) {
 }
 
 @Composable
-private fun ModuleChip(label: Int, key: String, defaultEnabled: Boolean) {
+private fun ModuleChip(
+    preset: ZeroOneQsPreset,
+    label: Int,
+    key: String,
+    defaultEnabled: Boolean,
+) {
     val resolver = LocalContext.current.contentResolver
-    val enabled = rememberZeroOneCcModuleEnabled(key, defaultEnabled)
+    val enabled = rememberZeroOneCcModuleEnabled(preset, key, defaultEnabled)
     FilterChip(
         selected = enabled,
-        onClick = { Settings.Secure.putInt(resolver, key, if (enabled) 0 else 1) },
+        onClick = { Settings.Secure.putInt(resolver, preset.moduleKey(key), if (enabled) 0 else 1) },
         label = { Text(stringResource(label)) },
     )
 }
