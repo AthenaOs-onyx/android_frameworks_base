@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import com.android.compose.animation.Expandable
 import com.android.systemui.common.ui.compose.Icon as SysUiIcon
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
-import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneModularEditMode
 import com.android.systemui.qs.panels.ui.compose.zeroone.rememberZeroOneCcStyleSpec
 import com.android.systemui.shade.ui.viewmodel.ShadeHeaderViewModel
 import androidx.compose.runtime.Composable
@@ -383,30 +382,19 @@ private fun ContentScope.QuickSettingsContainer(
         when (state) {
             ShadeBodyState.Editing -> {
                 val activePreset = rememberZeroOneQsPreset()
-                if (activePreset != ZeroOneQsPreset.DEFAULT) {
-                    ZeroOneModularEditMode(
-                        preset = activePreset,
-                        viewModel = containerViewModel.editModeViewModel,
-                        modifier =
-                            modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
-                                    vertical = 8.dp,
-                                ),
-                    )
-                } else {
-                    EditMode(
-                        viewModel = containerViewModel.editModeViewModel,
-                        modifier =
-                            modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
-                                    vertical = QuickSettingsShade.Dimensions.VerticalPadding,
-                                ),
-                    )
-                }
+                EditMode(
+                    viewModel = containerViewModel.editModeViewModel,
+                    modifier =
+                        modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = QuickSettingsShade.Dimensions.HorizontalPadding,
+                                vertical =
+                                    if (activePreset == ZeroOneQsPreset.DEFAULT)
+                                        QuickSettingsShade.Dimensions.VerticalPadding
+                                    else 8.dp,
+                            ),
+                )
             }
 
             ShadeBodyState.TileDetails -> {

@@ -24,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
+import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneModuleControls
+import com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneQsPreset
+import com.android.systemui.qs.panels.ui.compose.zeroone.rememberZeroOneQsPreset
 
 @Composable
 fun EditMode(viewModel: EditModeViewModel, modifier: Modifier = Modifier) {
@@ -39,7 +42,11 @@ fun EditMode(viewModel: EditModeViewModel, modifier: Modifier = Modifier) {
 
     DisposableEffect(Unit) { onDispose { viewModel.stopEditing() } }
 
+    val preset = rememberZeroOneQsPreset()
     Column(modifier) {
+        if (preset != ZeroOneQsPreset.DEFAULT) {
+            ZeroOneModuleControls(preset)
+        }
         gridLayout.EditTileGrid(
             tiles,
             Modifier,
