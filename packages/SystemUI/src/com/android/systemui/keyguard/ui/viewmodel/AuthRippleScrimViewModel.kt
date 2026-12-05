@@ -16,6 +16,7 @@
 
 package com.android.systemui.keyguard.ui.viewmodel
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PointF
@@ -43,6 +44,8 @@ import com.android.systemui.surfaceeffects.core.ripple.RippleShader
 import com.android.systemui.surfaceeffects.core.ripple.RippleShader.FadeParams
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -142,9 +145,13 @@ constructor(
 
     override suspend fun onActivated() {
         super.onActivated()
-        authRippleInteractor.showUnlockRipple.collect {
+        authRippleInteractor.showUnlockRipple.collectLatest {
             if (isRippleEnabled) {
                 showUnlockRipple = true
+                // Release the shade window even when the ripple view never draws a frame.
+                val durationScale = ValueAnimator.getDurationScale().coerceAtLeast(1f)
+                delay((RIPPLE_ANIMATION_DURATION_MS * durationScale).toLong() + RIPPLE_START_GRACE_MS)
+                if (showUnlockRipple) finishShowingUnlockRipple()
             } else {
                 finishShowingUnlockRipple()
             }
@@ -170,6 +177,7 @@ constructor(
         const val DWELL_FADE_OUT_DURATION_MS = 83L
 
         const val RIPPLE_ANIMATION_DURATION_MS: Long = 800
+        private const val RIPPLE_START_GRACE_MS = 200L
 
         private const val DWELL_PULSE_TIME_FRACTION =
             (DWELL_PULSE_DURATION_MS.toFloat()) /

@@ -27,21 +27,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.android.systemui.deviceentry.domain.interactor.AuthRippleInteractor.DwellRipplePhase
 import com.android.systemui.keyguard.ui.viewmodel.AuthRippleScrimViewModel
 import com.android.systemui.keyguard.ui.viewmodel.AuthRippleScrimViewModel.Companion.DWELL_FADE_OUT_DURATION_MS
-import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.surfaceeffects.compose.dwellRippleEffect
 import com.android.systemui.surfaceeffects.compose.rippleCircleEffect
 
 @Composable
 fun AuthRippleScrim(
-    viewModelFactory: AuthRippleScrimViewModel.Factory,
+    viewModel: AuthRippleScrimViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val authRippleScrimViewModel =
-        rememberViewModel(traceName = "AuthRippleScrim") { viewModelFactory.create() }
-
     Box(modifier = modifier) {
-        DwellEffect(authRippleScrimViewModel, Modifier.fillMaxSize())
-        UnlockRippleEffect(authRippleScrimViewModel, Modifier.fillMaxSize())
+        DwellEffect(viewModel, Modifier.fillMaxSize())
+        UnlockRippleEffect(viewModel, Modifier.fillMaxSize())
     }
 }
 

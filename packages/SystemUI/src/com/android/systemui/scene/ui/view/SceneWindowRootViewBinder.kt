@@ -73,6 +73,7 @@ import com.android.systemui.statusbar.notification.stack.ui.view.SharedNotificat
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 
 /** View binder that wires up scene container specific view bindings. */
 object SceneWindowRootViewBinder {
@@ -202,15 +203,22 @@ object SceneWindowRootViewBinder {
                         )
                     }
 
+                    // Observe authentication while the window is attached, even if it is hidden.
+                    val authRippleViewModel = authRippleViewModelFactory.create()
+                    launch { authRippleViewModel.activate() }
                     view.addView(
                         createAuthRippleScrim(
                             context = view.context,
-                            viewModelFactory = authRippleViewModelFactory,
+                            viewModel = authRippleViewModel,
                             windowInsets = windowInsets,
                         )
                     )
 
-                    view.setSnapshotBinding { onVisibilityChangedInternal(viewModel.isVisible) }
+                    view.setSnapshotBinding {
+                        onVisibilityChangedInternal(
+                            viewModel.isVisible || authRippleViewModel.showUnlockRipple
+                        )
+                    }
                     awaitCancellation()
                 } finally {
                     // Here when destroyed.
@@ -319,7 +327,7 @@ object SceneWindowRootViewBinder {
 
     private fun createAuthRippleScrim(
         context: Context,
-        viewModelFactory: AuthRippleScrimViewModel.Factory,
+        viewModel: AuthRippleScrimViewModel,
         windowInsets: State<WindowInsets?>,
     ): View {
         return ComposeView(context).apply {
@@ -331,7 +339,7 @@ object SceneWindowRootViewBinder {
             setContent {
                 PlatformTheme {
                     ScreenDecorProvider(windowInsets = { windowInsets.value }) {
-                        AuthRippleScrim(viewModelFactory = viewModelFactory)
+                        AuthRippleScrim(viewModel = viewModel)
                     }
                 }
             }
