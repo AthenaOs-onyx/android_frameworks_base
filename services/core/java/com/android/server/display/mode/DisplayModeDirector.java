@@ -1275,6 +1275,10 @@ public class DisplayModeDirector {
                 }
                 return;
             }
+            // Equal nonzero bounds are an explicit fixed rate, including for apps that request
+            // their own refresh rate. Higher-priority display constraints still apply.
+            final float fixedRateFloor =
+                    minRefreshRate == peakRefreshRate ? minRefreshRate : 0f;
             // TODO(b/156304339): The logic in here, aside from updating the refresh rate votes, is
             // used to predict if we're going to be doing frequent refresh rate switching, and if
             // so, enable the brightness observer. The logic here is more complicated and fragile
@@ -1282,7 +1286,7 @@ public class DisplayModeDirector {
             if (!isVrrSupportedLocked(displayId)) {
                 Vote peakVote = peakRefreshRate == 0f
                         ? null
-                        : Vote.forPhysicalRefreshRates(0f,
+                        : Vote.forPhysicalRefreshRates(fixedRateFloor,
                                 Math.max(minRefreshRate, peakRefreshRate));
                 mVotesStorage.updateVote(displayId, Vote.PRIORITY_USER_SETTING_PEAK_REFRESH_RATE,
                         peakVote);
@@ -1295,7 +1299,8 @@ public class DisplayModeDirector {
             }
             Vote peakRenderVote = peakRefreshRate == 0f
                     ? null
-                    : Vote.forRenderFrameRates(0f, Math.max(minRefreshRate, peakRefreshRate));
+                    : Vote.forRenderFrameRates(fixedRateFloor,
+                            Math.max(minRefreshRate, peakRefreshRate));
             mVotesStorage.updateVote(displayId, Vote.PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE,
                     peakRenderVote);
             mVotesStorage.updateVote(displayId, Vote.PRIORITY_USER_SETTING_MIN_RENDER_FRAME_RATE,

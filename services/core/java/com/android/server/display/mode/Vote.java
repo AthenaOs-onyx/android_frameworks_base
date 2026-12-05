@@ -96,13 +96,12 @@ interface Vote {
     int PRIORITY_REJECTED_MODES = 9;
 
     // PRIORITY_USER_SETTING_PEAK_REFRESH_RATE restricts physical refresh rate to
-    // [0, max(PEAK, MIN)], depending on user settings peakRR/minRR values
+    // [0, max(PEAK, MIN)], or to a single rate when PEAK and MIN are equal and nonzero.
     int PRIORITY_USER_SETTING_PEAK_REFRESH_RATE = 10;
 
     // PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE has a higher priority than
-    // PRIORITY_USER_SETTING_PEAK_REFRESH_RATE and will limit render rate to [0, max(PEAK, MIN)]
-    // in case physical refresh rate vote is discarded (due to other high priority votes),
-    // render rate vote can still apply
+    // PRIORITY_USER_SETTING_PEAK_REFRESH_RATE and applies the same bounds to the render rate.
+    // If the physical refresh rate vote is discarded, the render rate vote can still apply.
     int PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE = 11;
 
     // Restrict all displays physical refresh rate to 60Hz when external display is connected.

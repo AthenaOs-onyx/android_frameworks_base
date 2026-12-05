@@ -1843,6 +1843,30 @@ public class DisplayModeDirectorTest {
     }
 
     @Test
+    public void testFixedUserRefreshRate() {
+        DisplayModeDirector director =
+                createDirectorFromRefreshRateArray(new float[] {60f, 90f, 120f}, 0);
+        director.start(createMockSensorManager(createLightSensor()));
+        waitForIdleSync();
+
+        setPeakRefreshRate(120f);
+        setMinRefreshRate(120f);
+        assertVoteForRenderFrameRateRange(
+                director.getVote(DISPLAY_ID, Vote.PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE),
+                /* frameRateLow= */ 120f, /* frameRateHigh= */ 120f);
+
+        setMinRefreshRate(60f);
+        assertVoteForRenderFrameRateRange(
+                director.getVote(DISPLAY_ID, Vote.PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE),
+                /* frameRateLow= */ 0f, /* frameRateHigh= */ 120f);
+
+        setPeakRefreshRate(60f);
+        assertVoteForRenderFrameRateRange(
+                director.getVote(DISPLAY_ID, Vote.PRIORITY_USER_SETTING_PEAK_RENDER_FRAME_RATE),
+                /* frameRateLow= */ 60f, /* frameRateHigh= */ 60f);
+    }
+
+    @Test
     public void testPeakRefreshRate_notAppliedToExternalDisplays() {
         mInjector.setEnabledDisplays(Map.of(DISPLAY_ID, Display.TYPE_EXTERNAL));
         DisplayModeDirector director =

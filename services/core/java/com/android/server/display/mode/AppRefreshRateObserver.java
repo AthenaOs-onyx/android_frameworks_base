@@ -34,6 +34,7 @@ final class AppRefreshRateObserver {
     private final VotesStorage mVotesStorage;
     private final ArrayMap<String, Float> mRates = new ArrayMap<>();
     private final Runnable mUpdate = this::update;
+    private boolean mFixedRefreshRate;
     private float mVotedRate;
 
     AppRefreshRateObserver(Context context, Handler handler, VotesStorage votesStorage) {
@@ -43,14 +44,19 @@ final class AppRefreshRateObserver {
     }
 
     void observe() {
-        mContext.getContentResolver().registerContentObserver(
-                Settings.System.getUriFor(SETTING), false /* notifyForDescendants */,
-                new ContentObserver(mHandler) {
-                    @Override
-                    public void onChange(boolean selfChange) {
-                        reload();
-                    }
-                }, UserHandle.USER_ALL);
+        final ContentObserver observer = new ContentObserver(mHandler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                reload();
+            }
+        };
+        final ContentResolver cr = mContext.getContentResolver();
+        for (String setting : new String[] {
+                SETTING, Settings.System.MIN_REFRESH_RATE, Settings.System.PEAK_REFRESH_RATE
+        }) {
+            cr.registerContentObserver(Settings.System.getUriFor(setting),
+                    false /* notifyForDescendants */, observer, UserHandle.USER_ALL);
+        }
         try {
             ActivityTaskManager.getService().registerTaskStackListener(new TaskStackListener() {
                 @Override
@@ -81,8 +87,13 @@ final class AppRefreshRateObserver {
     private void reload() {
         mRates.clear();
         final ContentResolver cr = mContext.getContentResolver();
-        final String value = Settings.System.getStringForUser(cr, SETTING,
-                ActivityManager.getCurrentUser());
+        final int userId = ActivityManager.getCurrentUser();
+        final float minRate = Settings.System.getFloatForUser(
+                cr, Settings.System.MIN_REFRESH_RATE, 0f, userId);
+        final float peakRate = Settings.System.getFloatForUser(
+                cr, Settings.System.PEAK_REFRESH_RATE, 0f, userId);
+        mFixedRefreshRate = minRate > 0f && Float.isFinite(minRate) && minRate == peakRate;
+        final String value = Settings.System.getStringForUser(cr, SETTING, userId);
         if (value != null) {
             for (String entry : value.split(",")) {
                 final int split = entry.indexOf('=');
@@ -99,7 +110,8 @@ final class AppRefreshRateObserver {
     }
 
     private void update() {
-        final float rate = mRates.isEmpty() ? 0f : mRates.getOrDefault(focusedPackage(), 0f);
+        final float rate = mFixedRefreshRate || mRates.isEmpty()
+                ? 0f : mRates.getOrDefault(focusedPackage(), 0f);
         if (rate == mVotedRate) return;
         mVotedRate = rate;
         mVotesStorage.updateGlobalVote(Vote.PRIORITY_APP_REFRESH_RATE,
