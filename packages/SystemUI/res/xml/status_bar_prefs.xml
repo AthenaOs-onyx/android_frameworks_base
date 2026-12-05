@@ -18,6 +18,25 @@
     android:key="status_bar"
     android:title="@string/status_bar">
 
+    <androidx.preference.ListPreference
+        android:key="zeroone_status_bar_icon_style"
+        android:title="@string/zeroone_status_bar_icon_style"
+        android:icon="@drawable/ic_tuner_statusbar_wifi"
+        android:persistent="false" />
+
+    <androidx.preference.ListPreference
+        android:key="zeroone_status_bar_battery_style"
+        android:title="@string/zeroone_status_bar_battery_style"
+        android:icon="@drawable/ic_tuner_statusbar_battery"
+        android:entries="@array/zeroone_status_bar_battery_styles"
+        android:persistent="false" />
+
+    <com.android.systemui.tuner.BatteryPreference
+        android:key="zeroone_status_bar_battery_percent"
+        android:title="@string/zeroone_status_bar_battery_percent"
+        android:icon="@drawable/ic_tuner_statusbar_battery"
+        android:entries="@array/zeroone_status_bar_battery_percent_modes" />
+
     <com.android.systemui.tuner.FeaturedThemePreference
         android:key="system_icon_packs"
         android:layout="@layout/preference_icon_packs_card"
@@ -140,6 +159,21 @@
         android:title="@string/clock" />
 
     <com.android.systemui.tuner.TunerSwitch
+        android:icon="@drawable/ic_tuner_statusbar_clock"
+        android:key="clock_seconds"
+        android:title="@string/zeroone_status_bar_clock_seconds" />
+
+    <com.android.systemui.tuner.TunerSwitch
+        android:icon="@drawable/ic_tuner_statusbar_clock"
+        android:key="system:status_bar_clock_date_display"
+        android:title="@string/zeroone_status_bar_clock_date" />
+
+    <com.android.systemui.tuner.TunerSwitch
+        android:icon="@drawable/ic_tuner_statusbar_clock"
+        android:key="system:status_bar_clock_bold"
+        android:title="@string/zeroone_status_bar_bold_clock" />
+
+    <com.android.systemui.tuner.TunerSwitch
         android:icon="@drawable/ic_statusbar_mic"
         android:key="mic_camera_privacy_indicators_enabled"
         android:title="@string/mic_camera_privacy_indicator_title"
@@ -193,6 +227,12 @@
             android:icon="@drawable/ic_tuner_statusbar_wifi"
             android:key="wifi"
             android:title="@string/quick_settings_wifi_label" />
+
+        <com.android.systemui.tuner.TunerSwitch
+            android:key="status_bar_show_network_speed"
+            android:title="@string/zeroone_status_bar_network_speed"
+            android:icon="@drawable/ic_tuner_statusbar_mobile_network"
+            sysui:defValue="true" />
 
         <com.android.systemui.tuner.TunerSwitch
             android:icon="@drawable/ic_statusbar_wifi_standard"

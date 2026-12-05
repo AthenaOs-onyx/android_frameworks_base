@@ -362,4 +362,31 @@
     <!-- Indication on the keyguard that is shown when the device is charging with a turbo power charger. Should match keyguard_plugged_in_turbo_charging [CHAR LIMIT=40]-->
     <string name="keyguard_indication_turbo_power_time"><xliff:g id="percentage">%2$s</xliff:g> • Turbo Charging (<xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g> until full)</string>
     <string name="keyguard_plugged_in_turbo_charging"><xliff:g id="percentage">%s</xliff:g> • Turbo Charging</string>
+    <string name="zeroone_qs_module_media">Media</string>
+    <string name="zeroone_qs_module_sliders">Sliders</string>
+    <string name="zeroone_qs_module_ringer">Ring mode</string>
+    <string name="zeroone_qs_module_wide_tiles">Wide tiles</string>
+    <string name="zeroone_qs_module_connected_devices">Connected devices</string>
+
+    <string name="zeroone_status_bar_icon_style">Status bar icon style</string>
+    <string name="zeroone_status_bar_default_style">System default</string>
+    <string name="zeroone_status_bar_clock_seconds">Show clock seconds</string>
+    <string name="zeroone_status_bar_clock_date">Show date next to clock</string>
+    <string name="zeroone_status_bar_bold_clock">Bold clock</string>
+    <string name="zeroone_status_bar_network_speed">Show network speed</string>
+    <string name="zeroone_status_bar_battery_style">Battery icon style</string>
+    <string name="zeroone_status_bar_battery_percent">Battery percentage</string>
+    <string-array name="zeroone_status_bar_battery_styles">
+        <item>Default</item>
+        <item>Circle</item>
+        <item>Text only</item>
+        <item>Dotted circle</item>
+        <item>Themed</item>
+        <item>Filled circle</item>
+    </string-array>
+    <string-array name="zeroone_status_bar_battery_percent_modes">
+        <item>Hidden</item>
+        <item>Inside the icon</item>
+        <item>Next to the icon</item>
+    </string-array>
 </resources>

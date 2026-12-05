@@ -41,6 +41,7 @@ import com.airbnb.lottie.LottieDrawable
 import com.android.systemui.biometrics.UdfpsFpIconDrawable
 import com.android.systemui.biometrics.UdfpsIconDrawable
 import com.android.systemui.common.ui.view.TouchHandlingView
+import com.android.systemui.doze.DozeTriggers.SCREEN_OFF_FINGERPRINT_RING
 import com.android.systemui.log.TouchHandlingViewLogger
 import com.android.systemui.res.R
 
@@ -80,11 +81,7 @@ constructor(
 
     private val udfpsIconObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            iconView.setImageDrawable(null)
-            animatedIconDrawable = AnimatedStateListDrawable()
-            setupIconStates()
-            setupIconTransitions()
-            iconView.setImageDrawable(animatedIconDrawable)
+            rebuildIconDrawable()
         }
     }
 
@@ -99,12 +96,30 @@ constructor(
         addIconImageView()
         addTouchHandlingView()
 
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(SCREEN_OFF_FINGERPRINT_RING),
+            false,
+            udfpsIconObserver,
+            UserHandle.USER_CURRENT,
+        )
         context.contentResolver.registerContentObserver(
             Settings.System.getUriFor(Settings.System.UDFPS_ICON),
             false,
             udfpsIconObserver,
             UserHandle.USER_CURRENT
         )
+        rebuildIconDrawable()
+    }
+
+    private fun rebuildIconDrawable() {
+        animatedIconDrawable = AnimatedStateListDrawable()
+        setupIconStates()
+        setupIconTransitions()
+        iconView.setImageDrawable(animatedIconDrawable)
     }
 
     override fun onDetachedFromWindow() {
@@ -194,12 +209,20 @@ constructor(
             R.id.unlocked_aod,
         )
         // FINGERPRINT
-        LottieCompositionFactory.fromRawRes(mContext, R.raw.udfps_aod_fp).addListener { result ->
-            aodFpDrawable.setComposition(result)
+        val showRing = Settings.Secure.getIntForUser(
+            context.contentResolver, SCREEN_OFF_FINGERPRINT_RING, 0, UserHandle.USER_CURRENT,
+        ) != 0
+        val aodIcon = if (showRing) {
+            context.getDrawable(R.drawable.ic_udfps_ambient_ring)!!
+        } else {
+            LottieCompositionFactory.fromRawRes(mContext, R.raw.udfps_aod_fp).addListener { result ->
+                aodFpDrawable.setComposition(result)
+            }
+            aodFpDrawable
         }
         animatedIconDrawable.addState(
             getIconState(IconType.FINGERPRINT, true),
-            aodFpDrawable,
+            aodIcon,
             R.id.udfps_aod_fp,
         )
 

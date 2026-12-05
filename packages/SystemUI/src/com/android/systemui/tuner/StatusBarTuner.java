@@ -16,6 +16,9 @@
 package com.android.systemui.tuner;
 
 import android.content.Context;
+import android.content.om.OverlayInfo;
+import android.content.om.OverlayManager;
+import android.content.pm.PackageManager;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -34,6 +37,14 @@ import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 import com.android.systemui.res.R;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import lineageos.providers.LineageSettings;
+
 public class StatusBarTuner extends SettingsBasePreferenceFragment {
 
     // Same value as Settings.System.STATUS_BAR_IMS_INDICATOR_STYLE in frameworks/base Settings.java.
@@ -41,6 +52,9 @@ public class StatusBarTuner extends SettingsBasePreferenceFragment {
 
     private static final int IMS_STYLE_INTEGRATED = 0;
     private static final int IMS_STYLE_DEDICATED = 1;
+
+    private static final String ICON_PACK_CATEGORY =
+            "android.theme.customization.icon_pack.systemui";
 
     private MetricsLogger mMetricsLogger;
 
@@ -52,6 +66,78 @@ public class StatusBarTuner extends SettingsBasePreferenceFragment {
         } else {
             setupImsIndicatorCategory();
         }
+    }
+
+    private void setupIconStyle() {
+        ListPreference style = findPreference("zeroone_status_bar_icon_style");
+        if (style == null) return;
+        Context context = requireContext();
+        OverlayManager manager = context.getSystemService(OverlayManager.class);
+        if (manager == null) {
+            style.setVisible(false);
+            return;
+        }
+
+        Map<String, CharSequence> options = new LinkedHashMap<>();
+        options.put("", getString(R.string.zeroone_status_bar_default_style));
+        PackageManager packages = context.getPackageManager();
+        for (OverlayInfo overlay : manager.getOverlayInfosForTarget(
+                context.getPackageName(), context.getUser())) {
+            if (!ICON_PACK_CATEGORY.equals(overlay.category) || !overlay.isMutable) continue;
+            try {
+                options.put(overlay.packageName,
+                        packages.getApplicationInfo(overlay.packageName, 0).loadLabel(packages));
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // An uninstalled overlay can still be present during a package update.
+            }
+        }
+        style.setVisible(options.size() > 1);
+        style.setEntries(options.values().toArray(new CharSequence[0]));
+        style.setEntryValues(options.keySet().toArray(new CharSequence[0]));
+        style.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+        String current = readThemeSetting(context).optString(ICON_PACK_CATEGORY);
+        style.setValue(options.containsKey(current) ? current : "");
+        style.setOnPreferenceChangeListener((preference, value) -> {
+            String selected = (String) value;
+            if (!options.containsKey(selected)) return false;
+            JSONObject theme = readThemeSetting(context);
+            try {
+                if (selected.isEmpty()) {
+                    theme.remove(ICON_PACK_CATEGORY);
+                } else {
+                    theme.put(ICON_PACK_CATEGORY, selected);
+                }
+            } catch (JSONException ignored) {
+                return false;
+            }
+            return Settings.Secure.putStringForUser(context.getContentResolver(),
+                    Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, theme.toString(),
+                    context.getUserId());
+        });
+    }
+
+    private JSONObject readThemeSetting(Context context) {
+        String raw = Settings.Secure.getStringForUser(context.getContentResolver(),
+                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, context.getUserId());
+        try {
+            return raw == null ? new JSONObject() : new JSONObject(raw);
+        } catch (JSONException ignored) {
+            return new JSONObject();
+        }
+    }
+
+    private void setupBatteryStyle() {
+        ListPreference style = findPreference("zeroone_status_bar_battery_style");
+        if (style == null) return;
+        Context context = requireContext();
+        String key = LineageSettings.System.STATUS_BAR_BATTERY_STYLE;
+        style.setEntryValues(new CharSequence[] {"0", "1", "2", "3", "4", "5"});
+        style.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+        style.setValue(Integer.toString(LineageSettings.System.getInt(
+                context.getContentResolver(), key, 0)));
+        style.setOnPreferenceChangeListener((preference, value) ->
+                LineageSettings.System.putInt(context.getContentResolver(), key,
+                        Integer.parseInt((String) value)));
     }
 
     private void setupImsIndicatorCategory() {
@@ -169,6 +255,15 @@ public class StatusBarTuner extends SettingsBasePreferenceFragment {
     public void onResume() {
         super.onResume();
         mMetricsLogger.visibility(MetricsEvent.TUNER, true);
+        setupIconStyle();
+        setupBatteryStyle();
+        for (String key : new String[] {"system_icon_packs", "custom_system_theme"}) {
+            Preference store = findPreference(key);
+            if (store != null && store.getIntent() != null) {
+                store.setVisible(store.getIntent().resolveActivity(
+                        requireContext().getPackageManager()) != null);
+            }
+        }
         if (isVoiceCapable(requireContext())) {
             ListPreference stylePref = findPreference("status_bar_ims_indicator_style");
             if (stylePref != null) {

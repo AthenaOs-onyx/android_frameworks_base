@@ -525,6 +525,7 @@ private fun ContentScope.QuickSettingsLayout(
                         )
                     },
                     isEditButtonAllowed = zeroOnePreset == ZeroOneQsPreset.HYPER_OS,
+                    listening = { isAlwaysComposedContentVisible() },
                     useSharedElements = false,
                     modifier = Modifier.fillMaxWidth(),
                 )

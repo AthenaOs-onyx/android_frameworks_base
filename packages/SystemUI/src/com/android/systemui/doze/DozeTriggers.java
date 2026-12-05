@@ -30,6 +30,7 @@ import android.content.IntentFilter;
 import android.hardware.display.AmbientDisplayConfiguration;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.VibrationAttributes;
@@ -114,6 +115,8 @@ public class DozeTriggers implements DozeMachine.Part {
     private final Vibrator mVibrator;
     private final SelectedUserInteractor mSelectedUserInteractor;
     private final UiEventLogger mUiEventLogger;
+    public static final String SCREEN_OFF_FINGERPRINT_RING = "zeroone_screen_off_fingerprint_ring";
+
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final int mTapDelay;
 
@@ -523,6 +526,19 @@ public class DozeTriggers implements DozeMachine.Part {
         }
     }
 
+    private void pulseScreenOffFingerprintRing() {
+        final int userId = mSelectedUserInteractor.getSelectedUserId();
+        if (mMachine.isExecutingTransition() || mMachine.getState() != State.DOZE
+                || mDozeHost.isAlwaysOnSuppressed() || !mKeyguardStateController.isShowing()
+                || !mAuthController.isUdfpsEnrolled(userId) || !mConfig.screenOffUdfpsEnabled(userId)
+                || Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                        SCREEN_OFF_FINGERPRINT_RING, 0, userId) == 0) {
+            return;
+        }
+
+        requestPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI, false, null);
+    }
+
     @Override
     public void transitionTo(DozeMachine.State oldState, DozeMachine.State newState) {
         if (oldState == DOZE_SUSPEND_TRIGGERS && (newState != FINISH
@@ -537,6 +553,8 @@ public class DozeTriggers implements DozeMachine.Part {
                 sWakeDisplaySensorState = true;
                 registerCallbacks();
                 mDozeSensors.requestTemporaryDisable();
+                // The machine chooses DOZE or DOZE_AOD after all parts handle INITIALIZED.
+                mMainHandler.post(this::pulseScreenOffFingerprintRing);
                 break;
             case DOZE:
                 mAodInterruptRunnable = null;

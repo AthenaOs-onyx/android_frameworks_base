@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +89,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -173,7 +175,7 @@ fun ContentScope.ZeroOneQuickControlCenterLayout(
     val spec = rememberZeroOneCcStyleSpec(preset)
     val heroTiles = remember(tiles) { tiles.take(2) }
     val rowTiles = remember(tiles, spec.gridColumns) {
-        if (tiles.size > 2) tiles.drop(2).take(spec.gridColumns.coerceAtLeast(4)) else emptyList()
+        tiles.drop(2).take(spec.gridColumns)
     }
     val visibleTiles = remember(heroTiles, rowTiles) { heroTiles + rowTiles }
 
@@ -382,17 +384,31 @@ fun ContentScope.ZeroOneControlCenterLayout(
                 modifier = Modifier.fillMaxWidth().height(spec.bentoHeight),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (showMediaModule) {
-                    val mediaSlotMod =
-                        if (!attachLegacyMediaHost) {
-                            Modifier.weight(1f)
-                                .fillMaxHeight()
-                                .dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
+                val media: @Composable () -> Unit = {
+                    if (showMediaModule) {
+                        val mediaSlotMod =
+                            if (!attachLegacyMediaHost) {
+                                Modifier.weight(1f)
+                                    .fillMaxHeight()
+                                    .dualShadePart(rank = 1.1f, key = "zo_cc_media_card")
+                            } else {
+                                Modifier.weight(1f).fillMaxHeight()
+                            }
+                        if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
+                            Element(Media.Elements.MediaCarousel, mediaSlotMod) {
+                                ZeroOneBentoMediaCard(
+                                    spec = spec,
+                                    mediaViewModelFactory = mediaViewModelFactory,
+                                    mediaUiBehavior = mediaUiBehavior,
+                                    listening = listening,
+                                    onVolumeSettingsClicked = onVolumeSettingsClicked,
+                                    qsMediaHost = qsMediaHost,
+                                    qsMediaVisible = qsMediaVisible,
+                                    qsExpansion = qsExpansion,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         } else {
-                            Modifier.weight(1f).fillMaxHeight()
-                        }
-                    if (useSharedElements && MediaControlsInComposeFlag.isEnabled) {
-                        Element(Media.Elements.MediaCarousel, mediaSlotMod) {
                             ZeroOneBentoMediaCard(
                                 spec = spec,
                                 mediaViewModelFactory = mediaViewModelFactory,
@@ -402,64 +418,60 @@ fun ContentScope.ZeroOneControlCenterLayout(
                                 qsMediaHost = qsMediaHost,
                                 qsMediaVisible = qsMediaVisible,
                                 qsExpansion = qsExpansion,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = mediaSlotMod,
                             )
                         }
-                    } else {
-                        ZeroOneBentoMediaCard(
-                            spec = spec,
-                            mediaViewModelFactory = mediaViewModelFactory,
-                            mediaUiBehavior = mediaUiBehavior,
-                            listening = listening,
-                            onVolumeSettingsClicked = onVolumeSettingsClicked,
-                            qsMediaHost = qsMediaHost,
-                            qsMediaVisible = qsMediaVisible,
-                            qsExpansion = qsExpansion,
-                            modifier = mediaSlotMod,
-                        )
                     }
                 }
+                val sliders: @Composable () -> Unit = {
+                    if (showSlidersModule) {
+                        Row(
+                            modifier =
+                                Modifier.thenIf(spec.useColumnAlignedSliders || !showMediaModule) {
+                                        Modifier.weight(1f)
+                                    }
+                                    .fillMaxHeight()
+                                    .dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
+                            horizontalArrangement =
+                                Arrangement.spacedBy(
+                                    if (spec.useColumnAlignedSliders || !showMediaModule) 12.dp else 10.dp
+                                ),
+                        ) {
+                            if (showBrightness) {
+                                val brightMod =
+                                    if (spec.useColumnAlignedSliders || !showMediaModule) {
+                                        Modifier.weight(1f).fillMaxHeight()
+                                    } else {
+                                        Modifier.width(effectiveSliderWidth).fillMaxHeight()
+                                    }
+                                ZeroOneVerticalBrightnessSlider(
+                                    viewModel = containerViewModel.brightnessSliderViewModel,
+                                    spec = spec,
+                                    modifier = brightMod,
+                                )
+                            }
 
-                if (showSlidersModule) {
-                    Row(
-                        modifier =
-                            Modifier.thenIf(spec.useColumnAlignedSliders || !showMediaModule) {
-                                    Modifier.weight(1f)
-                                }
-                                .fillMaxHeight()
-                                .dualShadePart(rank = 1.2f, key = "zo_cc_sliders_col"),
-                        horizontalArrangement =
-                            Arrangement.spacedBy(
-                                if (spec.useColumnAlignedSliders || !showMediaModule) 12.dp else 10.dp
-                            ),
-                    ) {
-                        if (showBrightness) {
-                            val brightMod =
+                            val volMod =
                                 if (spec.useColumnAlignedSliders || !showMediaModule) {
                                     Modifier.weight(1f).fillMaxHeight()
                                 } else {
                                     Modifier.width(effectiveSliderWidth).fillMaxHeight()
                                 }
-                            ZeroOneVerticalBrightnessSlider(
-                                viewModel = containerViewModel.brightnessSliderViewModel,
+                            ZeroOneVerticalVolumeSlider(
+                                viewModel = volumeSliderViewModel,
                                 spec = spec,
-                                modifier = brightMod,
+                                onSettingsClicked = onVolumeSettingsClicked,
+                                modifier = volMod,
                             )
                         }
-
-                        val volMod =
-                            if (spec.useColumnAlignedSliders || !showMediaModule) {
-                                Modifier.weight(1f).fillMaxHeight()
-                            } else {
-                                Modifier.width(effectiveSliderWidth).fillMaxHeight()
-                            }
-                        ZeroOneVerticalVolumeSlider(
-                            viewModel = volumeSliderViewModel,
-                            spec = spec,
-                            onSettingsClicked = onVolumeSettingsClicked,
-                            modifier = volMod,
-                        )
                     }
+                }
+                if (preset == ZeroOneQsPreset.ORIGIN_OS || preset == ZeroOneQsPreset.IOS_GLASS) {
+                    sliders()
+                    media()
+                } else {
+                    media()
+                    sliders()
                 }
             }
         }
@@ -565,11 +577,17 @@ fun ContentScope.ZeroOneControlCenterLayout(
                             }
                     }
 
+                    val spacing = if (showLabels) 12.dp else 14.dp
+                    val fullRows = minOf(rowsPerPage, (gridTiles.size + cols - 1) / cols)
+                    val labelHeight = with(LocalDensity.current) {
+                        (if (spec.twoLineTileLabels) 28.sp else 14.sp).toDp()
+                    }
+                    val rowHeight =
+                        effectiveTileSize + if (showLabels) labelHeight + 5.dp else 0.dp
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxWidth(),
                         pageSpacing = 12.dp,
-                        beyondViewportPageCount = 1,
                         userScrollEnabled = pages.size > 1,
                         verticalAlignment = Alignment.Top,
                     ) { pageIndex ->
@@ -577,11 +595,16 @@ fun ContentScope.ZeroOneControlCenterLayout(
                         val tileRows = remember(pageTiles, cols) { pageTiles.chunked(cols) }
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(if (showLabels) 12.dp else 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(spacing),
                         ) {
-                            tileRows.forEach { rowTiles ->
+                            repeat(fullRows) { rowIndex ->
+                                val rowTiles = tileRows.getOrNull(rowIndex)
+                                if (rowTiles == null) {
+                                    Spacer(Modifier.height(rowHeight))
+                                    return@repeat
+                                }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = rowHeight),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     rowTiles.forEach { tile ->
