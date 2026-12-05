@@ -66,16 +66,19 @@ constructor(
     }
 
     @VisibleForTesting
+    @Synchronized
     fun <T : Plugin> addPluginListener(
         action: String,
         listener: PluginListener<T>,
         cls: Class<T>,
         allowMultiple: Boolean = false,
     ) {
+        if (pluginMap.containsKey(listener)) return
+
         pluginPrefs.addAction(action)
-        val actionManager =
-            actionManagerFactory.create(action, listener, cls, allowMultiple).apply { loadAll() }
-        synchronized(this) { pluginMap.put(listener, actionManager) }
+        val actionManager = actionManagerFactory.create(action, listener, cls, allowMultiple)
+        pluginMap[listener] = actionManager
+        actionManager.loadAll()
         startListening()
     }
 

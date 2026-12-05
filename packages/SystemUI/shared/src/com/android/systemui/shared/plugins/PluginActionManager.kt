@@ -76,10 +76,7 @@ private constructor(
     /** Unload all plugins managed by this instance. */
     fun destroy() {
         logger.d("stopListening")
-        val plugins = ArrayList(pluginInstances)
-        for (plugInstance in plugins) {
-            mainExecutor.execute { onPluginDisconnected(plugInstance) }
-        }
+        bgExecutor.execute { disconnectAll() }
     }
 
     /** Unload all matching plugins managed by this instance. */
@@ -159,12 +156,16 @@ private constructor(
 
     private fun queryAll() {
         logger.d("queryAll")
+        disconnectAll()
+        handleQueryPlugins(null)
+    }
+
+    private fun disconnectAll() {
         for (i in pluginInstances.indices.reversed()) {
             val pluginInstance = pluginInstances[i]
             mainExecutor.execute { onPluginDisconnected(pluginInstance) }
         }
         pluginInstances.clear()
-        handleQueryPlugins(null)
     }
 
     private fun removePkg(pkg: String) {
@@ -193,7 +194,10 @@ private constructor(
         if (pkgName != null) {
             intent.setPackage(pkgName)
         }
-        val result = packageManager.queryIntentServices(intent, 0)
+        val result =
+            packageManager.queryIntentServices(intent, 0)
+                .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+                .distinct()
         var logLevel = if (result.size <= 0) LogLevel.DEBUG else LogLevel.INFO
         val logMessage = buildString {
             append("Found ")
@@ -207,11 +211,10 @@ private constructor(
 
             append(" ($env)")
 
-            for (info in result) {
-                val name = ComponentName(info.serviceInfo.packageName, info.serviceInfo.name)
+            for (name in result) {
                 append("\n $name")
 
-                if (logLevel != LogLevel.ERROR) {
+                if (logLevel != LogLevel.ERROR && pluginInstances.none { it.componentName == name }) {
                     val pluginInstance = loadPluginComponent(name)
                     if (pluginInstance != null) {
                         // add plugin before sending PLUGIN_CONNECTED message

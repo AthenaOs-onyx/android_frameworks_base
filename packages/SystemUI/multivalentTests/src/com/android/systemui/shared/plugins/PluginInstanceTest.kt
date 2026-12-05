@@ -180,6 +180,18 @@ class PluginInstanceTest : SysuiTestCase() {
     }
 
     @Test
+    fun testLoadAfterDestroyDoesNotResurrectPlugin() {
+        mPluginInstance.onCreate()
+        mPluginInstance.onDestroy()
+
+        mPluginInstance.loadPlugin()
+
+        assertNull(mPluginInstance.plugin)
+        assertEquals(1, mPluginListener.mLoadCount)
+        assertEquals(1, mPluginListener.mDetachedCount)
+    }
+
+    @Test
     fun testOnUnloadAfterLoad() {
         mPluginInstance.onCreate()
         mPluginInstance.loadPlugin()

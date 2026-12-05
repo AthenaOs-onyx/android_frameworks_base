@@ -196,7 +196,7 @@ open class ClockRegistry(
                 plugin.initialize(clockBuffers)
 
                 var isClockListChanged = false
-                plugin ?: return
+                var ownsClock = false
                 for (clock in plugin.getClocks()) {
                     val id = clock.clockId
                     val info =
@@ -215,10 +215,10 @@ open class ClockRegistry(
                             str2 = info.manager?.toString() ?: info.provider?.toString()
                             str3 = manager.toString()
                         }
-                        manager.unloadPlugin()
                         continue
                     }
 
+                    ownsClock = true
                     clock.replacementTarget?.let { replacementMap[id] = it }
                     info.provider = plugin
                     onLoaded(info)
@@ -227,6 +227,11 @@ open class ClockRegistry(
                 if (isClockListChanged) {
                     triggerOnAvailableClocksChanged()
                 }
+                // A collision on one ID must not unload a provider that owns another ID.
+                // Providers that own no IDs cannot be reached by verifyLoadedProviders().
+                if (!ownsClock) {
+                    manager.unloadPlugin()
+                }
                 verifyLoadedProviders()
             }
 
@@ -234,27 +239,15 @@ open class ClockRegistry(
                 plugin: ClockProviderPlugin,
                 manager: PluginLifecycleManager<ClockProviderPlugin>,
             ) {
-                plugin ?: return
                 for (clock in plugin.getClocks()) {
-                    val id = clock.clockId
-                    val info = availableClocks[id]
-                    if (info?.manager != manager) {
-                        logger.e({
-                            "Clock Id conflict on unload: " +
-                                "$str1 is double registered by $str2 and $str3. " +
-                                "Using $str2 since it was attached first."
-                        }) {
-                            str1 = id
-                            str2 = info?.manager?.toString() ?: info?.provider?.toString()
-                            str3 = manager.toString()
-                        }
-                        continue
-                    }
+                    val info = availableClocks[clock.clockId]
+                    if (info?.manager != manager) continue
                     info.provider = null
                     onUnloaded(info)
                 }
 
-                verifyLoadedProviders()
+                // Unloading is an outcome of reconciliation or detach. Do not schedule another
+                // load from this callback while the manager is still completing its unload.
             }
 
             override fun onPluginDetached(manager: PluginLifecycleManager<ClockProviderPlugin>) {
@@ -519,32 +512,21 @@ open class ClockRegistry(
             // TODO(b/267372164): Use better threading approach when converting to flows
             synchronized(availableClocks) {
                 isQueued.set(false)
+                val managers = availableClocks.values.mapNotNull { it.manager }.toSet()
                 if (keepAllLoaded) {
                     logger.i("verifyLoadedProviders: keepAllLoaded=true")
-                    // Enforce that all plugins are loaded if requested
-                    for ((_, info) in availableClocks) {
-                        info.manager?.loadPlugin()
-                    }
+                    managers.filterNot { it.isLoaded }.forEach { it.loadPlugin() }
                     return@launch
                 }
 
-                val currentClock = availableClocks[currentClockId]
-                if (currentClock == null) {
-                    logger.i("verifyLoadedProviders: currentClock=null")
-                    // Current Clock missing, load no plugins and use default
-                    for ((_, info) in availableClocks) {
-                        info.manager?.unloadPlugin()
-                    }
-                    return@launch
+                val currentManager = availableClocks[currentClockId]?.manager
+                if (currentManager != null && !currentManager.isLoaded) {
+                    currentManager.loadPlugin()
                 }
 
-                logger.i("verifyLoadedProviders: load currentClock")
-                val currentManager = currentClock.manager
-                currentManager?.loadPlugin()
-
-                for ((_, info) in availableClocks) {
-                    val manager = info.manager
-                    if (manager != null && currentManager != manager) {
+                for (manager in managers) {
+                    // The selected clock can change while loading a plugin.
+                    if (manager.isLoaded && manager != availableClocks[currentClockId]?.manager) {
                         manager.unloadPlugin()
                     }
                 }

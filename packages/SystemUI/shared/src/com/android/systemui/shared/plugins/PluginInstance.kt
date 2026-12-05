@@ -68,7 +68,8 @@ class PluginInstance<T : Plugin>(
 
     private data class PluginData<T>(val plugin: T, val context: Context)
 
-    private var pluginData: PluginData<T>? = null
+    @Volatile private var pluginData: PluginData<T>? = null
+    private var isDestroyed = false
 
     /** Returns the current plugin instance (if it is loaded). */
     override val plugin: T?
@@ -171,6 +172,7 @@ class PluginInstance<T : Plugin>(
     /** Alerts listener and plugin that the plugin has been created. */
     @Synchronized
     fun onCreate() {
+        if (isDestroyed) return
         if (hasError) {
             logger.w("Previous Fatal Exception detected for plugin class")
             return
@@ -210,6 +212,9 @@ class PluginInstance<T : Plugin>(
     /** Alerts listener and plugin that the plugin is being shutdown. */
     @Synchronized
     fun onDestroy() {
+        if (isDestroyed) return
+        // A reconciliation queued by onPluginUnloaded must not resurrect this instance.
+        isDestroyed = true
         if (hasError) {
             // Detached in error handler
             logger.d("onDestroy - no-op")
@@ -224,6 +229,7 @@ class PluginInstance<T : Plugin>(
     /** Loads and creates the plugin if it does not exist. */
     @Synchronized
     override fun loadPlugin() {
+        if (isDestroyed) return
         if (hasError) {
             logger.w("Previous Fatal Exception detected for plugin class")
             return

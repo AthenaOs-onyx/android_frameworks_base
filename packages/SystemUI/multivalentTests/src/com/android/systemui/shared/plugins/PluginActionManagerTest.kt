@@ -143,6 +143,18 @@ class PluginActionManagerTest : SysuiTestCase() {
     }
 
     @Test
+    fun testDuplicateServiceResultsCreateOneInstance() {
+        setupFakePmQuery()
+        val service = mMockPm.queryIntentServices(Intent("myAction"), 0).single()
+        whenever(mMockPm.queryIntentServices(any(), any<Int>())).thenReturn(listOf(service, service))
+
+        mPluginActionManager.loadAll()
+        mFakeExecutor.runAllReady()
+
+        verify(mPluginInstance).onCreate()
+    }
+
+    @Test
     @Throws(Exception::class)
     fun testPluginDestroy() {
         createPlugin() // Get into valid created state.

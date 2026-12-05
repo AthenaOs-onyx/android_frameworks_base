@@ -278,7 +278,47 @@ class ClockRegistryTest : SysuiTestCase() {
         assertEquals(pickerConfig, registry.getClockPickerConfig("clock_1"))
         assertEquals(pickerConfig, registry.getClockPickerConfig("clock_2"))
         verify(lifecycle1, never()).unloadPlugin()
-        verify(lifecycle2, times(2)).unloadPlugin()
+        verify(lifecycle2, times(1)).unloadPlugin()
+    }
+
+    @Test
+    fun overlappingProviders_selectedClockStaysLoaded() {
+        val component = ComponentName("com.libremobileos.clock", "LMOClockProvider")
+        val first = FakeClockPlugin().addClock("SharedClock")
+        val selected =
+            FakeClockPlugin().addClock("SharedClock").addClock("KablammoClock", { mockClock })
+        val firstLifecycle = FakeLifecycle(component, first)
+        val selectedLifecycle = FakeLifecycle(component, selected)
+        var selectedLoadCount = 1
+        var selectedUnloadCount = 0
+
+        firstLifecycle.onUnload = { pluginListener.onPluginUnloaded(first, firstLifecycle) }
+        selectedLifecycle.onLoad = {
+            selectedLoadCount++
+            check(selectedLoadCount <= 2) { "Selected provider keeps reloading" }
+            pluginListener.onPluginLoaded(selected, mockContext, selectedLifecycle)
+        }
+        selectedLifecycle.onUnload = {
+            selectedUnloadCount++
+            pluginListener.onPluginUnloaded(selected, selectedLifecycle)
+        }
+
+        registry.applySettings(ClockSettings("KablammoClock"))
+        pluginListener.onPluginLoaded(first, mockContext, firstLifecycle)
+        pluginListener.onPluginLoaded(selected, mockContext, selectedLifecycle)
+        scheduler.runCurrent()
+
+        repeat(3) {
+            assertEquals(mockClock, registry.createCurrentClock(mockContext))
+            registry.verifyLoadedProviders()
+            scheduler.runCurrent()
+        }
+
+        assertEquals("KablammoClock", registry.activeClockId)
+        assertEquals(true, selectedLifecycle.isLoaded)
+        assertEquals(false, firstLifecycle.isLoaded)
+        assertEquals(1, selectedLoadCount)
+        assertEquals(0, selectedUnloadCount)
     }
 
     @Test
