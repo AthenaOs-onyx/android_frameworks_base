@@ -21,6 +21,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.graphics.drawable.AnimatedStateListDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -72,6 +73,8 @@ constructor(
     var accessibilityHintType: AccessibilityHintType = AccessibilityHintType.NONE
 
     private var animatedIconDrawable: AnimatedStateListDrawable = AnimatedStateListDrawable()
+    private var ambientRingDrawable: Drawable? = null
+    private var foregroundIconPadding = 0
 
     private val fingerprintDrawable: UdfpsIconDrawable = UdfpsFpIconDrawable(context)
 
@@ -120,6 +123,21 @@ constructor(
         setupIconStates()
         setupIconTransitions()
         iconView.setImageDrawable(animatedIconDrawable)
+        updateForegroundIconPadding()
+    }
+
+    fun setForegroundIconPadding(padding: Int) {
+        foregroundIconPadding = padding
+        updateForegroundIconPadding()
+    }
+
+    private fun updateForegroundIconPadding() {
+        val icon = animatedIconDrawable.current
+        // The ring outlines the full UDFPS sensor bounds instead of the inset fingerprint glyph.
+        val fillsSensorBounds = icon is UdfpsIconDrawable ||
+            (ambientRingDrawable != null && icon === ambientRingDrawable)
+        val padding = if (fillsSensorBounds) 0 else foregroundIconPadding
+        iconView.setPadding(padding, padding, padding, padding)
     }
 
     override fun onDetachedFromWindow() {
@@ -212,9 +230,9 @@ constructor(
         val showRing = Settings.Secure.getIntForUser(
             context.contentResolver, SCREEN_OFF_FINGERPRINT_RING, 0, UserHandle.USER_CURRENT,
         ) != 0
-        val aodIcon = if (showRing) {
-            context.getDrawable(R.drawable.ic_udfps_ambient_ring)!!
-        } else {
+        ambientRingDrawable =
+            if (showRing) context.getDrawable(R.drawable.ic_udfps_ambient_ring) else null
+        val aodIcon = ambientRingDrawable ?: run {
             LottieCompositionFactory.fromRawRes(mContext, R.raw.udfps_aod_fp).addListener { result ->
                 aodFpDrawable.setComposition(result)
             }
