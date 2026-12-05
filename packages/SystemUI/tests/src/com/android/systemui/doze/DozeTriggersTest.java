@@ -30,6 +30,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ import android.app.StatusBarManager;
 import android.hardware.Sensor;
 import android.hardware.display.AmbientDisplayConfiguration;
 import android.platform.test.annotations.EnableFlags;
+import android.provider.Settings;
 import android.testing.TestableLooper.RunWithLooper;
 import android.view.Display;
 
@@ -571,6 +573,51 @@ public class DozeTriggersTest extends SysuiTestCase {
 
         verify(mHost).onSlpiTap(100, 200);
         verify(mMachine).wakeUp(DozeLog.REASON_SENSOR_DOUBLE_TAP);
+    }
+
+    @Test
+    public void testScreenOffFingerprintRing_tapAndPickupPulseAuthUi() {
+        givenScreenOffFingerprintRingAvailable();
+
+        mTriggers.onSensor(DozeLog.REASON_SENSOR_TAP, false, 100, 200, null);
+        mTriggers.onSensor(DozeLog.REASON_SENSOR_PICKUP, false, 100, 200, null);
+
+        verify(mMachine, times(2))
+                .requestPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI);
+        verify(mMachine, never()).wakeUp(anyInt());
+    }
+
+    @Test
+    public void testScreenOffFingerprintRing_doubleTapStillWakes() {
+        givenScreenOffFingerprintRingAvailable();
+
+        mTriggers.onSensor(DozeLog.REASON_SENSOR_DOUBLE_TAP, false, 100, 200, null);
+
+        verify(mMachine).wakeUp(DozeLog.REASON_SENSOR_DOUBLE_TAP);
+        verify(mMachine, never())
+                .requestPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI);
+    }
+
+    @Test
+    public void testScreenOffFingerprintRing_disabledKeepsTapWake() {
+        givenScreenOffFingerprintRingAvailable();
+        Settings.Secure.putIntForUser(mContext.getContentResolver(),
+                DozeTriggers.SCREEN_OFF_FINGERPRINT_RING, 0, 0);
+
+        mTriggers.onSensor(DozeLog.REASON_SENSOR_TAP, false, 100, 200, null);
+
+        verify(mMachine).wakeUp(DozeLog.REASON_SENSOR_TAP);
+    }
+
+    private void givenScreenOffFingerprintRingAvailable() {
+        when(mMachine.getState()).thenReturn(DozeMachine.State.DOZE);
+        when(mKeyguardStateController.isShowing()).thenReturn(true);
+        when(mKeyguardStateController.isOccluded()).thenReturn(false);
+        when(mSelectedUserInteractor.getSelectedUserId()).thenReturn(0);
+        when(mAuthController.isUdfpsEnrolled(0)).thenReturn(true);
+        when(mConfig.screenOffUdfpsEnabled(0)).thenReturn(true);
+        Settings.Secure.putIntForUser(mContext.getContentResolver(),
+                DozeTriggers.SCREEN_OFF_FINGERPRINT_RING, 1, 0);
     }
 
     @Test
