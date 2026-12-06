@@ -7452,6 +7452,14 @@ public final class Settings {
                 "status_bar_show_dynamic_island";
 
         /**
+         * Whether ZeroOne reverse charging is enabled (0 = off, 1 = on).
+         * @hide
+         */
+        @Readable
+        public static final String ZEROONE_REVERSE_CHARGING_ENABLED =
+                "zeroone_reverse_charging_enabled";
+
+        /**
          * Whether media controls are shown in the dynamic island.
          * @hide
          */

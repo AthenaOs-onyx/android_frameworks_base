@@ -381,6 +381,7 @@ public final class BatteryService extends SystemService {
     private MetricsLogger mMetricsLogger;
 
     private LineageBatteryLights mLineageBatteryLights;
+    private ReverseChargingObserver mReverseChargingObserver;
 
     private static final int MSG_BROADCAST_BATTERY_CHANGED = 1;
     private static final int MSG_BROADCAST_POWER_CONNECTION_CHANGED = 2;
@@ -558,6 +559,11 @@ public final class BatteryService extends SystemService {
 
             // Update light state now that mLineageBatteryLights has been initialized.
             updateLedPulse();
+
+            if (ReverseChargingObserver.isSupported()) {
+                mReverseChargingObserver = new ReverseChargingObserver(mContext);
+                mReverseChargingObserver.start();
+            }
         }
     }
 

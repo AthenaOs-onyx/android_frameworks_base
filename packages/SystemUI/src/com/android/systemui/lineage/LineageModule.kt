@@ -35,6 +35,7 @@ import com.android.systemui.qs.tiles.PreferredNetworkTile
 import com.android.systemui.qs.tiles.ProfilesTile
 import com.android.systemui.qs.tiles.ReadingModeTile
 import com.android.systemui.qs.tiles.RefreshRateTile
+import com.android.systemui.qs.tiles.ReverseChargingTile
 import com.android.systemui.qs.tiles.ScreenshotTile
 import com.android.systemui.qs.tiles.SoundTile
 import com.android.systemui.qs.tiles.SyncTile
@@ -143,6 +144,12 @@ interface LineageModule {
     @StringKey(RefreshRateTile.TILE_SPEC)
     fun bindRefreshRateTile(refreshRateTile: RefreshRateTile): QSTileImpl<*>
 
+    /** Inject ReverseChargingTile into tileMap in QSModule */
+    @Binds
+    @IntoMap
+    @StringKey(ReverseChargingTile.TILE_SPEC)
+    fun bindReverseChargingTile(reverseChargingTile: ReverseChargingTile): QSTileImpl<*>
+
     /** Inject ScreenshotTile into tileMap in QSModule */
     @Binds
     @IntoMap
@@ -194,6 +201,7 @@ interface LineageModule {
         const val PROFILES_TILE_SPEC = "profiles"
         const val READING_MODE_TILE_SPEC = "reading_mode"
         const val REFRESH_RATE_TILE_SPEC = "refresh_rate"
+        const val REVERSE_CHARGING_TILE_SPEC = "reverse_charging"
         const val SCREENSHOT_TILE_SPEC = "screenshot"
         const val SOUND_TILE_SPEC = "sound"
         const val SYNC_TILE_SPEC = "sync"
@@ -470,6 +478,21 @@ interface LineageModule {
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.DISPLAY,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(REVERSE_CHARGING_TILE_SPEC)
+        fun provideReverseChargingTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            QSTileConfig(
+                tileSpec = TileSpec.create(REVERSE_CHARGING_TILE_SPEC),
+                uiConfig =
+                    QSTileUIConfig.Resource(
+                        iconRes = R.drawable.ic_qs_powershare,
+                        labelRes = R.string.quick_settings_zo_reverse_charging_label
+                    ),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = TileCategory.UTILITIES,
             )
 
         @Provides

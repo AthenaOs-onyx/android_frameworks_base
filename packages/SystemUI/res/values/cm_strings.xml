@@ -137,4 +137,9 @@
     <string name="quick_settings_zo_refresh_rate_label">Refresh rate</string>
     <string name="quick_settings_zo_refresh_rate_auto">Auto</string>
     <string name="quick_settings_zo_refresh_rate_value"><xliff:g id="rate" example="120">%1$d</xliff:g> Hz</string>
+
+    <!-- Reverse charging tile -->
+    <string name="quick_settings_zo_reverse_charging_label">Reverse charging</string>
+    <string name="quick_settings_zo_reverse_charging_on">On</string>
+    <string name="quick_settings_zo_reverse_charging_off">Off</string>
 </resources>

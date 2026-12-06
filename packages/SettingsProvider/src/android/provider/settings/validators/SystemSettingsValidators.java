@@ -331,5 +331,6 @@ public class SystemSettingsValidators {
                 new InclusiveIntegerRangeValidator(0, 200));
         VALIDATORS.put(System.VOLUME_BLUR_OPACITY,
                 new InclusiveIntegerRangeValidator(-1, 100));
+        VALIDATORS.put(System.ZEROONE_REVERSE_CHARGING_ENABLED, BOOLEAN_VALIDATOR);
     }
 }
