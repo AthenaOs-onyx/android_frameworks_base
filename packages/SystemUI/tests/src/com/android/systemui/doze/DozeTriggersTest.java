@@ -609,6 +609,17 @@ public class DozeTriggersTest extends SysuiTestCase {
         verify(mMachine).wakeUp(DozeLog.REASON_SENSOR_TAP);
     }
 
+    @Test
+    public void testScreenOffFingerprintRing_pickupWhilePulsingAuthUiExtendsInsteadOfWaking() {
+        givenScreenOffFingerprintRingAvailable();
+        when(mMachine.getState()).thenReturn(DozeMachine.State.DOZE_PULSING_AUTH_UI);
+
+        mTriggers.onSensor(DozeLog.REASON_SENSOR_PICKUP, false, 100, 200, null);
+
+        verify(mHost).extendPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI);
+        verify(mMachine, never()).wakeUp(anyInt());
+    }
+
     private void givenScreenOffFingerprintRingAvailable() {
         when(mMachine.getState()).thenReturn(DozeMachine.State.DOZE);
         when(mKeyguardStateController.isShowing()).thenReturn(true);

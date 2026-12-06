@@ -29,6 +29,7 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryUdfpsIntera
 import com.android.systemui.keyguard.domain.interactor.BurnInInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
+import com.android.systemui.keyguard.shared.model.DozeStateModel
 import com.android.systemui.keyguard.shared.model.Edge
 import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.keyguard.ui.transitions.DeviceEntryIconTransition
@@ -78,6 +79,10 @@ constructor(
 ) {
     val areLyricsShowingOnLockscreen: StateFlow<Boolean> =
         axDynamicBarSettings.areLyricsShowingOnLockscreen
+    val isAmbientRingPulsing: Flow<Boolean> =
+        keyguardInteractor.dozeTransitionModel
+            .map { it.to == DozeStateModel.DOZE_PULSING_AUTH_UI }
+            .distinctUntilChanged()
     val isUdfpsSupported: StateFlow<Boolean> = deviceEntryUdfpsInteractor.isUdfpsSupported
     val udfpsLocation: StateFlow<SensorLocation?> =
         deviceEntryUdfpsInteractor.udfpsLocation.stateIn(

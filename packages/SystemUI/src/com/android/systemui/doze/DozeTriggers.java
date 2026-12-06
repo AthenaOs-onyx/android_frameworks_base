@@ -353,12 +353,20 @@ public class DozeTriggers implements DozeMachine.Part {
                     mDozeLog.traceSensorEventDropped(pulseReason, "prox reporting near");
                     return;
                 }
-                if ((isTap || isPickup) && canShowScreenOffFingerprintRing()) {
-                    // With AOD off, a tap or lift shows only the fingerprint ring instead of
-                    // waking the device or pulsing the full ambient UI. Double tap still wakes.
-                    requestPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI,
-                            true /* performedProxCheck */, null);
-                    return;
+                if ((isTap || isPickup) && isScreenOffFingerprintRingEnabled()) {
+                    final DozeMachine.State state = mMachine.getState();
+                    if (state == State.DOZE) {
+                        // With AOD off, a tap or lift shows only the fingerprint ring instead of
+                        // waking the device or pulsing the full ambient UI. Double tap still wakes.
+                        requestPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI,
+                                true /* performedProxCheck */, null);
+                        return;
+                    } else if (state == State.DOZE_PULSING_AUTH_UI) {
+                        // Already showing the ring: extend its visibility instead of waking the
+                        // full lockscreen on a follow-up lift or tap.
+                        mDozeHost.extendPulse(DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI);
+                        return;
+                    }
                 }
                 if (isDoubleTap || (isTap && mTapDelay <= 0)) {
                     mDozeHost.onSlpiTap(screenX, screenY);
@@ -486,6 +494,11 @@ public class DozeTriggers implements DozeMachine.Part {
                 || state == State.DOZE_PULSING_AUTH_UI) {
             mDozeLog.traceSetIgnoreTouchWhilePulsing(near);
             mDozeHost.onIgnoreTouchWhilePulsing(near);
+            if (near && state == State.DOZE_PULSING_AUTH_UI) {
+                mDozeLog.d("Prox NEAR during auth UI pulse, dismissing fingerprint ring");
+                mDozeHost.stopPulsing();
+                return;
+            }
         }
 
         if (far && (paused || pausing)) {
@@ -533,17 +546,21 @@ public class DozeTriggers implements DozeMachine.Part {
         }
     }
 
-    /** True when the device dozes with AOD off and the user opted in to the fingerprint ring. */
-    private boolean canShowScreenOffFingerprintRing() {
+    /** True when the screen-off fingerprint ring feature is eligible for the active keyguard. */
+    private boolean isScreenOffFingerprintRingEnabled() {
         final int userId = mSelectedUserInteractor.getSelectedUserId();
-        return mMachine.getState() == State.DOZE
-                && !mDozeHost.isAlwaysOnSuppressed()
+        return !mDozeHost.isAlwaysOnSuppressed()
                 && mKeyguardStateController.isShowing()
                 && !mKeyguardStateController.isOccluded()
                 && mAuthController.isUdfpsEnrolled(userId)
                 && mConfig.screenOffUdfpsEnabled(userId)
                 && Settings.Secure.getIntForUser(mContext.getContentResolver(),
                         SCREEN_OFF_FINGERPRINT_RING, 0, userId) != 0;
+    }
+
+    /** True when the device dozes with AOD off and the user opted in to the fingerprint ring. */
+    private boolean canShowScreenOffFingerprintRing() {
+        return mMachine.getState() == State.DOZE && isScreenOffFingerprintRingEnabled();
     }
 
     private void pulseScreenOffFingerprintRing() {

@@ -346,6 +346,11 @@ object DeviceEntryIconViewBinder {
                             fgIconView.invalidate()
                         }
                     }
+                    launch("$TAG#viewModel.isAmbientRingPulsing") {
+                        viewModel.isAmbientRingPulsing.collect { pulsing ->
+                            view.setAmbientRingPulsing(pulsing)
+                        }
+                    }
                 }
             }
 

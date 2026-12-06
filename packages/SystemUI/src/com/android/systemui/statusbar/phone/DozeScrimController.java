@@ -34,6 +34,9 @@ import javax.inject.Inject;
  */
 @SysUISingleton
 public class DozeScrimController implements StateListener {
+    private static final long AUTH_UI_PULSE_VISIBLE_DURATION_MS = 4500L;
+    private static final long AUTH_UI_PULSE_EXTENDED_DURATION_MS = 9000L;
+
     private final DozeLog mDozeLog;
     private final DozeParameters mDozeParameters;
     private final Handler mHandler = new Handler();
@@ -71,9 +74,9 @@ public class DozeScrimController implements StateListener {
             // Dock also controls the time out by self.
             if (mPulseReason != DozeLog.PULSE_REASON_NOTIFICATION
                     && mPulseReason != DozeLog.PULSE_REASON_DOCKING) {
-                mHandler.postDelayed(mPulseOut, mDozeParameters.getPulseVisibleDuration());
+                mHandler.postDelayed(mPulseOut, getPulseVisibleDurationForReason());
                 mHandler.postDelayed(mPulseOutExtended,
-                        mDozeParameters.getPulseVisibleDurationExtended());
+                        getPulseVisibleDurationExtendedForReason());
             }
         }
 
@@ -144,9 +147,9 @@ public class DozeScrimController implements StateListener {
             // Dock also controls the time out by itself.
             if (mPulseReason != DozeLog.PULSE_REASON_NOTIFICATION
                     && mPulseReason != DozeLog.PULSE_REASON_DOCKING) {
-                mHandler.postDelayed(mPulseOut, mDozeParameters.getPulseVisibleDuration());
+                mHandler.postDelayed(mPulseOut, getPulseVisibleDurationForReason());
                 mHandler.postDelayed(mPulseOutExtended,
-                        mDozeParameters.getPulseVisibleDurationExtended());
+                        getPulseVisibleDurationExtendedForReason());
             }
         }
     }
@@ -165,6 +168,24 @@ public class DozeScrimController implements StateListener {
 
     public void extendPulse() {
         mHandler.removeCallbacks(mPulseOut);
+        if (mPulseCallback != null
+                && mPulseReason == DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI) {
+            mHandler.postDelayed(mPulseOut, AUTH_UI_PULSE_VISIBLE_DURATION_MS);
+        }
+    }
+
+    private long getPulseVisibleDurationForReason() {
+        if (mPulseReason == DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI) {
+            return AUTH_UI_PULSE_VISIBLE_DURATION_MS;
+        }
+        return mDozeParameters.getPulseVisibleDuration();
+    }
+
+    private long getPulseVisibleDurationExtendedForReason() {
+        if (mPulseReason == DozeLog.PULSE_REASON_FINGERPRINT_PULSE_SHOW_AUTH_UI) {
+            return AUTH_UI_PULSE_EXTENDED_DURATION_MS;
+        }
+        return mDozeParameters.getPulseVisibleDurationExtended();
     }
 
     /**

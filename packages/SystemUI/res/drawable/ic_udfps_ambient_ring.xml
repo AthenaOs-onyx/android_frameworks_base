@@ -3,13 +3,31 @@
      SPDX-FileCopyrightText: 2026 ZeroOne OS
      SPDX-License-Identifier: Apache-2.0
 -->
+<!--
+     Thick luminous HyperOS-style optical UDFPS ring scaled 1:1 to the full sensor / LHBM bounds.
+     Per-path strokeAlpha is preserved by ImageView imageTintList (SRC_IN).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Soft outer optical OLED halo (fits strictly within 96x96 with zero edge clipping) -->
     <path
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:pathData="M24,1 A23,23 0,1 1,24 47 A23,23 0,1 1,24 1 Z" />
+        android:strokeAlpha="0.16"
+        android:strokeWidth="12"
+        android:pathData="M48,6.5 A41.5,41.5 0,1 1,48 89.5 A41.5,41.5 0,1 1,48 6.5 Z" />
+    <!-- Primary thick HyperOS ring matched to the LHBM illumination perimeter -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="1.0"
+        android:strokeWidth="7.6"
+        android:pathData="M48,6.5 A41.5,41.5 0,1 1,48 89.5 A41.5,41.5 0,1 1,48 6.5 Z" />
+    <!-- Subtle inner luminous edge -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.28"
+        android:strokeWidth="1.6"
+        android:pathData="M48,11.8 A36.2,36.2 0,1 1,48 84.2 A36.2,36.2 0,1 1,48 11.8 Z" />
 </vector>

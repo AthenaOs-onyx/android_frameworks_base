@@ -453,8 +453,25 @@ public class DozeSensors {
             for (TriggerSensor s : mTriggerSensors) {
                 s.registerSettingsObserver(mSettingsObserver);
             }
+            mSecureSettings.registerContentObserverForUserAsync(
+                    DozeTriggers.SCREEN_OFF_FINGERPRINT_RING,
+                    mSettingsObserver,
+                    UserHandle.USER_ALL);
         }
         mSettingRegistered = anyListening;
+    }
+
+    /**
+     * True when the user enabled the screen-off fingerprint ring while AOD is off, so pickup
+     * and single-tap stay registered even if full-screen lift/tap-to-wake is disabled.
+     */
+    private boolean isScreenOffFingerprintRingActive() {
+        final int userId = mSelectedUserInteractor.getSelectedUserId();
+        return mUdfpsEnrolled
+                && mScreenOffUdfpsEnabled
+                && !mConfig.alwaysOnEnabled(userId)
+                && mSecureSettings.getIntForUser(
+                        DozeTriggers.SCREEN_OFF_FINGERPRINT_RING, 0, userId) != 0;
     }
 
     /** Set the listening state of only the sensors that require the touchscreen. */
@@ -807,6 +824,11 @@ public class DozeSensors {
         }
 
         protected boolean enabledBySetting() {
+            if ((mPulseReason == DozeLog.REASON_SENSOR_PICKUP
+                    || mPulseReason == DozeLog.REASON_SENSOR_TAP)
+                    && isScreenOffFingerprintRingActive()) {
+                return true;
+            }
             if (!mConfig.enabled(mSelectedUserInteractor.getSelectedUserId())) {
                 return false;
             } else if (TextUtils.isEmpty(mSetting)) {

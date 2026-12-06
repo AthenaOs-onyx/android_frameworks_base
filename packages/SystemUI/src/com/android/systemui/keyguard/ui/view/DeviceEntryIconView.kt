@@ -16,6 +16,12 @@
 
 package com.android.systemui.keyguard.ui.view
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.companion.virtualdevice.flags.Flags
 import android.content.Context
 import android.database.ContentObserver
@@ -34,6 +40,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -75,6 +83,10 @@ constructor(
     private var animatedIconDrawable: AnimatedStateListDrawable = AnimatedStateListDrawable()
     private var ambientRingDrawable: Drawable? = null
     private var foregroundIconPadding = 0
+    private var ambientRingPulsing = false
+    private var ambientRingAnimating = false
+    private var ambientRingEntranceAnimator: AnimatorSet? = null
+    private var ambientRingPulseAnimator: ObjectAnimator? = null
 
     private val fingerprintDrawable: UdfpsIconDrawable = UdfpsFpIconDrawable(context)
 
@@ -131,6 +143,12 @@ constructor(
         updateForegroundIconPadding()
     }
 
+    fun setAmbientRingPulsing(pulsing: Boolean) {
+        if (ambientRingPulsing == pulsing) return
+        ambientRingPulsing = pulsing
+        updateAmbientRingMotion()
+    }
+
     private fun updateForegroundIconPadding() {
         val icon = animatedIconDrawable.current
         // The ring outlines the full UDFPS sensor bounds instead of the inset fingerprint glyph.
@@ -138,10 +156,93 @@ constructor(
             (ambientRingDrawable != null && icon === ambientRingDrawable)
         val padding = if (fillsSensorBounds) 0 else foregroundIconPadding
         iconView.setPadding(padding, padding, padding, padding)
+        updateAmbientRingMotion()
+    }
+
+    private fun updateAmbientRingMotion() {
+        val showingRing = ambientRingDrawable != null &&
+            animatedIconDrawable.current === ambientRingDrawable
+        if (!ambientRingPulsing || !showingRing) {
+            stopAmbientRingMotion()
+            return
+        }
+        if (ambientRingEntranceAnimator?.isRunning == true ||
+            ambientRingPulseAnimator?.isRunning == true
+        ) {
+            return
+        }
+        ambientRingAnimating = true
+        iconView.scaleX = RING_ENTER_SCALE
+        iconView.scaleY = RING_ENTER_SCALE
+        iconView.alpha = 0f
+
+        val enterAnim = ObjectAnimator.ofPropertyValuesHolder(
+            iconView,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, RING_ENTER_SCALE, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, RING_ENTER_SCALE, 1f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f),
+        ).apply {
+            duration = RING_ENTER_DURATION_MS
+            interpolator = RING_ENTER_INTERPOLATOR
+        }
+
+        val set = AnimatorSet().apply {
+            play(enterAnim)
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+                override fun onAnimationEnd(animation: Animator) {
+                    ambientRingEntranceAnimator = null
+                    if (!cancelled && ambientRingPulsing &&
+                        ambientRingDrawable != null &&
+                        animatedIconDrawable.current === ambientRingDrawable
+                    ) {
+                        startAmbientRingBreathing()
+                    }
+                }
+            })
+        }
+        ambientRingEntranceAnimator = set
+        set.start()
+    }
+
+    private fun startAmbientRingBreathing() {
+        ambientRingPulseAnimator?.cancel()
+        ambientRingPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
+            iconView,
+            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, RING_BREATHE_MIN_ALPHA),
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, RING_BREATHE_MIN_SCALE),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, RING_BREATHE_MIN_SCALE),
+        ).apply {
+            duration = RING_BREATHE_HALF_CYCLE_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            start()
+        }
+    }
+
+    private fun stopAmbientRingMotion() {
+        val hadAnim = ambientRingAnimating ||
+            ambientRingEntranceAnimator != null ||
+            ambientRingPulseAnimator != null
+        ambientRingEntranceAnimator?.cancel()
+        ambientRingEntranceAnimator = null
+        ambientRingPulseAnimator?.cancel()
+        ambientRingPulseAnimator = null
+        ambientRingAnimating = false
+        if (hadAnim) {
+            iconView.scaleX = 1f
+            iconView.scaleY = 1f
+            iconView.alpha = 1f
+        }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        stopAmbientRingMotion()
         context.contentResolver.unregisterContentObserver(udfpsIconObserver)
     }
 
@@ -383,5 +484,14 @@ constructor(
         NONE,
         BOUNCER,
         ENTER,
+    }
+
+    companion object {
+        private const val RING_ENTER_SCALE = 0.86f
+        private const val RING_ENTER_DURATION_MS = 280L
+        private const val RING_BREATHE_MIN_ALPHA = 0.72f
+        private const val RING_BREATHE_MIN_SCALE = 0.97f
+        private const val RING_BREATHE_HALF_CYCLE_MS = 1350L
+        private val RING_ENTER_INTERPOLATOR = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     }
 }
