@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.composable.Overlay
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
 import com.android.systemui.shade.ui.composable.DualShadeNotificationRows
+import com.android.systemui.shade.ui.composable.DualShadePageIndicator
 import com.android.systemui.shade.ui.composable.OverlayShade
 import com.android.systemui.shade.ui.composable.OverlayShadeHeader
 import com.android.systemui.shade.ui.composable.dualShadeControlGesture
@@ -135,22 +137,42 @@ constructor(
         val animatedBlurRadiusPx: Float by
             animateFloatAsState(targetValue = targetBlurRadiusPx, label = "NSOverlay-blurRadius")
 
+        val headerViewModel =
+            if (viewModel.showHeader || viewModel.isDualShade) {
+                rememberViewModel("NotificationsShadeOverlayHeader") {
+                    viewModel.shadeHeaderViewModelFactory.create()
+                }
+            } else {
+                null
+            }
+
         OverlayShade(
             slidingContentElement = OverlayShade.Elements.NotificationsSlidingContent,
             panelElement = NotificationsShade.Elements.Panel,
             alignmentOnWideScreens = viewModel.alignmentOnWideScreens,
             statusBarHeightPx = viewModel.statusBarHeightPx,
             enableTransparency = viewModel.isTransparencyEnabled,
+            panelBackgroundColor =
+                if (viewModel.isDualShade && viewModel.isTransparencyEnabled) Color.Transparent
+                else null,
             modifier = modifier.blur(with(LocalDensity.current) { animatedBlurRadiusPx.toDp() }),
             panelTopSpacing = 8.dp,
             onScrimClicked = viewModel::onScrimClicked,
             onBackgroundPlaced = { bounds, _, _ -> viewModel.onShadeOverlayBoundsChanged(bounds) },
+            footerIndicator =
+                if (viewModel.isDualShade && headerViewModel != null) {
+                    {
+                        DualShadePageIndicator(
+                            activePage = 0,
+                            onTogglePage = headerViewModel::onSystemIconChipClicked,
+                            modifier = Modifier.shadePanelSwipe(enabled = true),
+                        )
+                    }
+                } else {
+                    null
+                },
             header = {
-                if (viewModel.showHeader) {
-                    val headerViewModel =
-                        rememberViewModel("NotificationsShadeOverlayHeader") {
-                            viewModel.shadeHeaderViewModelFactory.create()
-                        }
+                if (viewModel.showHeader && headerViewModel != null) {
                     OverlayShadeHeader(
                         viewModel = headerViewModel,
                         notificationsHighlight = ChipHighlightModel.Strong,

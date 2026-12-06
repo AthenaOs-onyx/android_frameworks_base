@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.ui.composable
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,12 +40,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -126,6 +129,7 @@ import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.toolbar.ToolbarViewModel
 import com.android.systemui.qs.tiles.dialog.AudioDetailsViewModel
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
+import com.android.systemui.qs.ui.compose.rememberQsSystemBoolSetting
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsShadeOverlayActionsViewModel
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsShadeOverlayContentViewModel
@@ -134,9 +138,11 @@ import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.composable.LocalSceneContainerPreloadedResources
 import com.android.systemui.scene.ui.composable.Overlay
 import com.android.systemui.shade.ui.composable.ChipHighlightModel
+import com.android.systemui.shade.ui.composable.DualShadePageIndicator
 import com.android.systemui.shade.ui.composable.OverlayShade
 import com.android.systemui.shade.ui.composable.OverlayShadeHeader
 import com.android.systemui.shade.ui.composable.QsHeaderImage
+import com.android.systemui.shade.ui.composable.QuickSettingsCarrierGroup
 import com.android.systemui.shade.ui.composable.QuickSettingsOverlayHeader
 import com.android.systemui.shade.ui.composable.QuickSettingsOverlayPrivacyChip
 import com.android.systemui.shade.ui.composable.dualShadeControlGesture
@@ -230,8 +236,14 @@ constructor(
         val zeroOnePreset = rememberZeroOneQsPreset()
         val tileDetailsOverlay =
             activeTileDetailsWhileVisible(quickSettingsContainerViewModel.detailsViewModel)
-        val useFullBleedOemBackdrop =
-            zeroOnePreset != ZeroOneQsPreset.DEFAULT && tileDetailsOverlay == null
+        val isEditingOverlay by
+            quickSettingsContainerViewModel.editModeViewModel.isEditing
+                .collectAsStateWithLifecycle()
+        val isDualShadeMode = contentViewModel.shadeModeInteractor.isDualShade
+        val useFullBleedBackdrop =
+            tileDetailsOverlay == null &&
+                (zeroOnePreset != ZeroOneQsPreset.DEFAULT ||
+                    (isDualShadeMode && contentViewModel.isTransparencyEnabled))
 
         Box(
             modifier =
@@ -248,7 +260,7 @@ constructor(
                 enableTransparency = contentViewModel.isTransparencyEnabled,
                 onScrimClicked = contentViewModel::onScrimClicked,
                 panelTopSpacing = 8.dp,
-                panelBackgroundColor = if (useFullBleedOemBackdrop) Color.Transparent else null,
+                panelBackgroundColor = if (useFullBleedBackdrop) Color.Transparent else null,
                 onBackgroundPlaced = { bounds, topCornerRadius, bottomCornerRadius ->
                     contentViewModel.onShadeOverlayBoundsChanged(bounds)
                     contentViewModel.onPanelShapeInWindowChanged(
@@ -265,12 +277,23 @@ constructor(
                         modifier = Modifier.align(Alignment.TopCenter),
                     )
                 },
+                footerIndicator =
+                    if (isDualShadeMode && !isEditingOverlay && tileDetailsOverlay == null) {
+                        {
+                            DualShadePageIndicator(
+                                activePage = 1,
+                                onTogglePage =
+                                    quickSettingsContainerViewModel
+                                        .shadeHeaderViewModel::onNotificationIconChipClicked,
+                                modifier = Modifier.shadePanelSwipe(enabled = true),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 header = {
                     if (contentViewModel.showHeader) {
                         val headerViewModel = quickSettingsContainerViewModel.shadeHeaderViewModel
-                        val isEditing by
-                            quickSettingsContainerViewModel.editModeViewModel.isEditing
-                                .collectAsStateWithLifecycle()
                         OverlayShadeHeader(
                             viewModel = headerViewModel,
                             notificationsHighlight = headerViewModel.inactiveChipHighlight,
@@ -279,9 +302,7 @@ constructor(
                             modifier =
                                 Modifier.element(QuickSettingsShade.Elements.StatusBar)
                                     .shadePanelSwipe(
-                                        enabled =
-                                            contentViewModel.shadeModeInteractor.isDualShade &&
-                                                !isEditing,
+                                        enabled = isDualShadeMode && !isEditingOverlay,
                                     ),
                         )
                     }
@@ -474,6 +495,23 @@ private fun ContentScope.QuickSettingsLayout(
                         .shadePanelSwipe(enabled = isDualShade),
             )
             VerticalSeparator(10.dp)
+        } else if (
+            isDualShade &&
+                LocalSceneContainerPreloadedResources.current.isFullWidthShade &&
+                toolbarViewModel.securityInfoShowCollapsed
+        ) {
+            ZeroOneM3DualShadeUtilityHeader(
+                headerViewModel = qsContainerViewModel.shadeHeaderViewModel,
+                toolbarViewModel = toolbarViewModel,
+                onEditClick = { qsContainerViewModel.editModeViewModel.startEditing() },
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .element(QuickSettingsShade.Elements.Header)
+                        .dualShadePart(rank = 0.2f, key = "zo_m3_utility_header")
+                        .sysuiResTag("quick_settings_toolbar")
+                        .shadePanelSwipe(enabled = isDualShade),
+            )
+            VerticalSeparator(12.dp)
         } else {
             Toolbar(
                 modifier =
@@ -624,17 +662,134 @@ private fun ContentScope.QuickSettingsLayout(
                     (isDataUsageVisible && dataUsageText != null)
             ) {
                 VerticalSeparator(QuickSettingsShade.Dimensions.ShortPadding)
-                BuildNumber(
-                    viewModel = buildNumberViewModel,
-                    modifier =
-                        Modifier.align(Alignment.Start)
-                            .dualShadePart(rank = 8f, key = "buildNumber")
-                            .padding(start = QuickSettingsShade.Dimensions.HorizontalPadding),
-                    dataUsageViewModel = dataUsageViewModel,
+                if (zeroOnePreset == ZeroOneQsPreset.DEFAULT && isDualShade) {
+                    val m3Colors = MaterialTheme.colorScheme
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.Start)
+                                .dualShadePart(rank = 8f, key = "buildNumber")
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(m3Colors.surfaceContainerHigh.copy(alpha = 0.88f))
+                                .padding(start = 6.dp, end = 14.dp)
+                    ) {
+                        BuildNumber(
+                            viewModel = buildNumberViewModel,
+                            modifier = Modifier,
+                            textColor = m3Colors.onSurfaceVariant,
+                            dataUsageViewModel = dataUsageViewModel,
+                        )
+                    }
+                } else {
+                    BuildNumber(
+                        viewModel = buildNumberViewModel,
+                        modifier =
+                            Modifier.align(Alignment.Start)
+                                .dualShadePart(rank = 8f, key = "buildNumber")
+                                .padding(start = QuickSettingsShade.Dimensions.HorizontalPadding),
+                        dataUsageViewModel = dataUsageViewModel,
+                    )
+                }
+            }
+
+            VerticalSeparator(
+                if (isDualShade) 52.dp else QuickSettingsShade.Dimensions.VerticalPadding
+            )
+        }
+    }
+}
+
+/**
+ * Compact Material 3 Expressive utility header for Dual Shade (Default preset only).
+ * Integrates the carrier group on the left with 3 tonal circular action buttons on the right
+ * so the brightness slider and tile grid sit cleanly without wasted vertical dead space.
+ */
+@Composable
+private fun ZeroOneM3DualShadeUtilityHeader(
+    headerViewModel: ShadeHeaderViewModel,
+    toolbarViewModel: ToolbarViewModel,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val buttonBg = colors.surfaceContainerHighest.copy(alpha = 0.90f)
+    val buttonFg = colors.onSurface
+    val editDesc = stringResource(R.string.qs_edit_edit_tab)
+    val showSettingsIcon =
+        rememberQsSystemBoolSetting(Settings.System.QS_SHOW_SETTINGS_ICON, true)
+    val showPowerMenuIcon =
+        rememberQsSystemBoolSetting(Settings.System.QS_SHOW_POWER_MENU_ICON, true)
+
+    Row(
+        modifier = modifier.padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            QuickSettingsCarrierGroup(viewModel = headerViewModel)
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier =
+                    Modifier.size(40.dp)
+                        .clip(CircleShape)
+                        .background(buttonBg)
+                        .clickable(onClick = onEditClick)
+                        .semantics {
+                            contentDescription = editDesc
+                            role = Role.Button
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null,
+                    tint = buttonFg,
+                    modifier = Modifier.size(19.dp),
                 )
             }
 
-            VerticalSeparator(QuickSettingsShade.Dimensions.VerticalPadding)
+            if (showSettingsIcon) {
+                ZeroOneM3UtilityActionButton(
+                    model = toolbarViewModel.settingsButtonViewModel,
+                    containerColor = buttonBg,
+                    iconTint = buttonFg,
+                )
+            }
+
+            if (showPowerMenuIcon) {
+                ZeroOneM3UtilityActionButton(
+                    model = toolbarViewModel.powerButtonViewModel,
+                    containerColor = buttonBg,
+                    iconTint = buttonFg,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZeroOneM3UtilityActionButton(
+    model: FooterActionsButtonViewModel?,
+    containerColor: Color,
+    iconTint: Color,
+) {
+    if (model == null) return
+    Expandable(
+        color = containerColor,
+        shape = CircleShape,
+        onClick = model.onClick,
+        modifier = Modifier.size(40.dp).semantics { role = Role.Button },
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SysUiIcon(
+                icon = model.icon,
+                tint = iconTint,
+                modifier = Modifier.size(19.dp),
+            )
         }
     }
 }

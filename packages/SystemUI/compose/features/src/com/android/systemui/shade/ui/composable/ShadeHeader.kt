@@ -658,6 +658,15 @@ fun ContentScope.OverlayShadeHeader(
     )
 }
 
+/** Compact carrier group row for the Dual Shade Quick Settings utility header. */
+@Composable
+fun QuickSettingsCarrierGroup(
+    viewModel: ShadeHeaderViewModel,
+    modifier: Modifier = Modifier,
+) {
+    ShadeCarrierGroup(viewModel = viewModel, modifier = modifier)
+}
+
 /** The header that appears at the top of the Quick Settings shade overlay. */
 @Composable
 fun QuickSettingsOverlayHeader(viewModel: ShadeHeaderViewModel, modifier: Modifier = Modifier) {

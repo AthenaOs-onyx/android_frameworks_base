@@ -218,6 +218,11 @@ public class NotificationStackScrollLayout
     private boolean mIsBeingDragged;
     private boolean mSendingTouchesToSceneFramework;
     private boolean mGestureReachedScroller;
+    private boolean mAllowHorizontalSwipeToDismiss = true;
+    private boolean mHorizontalSceneGesture;
+    private float mDualShadeDownX;
+    private float mDualShadeDownY;
+    private static final float DUAL_SHADE_EDGE_SWIPE_DP = 32f;
     private int mLastMotionY;
     private int mDownX;
     private int mActivePointerId = INVALID_POINTER;
@@ -4083,11 +4088,52 @@ public class NotificationStackScrollLayout
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (NsslTouchDispatchFix.isEnabled()) {
+            final int actionMasked = ev.getActionMasked();
+            if (actionMasked == MotionEvent.ACTION_DOWN) {
+                mDualShadeDownX = ev.getX();
+                mDualShadeDownY = ev.getY();
+                mHorizontalSceneGesture = false;
+                mAllowHorizontalSwipeToDismiss = shouldAllowHorizontalSwipeToDismiss(ev);
+            } else if (mHorizontalSceneGesture) {
+                if (mSendingTouchesToSceneFramework) {
+                    sendToSceneFramework(ev);
+                }
+                if (actionMasked == MotionEvent.ACTION_UP
+                        || actionMasked == MotionEvent.ACTION_CANCEL) {
+                    mHorizontalSceneGesture = false;
+                    mAllowHorizontalSwipeToDismiss = true;
+                    mSendingTouchesToSceneFramework = false;
+                    mGestureReachedScroller = false;
+                    setIsBeingDragged(false);
+                }
+                return true;
+            } else if (actionMasked == MotionEvent.ACTION_MOVE
+                    && mSendingTouchesToSceneFramework
+                    && !mAllowHorizontalSwipeToDismiss
+                    && !mIsBeingDragged
+                    && !mExpandingNotification) {
+                final float dx = Math.abs(ev.getX() - mDualShadeDownX);
+                final float dy = Math.abs(ev.getY() - mDualShadeDownY);
+                if (dx > getTouchSlop(ev) && dx > dy) {
+                    // Hand horizontal swipes on empty space, section headers, footer,
+                    // non-dismissible rows, or screen edges cleanly to the Dual Shade
+                    // SceneContainer without firing clicks on NSSL children.
+                    mHorizontalSceneGesture = true;
+                    cancelLongPress();
+                    MotionEvent cancelEv = MotionEvent.obtain(ev);
+                    cancelEv.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancelEv);
+                    cancelEv.recycle();
+                    sendToSceneFramework(ev);
+                    return true;
+                }
+            }
+
             // IMPORTANT: Dispatch to super first to handle standard touch routing.
             // This triggers side effects on subsequent events (like ACTION_MOVE), potentially
             // mutating mGestureReachedScroller to true, or calling claimTouchFromSceneFramework.
             boolean handled = isRootViewVisible() && super.dispatchTouchEvent(ev);
-            switch (ev.getActionMasked()) {
+            switch (actionMasked) {
                 case MotionEvent.ACTION_DOWN -> {
                     // Initialize new gesture -> allow forwarding if super handled the down event.
                     // This is the ONLY place mSendingTouchesToSceneFramework can become true.
@@ -4099,7 +4145,8 @@ public class NotificationStackScrollLayout
                 }
                 case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     // Gesture ended: route the final event accordingly.
-                    if (mGestureReachedScroller && mSendingTouchesToSceneFramework) {
+                    if ((mGestureReachedScroller || mHorizontalSceneGesture)
+                            && mSendingTouchesToSceneFramework) {
                         sendToSceneFramework(ev);
                     } else {
                         // Either a child consumed the gesture, or it was to short to consider it.
@@ -4114,6 +4161,8 @@ public class NotificationStackScrollLayout
 
                     mSendingTouchesToSceneFramework = false;
                     mGestureReachedScroller = false;
+                    mHorizontalSceneGesture = false;
+                    mAllowHorizontalSwipeToDismiss = true;
                     setIsBeingDragged(false);
                     return handled;
                 }
@@ -4121,8 +4170,8 @@ public class NotificationStackScrollLayout
             if (mSendingTouchesToSceneFramework) {
                 // Dual shade / SceneContainer swipe detectors use the regular touch slop, which
                 // is smaller than SwipeHelper's paging slop. If we keep forwarding a horizontal
-                // drag, Compose can start Swipe.Up (close shade) before NSSL intercepts
-                // swipe-to-dismiss. Cancel Compose as soon as the gesture is clearly horizontal.
+                // drag on a dismissible row, Compose can start a shade swipe before NSSL
+                // intercepts swipe-to-dismiss. Only claim when the touch can actually dismiss.
                 if (shouldClaimGestureFromSceneFramework(ev)) {
                     claimTouchFromSceneFramework(ev);
                 } else {
@@ -4201,21 +4250,58 @@ public class NotificationStackScrollLayout
     }
 
     /**
+     * In Dual Shade notifications overlay, keep both-direction swipe-to-dismiss on dismissible
+     * notification rows while letting horizontal swipes on empty space, section headers, footer,
+     * non-dismissible rows, and the side edge zones pass through to switch to Quick Settings.
+     */
+    private boolean shouldAllowHorizontalSwipeToDismiss(MotionEvent ev) {
+        if (mDualShadeRowTransform == null) {
+            return true;
+        }
+        final int width = getWidth();
+        if (width > 0) {
+            final float edgeMarginPx =
+                    DUAL_SHADE_EDGE_SWIPE_DP * getResources().getDisplayMetrics().density;
+            final float x = ev.getX();
+            if (x < edgeMarginPx || x > width - edgeMarginPx) {
+                return false;
+            }
+        }
+        final ExpandableView child = getChildAtPosition(
+                ev.getX(),
+                ev.getY(),
+                true /* requireMinHeight */,
+                false /* ignoreDecors */,
+                false /* ignoreWidth */);
+        if (child instanceof ExpandableNotificationRow row) {
+            return row.areGutsExposed() || canChildBeDismissed(row);
+        }
+        return false;
+    }
+
+    boolean allowHorizontalSwipeToDismiss() {
+        return mAllowHorizontalSwipeToDismiss;
+    }
+
+    /**
      * Whether this motion should be taken from the Scene Framework so NSSL can handle it.
      *
-     * Horizontal swipe-to-dismiss must not be forwarded to Compose: overlay user actions (for
-     * example {@code Swipe.Up} to close the dual-shade notifications panel) will otherwise win
-     * the gesture at touch slop, before {@link NotificationSwipeHelper} reaches paging slop.
+     * Horizontal swipe-to-dismiss on dismissible rows must not be forwarded to Compose: overlay
+     * user actions will otherwise win the gesture at touch slop before
+     * {@link NotificationSwipeHelper} reaches paging slop.
      */
     private boolean shouldClaimGestureFromSceneFramework(MotionEvent ev) {
+        if (!mAllowHorizontalSwipeToDismiss) {
+            return false;
+        }
         if (mSwipeHelper != null && mSwipeHelper.isSwiping()) {
             return true;
         }
         if (ev.getActionMasked() != MotionEvent.ACTION_MOVE) {
             return false;
         }
-        final float dx = Math.abs(ev.getX() - mInitialTouchX);
-        final float dy = Math.abs(ev.getY() - mInitialTouchY);
+        final float dx = Math.abs(ev.getX() - mDualShadeDownX);
+        final float dy = Math.abs(ev.getY() - mDualShadeDownY);
         return dx > getTouchSlop(ev) && dx > dy;
     }
 

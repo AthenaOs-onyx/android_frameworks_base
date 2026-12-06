@@ -2180,6 +2180,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
                     && mHeadsUpTouchHelper.onInterceptTouchEvent(ev);
 
             final boolean swipeWantsIt  = mLongPressedView == null
+                    && mView.allowHorizontalSwipeToDismiss()
                     && !mView.isBeingDragged()
                     && !mView.isExpandingNotification()
                     && !mView.getExpandedInThisMotion()
@@ -2281,6 +2282,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             // NOTE: the order of these is important. If reversed, onScrollTouch will reset on an
             // UP event, causing horizontalSwipeWantsIt to be set to true on vertical swipes.
             final boolean horizontalSwipeWantsIt = mLongPressedView == null
+                    && mView.allowHorizontalSwipeToDismiss()
                     && !mView.isBeingDragged()
                     && !expandingNotification
                     && !lockscreenExpandWantsIt

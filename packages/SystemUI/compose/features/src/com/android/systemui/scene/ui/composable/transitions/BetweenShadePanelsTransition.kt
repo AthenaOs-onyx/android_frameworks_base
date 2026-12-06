@@ -23,16 +23,16 @@ fun TransitionBuilder.betweenShadePanelsTransition(
     exitEdge: Edge = Edge.Start,
     enterEdge: Edge = Edge.End,
 ) {
-    val panelSpec = tween<Float>(560, easing = CubicBezierEasing(0.22f, 1.13f, 0.04f, 0.99f))
+    val panelSpec = tween<Float>(460, easing = CubicBezierEasing(0.22f, 1.08f, 0.05f, 0.99f))
     spec = panelSpec
     distance =
         ThresholdSwipeDistance(
-            positionalThreshold = 130.dp,
+            positionalThreshold = 88.dp,
             minimumFlingDistance = 0.dp,
             velocityThreshold = 0.dp,
-            swipeDistance = 260.dp,
-            velocityProjectionMillis = 180,
-            edgeResistance = 0.18f,
+            swipeDistance = 220.dp,
+            velocityProjectionMillis = 200,
+            edgeResistance = 0.16f,
             settleSpec = panelSpec,
         )
     // Children must travel with their panel, not morph between two moving containers.

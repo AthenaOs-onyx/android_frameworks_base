@@ -17,23 +17,33 @@
 package com.android.systemui.shade.ui.composable
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.approachLayout
@@ -80,6 +90,7 @@ fun ContentScope.OverlayShade(
         { _, _, _ ->
         },
     panelOverlay: @Composable BoxScope.() -> Unit = {},
+    footerIndicator: (@Composable BoxScope.() -> Unit)? = null,
     header: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -182,6 +193,61 @@ fun ContentScope.OverlayShade(
                 Box(Modifier.element(OverlayShade.Elements.Header)) { header() }
             }
         }
+
+        if (footerIndicator != null && isFullWidth) {
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp),
+                content = footerIndicator,
+            )
+        }
+    }
+}
+
+/**
+ * Minimalist Material 3 Expressive Dual Shade page indicator capsule (`— •` / `• —`).
+ * Displays which Dual Shade panel is active and lets the user tap to switch directly.
+ */
+@Composable
+fun DualShadePageIndicator(
+    activePage: Int,
+    onTogglePage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.surfaceContainerLow.copy(alpha = 0.86f))
+                .clickable(onClick = onTogglePage)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val leftActive = activePage == 0
+        Box(
+            modifier =
+                Modifier.width(if (leftActive) 22.dp else 7.dp)
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (leftActive) colors.primaryContainer
+                        else colors.onSurfaceVariant.copy(alpha = 0.45f)
+                    )
+        )
+        Box(
+            modifier =
+                Modifier.width(if (!leftActive) 22.dp else 7.dp)
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (!leftActive) colors.primaryContainer
+                        else colors.onSurfaceVariant.copy(alpha = 0.45f)
+                    )
+        )
     }
 }
 
