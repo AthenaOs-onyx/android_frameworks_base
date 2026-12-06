@@ -50,11 +50,11 @@
         sysui:featuredPreviewIcon4="@drawable/ic_tuner_statusbar_alarm"
         sysui:singleLineTitle="false">
         <intent
-            android:action="android.intent.action.MAIN"
-            android:targetClass="com.android.axion.axthemestore.MainActivity"
-            android:targetPackage="com.android.axion.axthemestore">
+            android:action="org.zeroone.hub.OPEN"
+            android:targetClass="org.zeroone.hub.HubActivity"
+            android:targetPackage="org.zeroone.hub">
             <extra
-                android:name="com.android.axion.axthemestore.extra.STORE_SECTION"
+                android:name="org.zeroone.hub.extra.PAGE"
                 android:value="icon_packs" />
         </intent>
     </com.android.systemui.tuner.FeaturedThemePreference>
@@ -214,12 +214,12 @@
             sysui:featuredPreviewIcon4="@drawable/ic_tuner_statusbar_airplanemode"
             sysui:singleLineTitle="false">
             <intent
-                android:action="android.intent.action.MAIN"
-                android:targetClass="com.android.axion.axthemestore.MainActivity"
-                android:targetPackage="com.android.axion.axthemestore">
+                android:action="org.zeroone.hub.OPEN"
+                android:targetClass="org.zeroone.hub.HubActivity"
+                android:targetPackage="org.zeroone.hub">
                 <extra
-                    android:name="com.android.axion.axthemestore.extra.STORE_SECTION"
-                    android:value="network_icons" />
+                    android:name="org.zeroone.hub.extra.PAGE"
+                    android:value="icon_packs" />
             </intent>
         </com.android.systemui.tuner.FeaturedThemePreference>
 

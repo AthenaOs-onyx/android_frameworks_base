@@ -257,11 +257,29 @@ public class StatusBarTuner extends SettingsBasePreferenceFragment {
         mMetricsLogger.visibility(MetricsEvent.TUNER, true);
         setupIconStyle();
         setupBatteryStyle();
+        String activeIconPackPkg = readThemeSetting(requireContext()).optString(ICON_PACK_CATEGORY);
+        CharSequence activeIconPackLabel = null;
+        if (activeIconPackPkg != null && !activeIconPackPkg.isEmpty()) {
+            try {
+                PackageManager pm = requireContext().getPackageManager();
+                activeIconPackLabel = pm.getApplicationInfo(activeIconPackPkg, 0).loadLabel(pm);
+            } catch (PackageManager.NameNotFoundException ignored) {
+                activeIconPackLabel = null;
+            }
+        }
         for (String key : new String[] {"system_icon_packs", "custom_system_theme"}) {
             Preference store = findPreference(key);
             if (store != null && store.getIntent() != null) {
                 store.setVisible(store.getIntent().resolveActivity(
                         requireContext().getPackageManager()) != null);
+                if ("system_icon_packs".equals(key)) {
+                    if (activeIconPackLabel != null && activeIconPackLabel.length() > 0) {
+                        store.setSummary(activeIconPackLabel + " · "
+                                + getString(R.string.status_bar_icon_packs_summary));
+                    } else {
+                        store.setSummary(R.string.status_bar_icon_packs_summary);
+                    }
+                }
             }
         }
         if (isVoiceCapable(requireContext())) {

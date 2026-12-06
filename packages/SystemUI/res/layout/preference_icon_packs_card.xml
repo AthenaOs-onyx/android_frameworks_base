@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    SPDX-FileCopyrightText: DerpFest AOSP
+    SPDX-FileCopyrightText: 2026 ZeroOne OS
     SPDX-License-Identifier: Apache-2.0
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -24,6 +24,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:importantForAccessibility="noHideDescendants"
             android:orientation="horizontal">
 
@@ -31,7 +32,7 @@
                 android:id="@+id/featured_theme_preview_1"
                 android:layout_width="@dimen/settingslib_expressive_space_medium4"
                 android:layout_height="@dimen/settingslib_expressive_space_medium4"
-                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall6"
+                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall4"
                 android:background="@drawable/status_bar_icon_packs_preview_background"
                 android:backgroundTint="@color/settingslib_materialColorPrimaryContainer"
                 android:contentDescription="@null"
@@ -44,7 +45,7 @@
                 android:id="@+id/featured_theme_preview_2"
                 android:layout_width="@dimen/settingslib_expressive_space_medium4"
                 android:layout_height="@dimen/settingslib_expressive_space_medium4"
-                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall6"
+                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall4"
                 android:background="@drawable/status_bar_icon_packs_preview_background"
                 android:backgroundTint="@color/settingslib_materialColorSecondaryContainer"
                 android:contentDescription="@null"
@@ -57,7 +58,7 @@
                 android:id="@+id/featured_theme_preview_3"
                 android:layout_width="@dimen/settingslib_expressive_space_medium4"
                 android:layout_height="@dimen/settingslib_expressive_space_medium4"
-                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall6"
+                android:layout_marginEnd="@dimen/settingslib_expressive_space_extrasmall4"
                 android:background="@drawable/status_bar_icon_packs_preview_background"
                 android:backgroundTint="@color/settingslib_materialColorTertiaryContainer"
                 android:contentDescription="@null"
@@ -71,12 +72,12 @@
                 android:layout_width="@dimen/settingslib_expressive_space_medium4"
                 android:layout_height="@dimen/settingslib_expressive_space_medium4"
                 android:background="@drawable/status_bar_icon_packs_preview_background"
-                android:backgroundTint="@color/settingslib_materialColorPrimaryFixedDim"
+                android:backgroundTint="@color/settingslib_materialColorSurfaceContainerHighest"
                 android:contentDescription="@null"
                 android:padding="@dimen/settingslib_expressive_space_extrasmall6"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_tuner_statusbar_alarm"
-                android:tint="@color/settingslib_materialColorOnPrimaryFixed" />
+                android:tint="@color/settingslib_materialColorOnSurface" />
         </LinearLayout>
 
         <TextView
