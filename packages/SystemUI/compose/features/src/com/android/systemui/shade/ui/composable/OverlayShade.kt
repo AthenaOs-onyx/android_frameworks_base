@@ -18,6 +18,7 @@ package com.android.systemui.shade.ui.composable
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -214,14 +215,26 @@ fun ContentScope.OverlayShade(
 fun DualShadePageIndicator(
     activePage: Int,
     onTogglePage: () -> Unit,
+    glassStyle: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val capsuleShape = RoundedCornerShape(16.dp)
     Row(
         modifier =
             modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.surfaceContainerLow.copy(alpha = 0.86f))
+                .clip(capsuleShape)
+                .background(
+                    if (glassStyle) Color(0x661C222B)
+                    else colors.surfaceContainerLow.copy(alpha = 0.86f)
+                )
+                .thenIf(glassStyle) {
+                    Modifier.border(
+                        0.85.dp,
+                        Color.White.copy(alpha = 0.24f),
+                        capsuleShape,
+                    )
+                }
                 .clickable(onClick = onTogglePage)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -43,6 +43,7 @@ import com.android.compose.animation.scene.UserAction
 import com.android.compose.animation.scene.UserActionResult
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
+import com.android.compose.settings.rememberSecureIntSetting
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.lifecycle.rememberViewModel
@@ -65,6 +66,7 @@ import com.android.systemui.shade.ui.composable.dualShadeControlGesture
 import com.android.systemui.shade.ui.composable.dualShadePart
 import com.android.systemui.shade.ui.composable.rememberDualShadeScrollState
 import com.android.systemui.shade.ui.composable.shadePanelSwipe
+import com.android.systemui.statusbar.notification.row.NotificationBackgroundView
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout
 import com.android.systemui.statusbar.notification.stack.ui.view.NotificationScrollView
 import dagger.Lazy
@@ -146,6 +148,12 @@ constructor(
                 null
             }
 
+        val notifShadeStyle =
+            rememberSecureIntSetting(
+                NotificationBackgroundView.KEY_NOTIF_SHADE_STYLE,
+                NotificationBackgroundView.STYLE_M3_EXPRESSIVE,
+            )
+
         OverlayShade(
             slidingContentElement = OverlayShade.Elements.NotificationsSlidingContent,
             panelElement = NotificationsShade.Elements.Panel,
@@ -165,6 +173,8 @@ constructor(
                         DualShadePageIndicator(
                             activePage = 0,
                             onTogglePage = headerViewModel::onSystemIconChipClicked,
+                            glassStyle =
+                                notifShadeStyle == NotificationBackgroundView.STYLE_FROSTED_GLASS,
                             modifier = Modifier.shadePanelSwipe(enabled = true),
                         )
                     }

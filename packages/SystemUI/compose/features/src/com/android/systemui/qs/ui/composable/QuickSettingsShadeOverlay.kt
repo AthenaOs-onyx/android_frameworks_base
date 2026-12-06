@@ -286,6 +286,7 @@ constructor(
                                 onTogglePage =
                                     quickSettingsContainerViewModel
                                         .shadeHeaderViewModel::onNotificationIconChipClicked,
+                                glassStyle = zeroOnePreset == ZeroOneQsPreset.ZEROONE_GLASS,
                                 modifier = Modifier.shadePanelSwipe(enabled = true),
                             )
                         }

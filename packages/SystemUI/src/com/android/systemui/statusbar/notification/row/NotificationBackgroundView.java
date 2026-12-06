@@ -22,14 +22,25 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.database.ContentObserver;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -49,12 +60,69 @@ import com.android.systemui.util.DrawableDumpKt;
 
 import java.io.PrintWriter;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * A view that can be used for both the dimmed and normal background of an notification.
  */
 public class NotificationBackgroundView extends View implements Dumpable,
         ExpandableNotificationRow.DismissButtonTargetVisibilityListener {
+
+    public static final String KEY_NOTIF_SHADE_STYLE = "zeroone_notif_shade_style";
+    public static final int STYLE_M3_EXPRESSIVE = 0;
+    public static final int STYLE_FROSTED_GLASS = 1;
+    public static final int STYLE_HYPEROS_CLEAN = 2;
+    public static final int STYLE_MONET_OUTLINE = 3;
+
+    private static final Set<NotificationBackgroundView> sAttachedViews =
+            Collections.newSetFromMap(new WeakHashMap<>());
+    private static int sNotifShadeStyle = STYLE_M3_EXPRESSIVE;
+    private static boolean sStyleObserverRegistered = false;
+
+    private static void ensureStyleObserver(Context context) {
+        if (sStyleObserverRegistered) return;
+        sStyleObserverRegistered = true;
+        final Context appCtx = context.getApplicationContext();
+        sNotifShadeStyle = readStyleSetting(appCtx);
+        try {
+            appCtx.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(KEY_NOTIF_SHADE_STYLE),
+                    false,
+                    new ContentObserver(new Handler(Looper.getMainLooper())) {
+                        @Override
+                        public void onChange(boolean selfChange) {
+                            final int next = readStyleSetting(appCtx);
+                            if (next != sNotifShadeStyle) {
+                                sNotifShadeStyle = next;
+                                for (NotificationBackgroundView v : sAttachedViews) {
+                                    if (v != null) {
+                                        v.onNotifShadeStyleChanged();
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    UserHandle.USER_ALL);
+        } catch (Exception ignored) {
+            // Ignore in headless/unit test environments without ContentResolver backing
+        }
+    }
+
+    private static int readStyleSetting(Context context) {
+        try {
+            int val = Settings.Secure.getIntForUser(
+                    context.getContentResolver(),
+                    KEY_NOTIF_SHADE_STYLE,
+                    STYLE_M3_EXPRESSIVE,
+                    UserHandle.USER_CURRENT);
+            return (val >= STYLE_M3_EXPRESSIVE && val <= STYLE_MONET_OUTLINE)
+                    ? val : STYLE_M3_EXPRESSIVE;
+        } catch (Exception ignored) {
+            return STYLE_M3_EXPRESSIVE;
+        }
+    }
 
     private final boolean mDontModifyCorners;
     private Drawable mBackground;
@@ -63,6 +131,15 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private int mBottomOverlap;
     private int mClipBottomAmount;
     private int mTintColor;
+    private int mRawTintColor;
+    private final Paint mStyleBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path mStyleBorderPath = new Path();
+    private final RectF mStyleBorderRect = new RectF();
+    private final Rect mStyleDrawBounds = new Rect();
+    @Nullable private Shader mCachedBorderShader;
+    private int mCachedBorderStyle = -1;
+    private int mCachedBorderHeight = -1;
+    private boolean mCachedBorderDark = false;
     @Nullable private Integer mRippleColor;
     private final float[] mCornerRadii = new float[8];
     private final float[] mFocusOverlayCornerRadii = new float[8];
@@ -108,6 +185,109 @@ public class NotificationBackgroundView extends View implements Dumpable,
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
         mFocusOverlayStroke = getResources().getDimension(R.dimen.notification_focus_stroke_width);
+        mStyleBorderPaint.setStyle(Paint.Style.STROKE);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ensureStyleObserver(getContext());
+        sAttachedViews.add(this);
+        onNotifShadeStyleChanged();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        sAttachedViews.remove(this);
+    }
+
+    private void onNotifShadeStyleChanged() {
+        mCachedBorderStyle = -1;
+        mCachedBorderShader = null;
+        if (mBackground != null) {
+            applyEffectiveTint(mRawTintColor != 0 ? mRawTintColor : mNormalColor);
+        }
+        invalidate();
+    }
+
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private int resolveStyledTint(int rawTint) {
+        final int style = sNotifShadeStyle;
+        if (style == STYLE_M3_EXPRESSIVE || rawTint == 0) {
+            return rawTint;
+        }
+        final boolean dark = isNightMode();
+        final int baseAlpha = Color.alpha(rawTint);
+        final int targetAlpha;
+        switch (style) {
+            case STYLE_FROSTED_GLASS:
+                targetAlpha = dark ? 182 : 206;
+                break;
+            case STYLE_HYPEROS_CLEAN:
+                targetAlpha = dark ? 168 : 214;
+                break;
+            case STYLE_MONET_OUTLINE:
+                targetAlpha = dark ? 142 : 188;
+                break;
+            default:
+                return rawTint;
+        }
+        final int effectiveAlpha = Math.min(baseAlpha, targetAlpha);
+        return (rawTint & 0x00FFFFFF) | (effectiveAlpha << 24);
+    }
+
+    private void drawStyleBorder(Canvas canvas, Rect bounds) {
+        final int style = sNotifShadeStyle;
+        if (style != STYLE_FROSTED_GLASS && style != STYLE_MONET_OUTLINE) {
+            return;
+        }
+        if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0 || mDrawableAlpha <= 0) {
+            return;
+        }
+        final float density = getResources().getDisplayMetrics().density;
+        final float strokePx = (style == STYLE_MONET_OUTLINE ? 1.15f : 0.95f) * density;
+        final float halfStroke = strokePx * 0.5f;
+        final boolean dark = isNightMode();
+        final int h = bounds.height();
+
+        mStyleBorderPaint.setStrokeWidth(strokePx);
+        if (style == STYLE_FROSTED_GLASS) {
+            if (mCachedBorderStyle != style || mCachedBorderHeight != h
+                    || mCachedBorderDark != dark || mCachedBorderShader == null) {
+                final int topColor = dark ? 0x4CFFFFFF : 0xDCFFFFFF;
+                final int bottomColor = dark ? 0x14FFFFFF : 0x18000000;
+                mCachedBorderShader = new LinearGradient(
+                        0f, bounds.top, 0f, bounds.bottom,
+                        topColor, bottomColor, Shader.TileMode.CLAMP);
+                mCachedBorderStyle = style;
+                mCachedBorderHeight = h;
+                mCachedBorderDark = dark;
+            }
+            mStyleBorderPaint.setShader(mCachedBorderShader);
+            mStyleBorderPaint.setColor(Color.WHITE);
+        } else {
+            mStyleBorderPaint.setShader(null);
+            final int accent = mContext.getColor(
+                    com.android.internal.R.color.materialColorPrimary);
+            final int alpha = dark ? 148 : 122;
+            mStyleBorderPaint.setColor((accent & 0x00FFFFFF) | (alpha << 24));
+        }
+        mStyleBorderPaint.setAlpha(
+                Math.round(Color.alpha(mStyleBorderPaint.getColor()) * (mDrawableAlpha / 255f)));
+
+        mStyleBorderRect.set(
+                bounds.left + halfStroke,
+                bounds.top + halfStroke,
+                bounds.right - halfStroke,
+                bounds.bottom - halfStroke);
+        mStyleBorderPath.reset();
+        mStyleBorderPath.addRoundRect(mStyleBorderRect, mCornerRadii, Path.Direction.CW);
+        canvas.drawPath(mStyleBorderPath, mStyleBorderPaint);
     }
 
     @Override
@@ -141,6 +321,11 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 } else {
                     draw(canvas, mBackground);
                 }
+                if (sNotifShadeStyle == STYLE_FROSTED_GLASS
+                        || sNotifShadeStyle == STYLE_MONET_OUTLINE) {
+                    computeLegacyDrawBounds(mStyleDrawBounds);
+                    drawStyleBorder(canvas, mStyleDrawBounds);
+                }
                 canvas.restore();
                 return;
             }
@@ -160,6 +345,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
             } else if (mBackground != null) {
                 mBackground.setBounds(backgroundBounds);
                 mBackground.draw(canvas);
+            }
+            if (backgroundBounds != null) {
+                drawStyleBorder(canvas, backgroundBounds);
             }
 
             canvas.restore();
@@ -226,6 +414,26 @@ public class NotificationBackgroundView extends View implements Dumpable,
      */
     protected boolean isAlignedToRight() {
         return isLayoutRtl();
+    }
+
+    private void computeLegacyDrawBounds(Rect out) {
+        int top = 0;
+        int bottom = getActualHeight();
+        if (mBottomIsRounded
+                && mBottomAmountClips
+                && !mExpandAnimationRunning) {
+            bottom -= Math.max(mClipBottomAmount, mBottomOverlap);
+        }
+        final boolean alignedToRight = isAlignedToRight();
+        final int width = getWidth();
+        final int actualWidth = getActualWidth();
+        int left = alignedToRight ? width - actualWidth : 0;
+        int right = alignedToRight ? width : actualWidth;
+        if (mExpandAnimationRunning) {
+            left = (int) ((width - actualWidth) / 2.0f);
+            right = (int) (left + actualWidth);
+        }
+        out.set(left, top, right, bottom);
     }
 
     private void draw(Canvas canvas, Drawable drawable) {
@@ -405,17 +613,23 @@ public class NotificationBackgroundView extends View implements Dumpable,
     }
 
     public void setTint(int tintColor) {
+        mRawTintColor = tintColor;
+        applyEffectiveTint(tintColor);
+    }
+
+    private void applyEffectiveTint(int rawTintColor) {
+        final int effectiveTint = resolveStyledTint(rawTintColor);
         Drawable baseLayer = getBaseBackgroundLayer();
         if (notificationRowTransparency()) {
-            ((GradientDrawable) baseLayer.mutate()).setColor(tintColor);
+            ((GradientDrawable) baseLayer.mutate()).setColor(effectiveTint);
         } else {
             baseLayer.mutate().setTintMode(PorterDuff.Mode.SRC_ATOP);
-            baseLayer.setTint(tintColor);
+            baseLayer.setTint(effectiveTint);
         }
         if (mBackgroundBlurDrawable != null) {
-            mBackgroundBlurDrawable.setColor(tintColor);
+            mBackgroundBlurDrawable.setColor(effectiveTint);
         }
-        mTintColor = tintColor;
+        mTintColor = effectiveTint;
         setStatefulColors();
         invalidate();
     }
