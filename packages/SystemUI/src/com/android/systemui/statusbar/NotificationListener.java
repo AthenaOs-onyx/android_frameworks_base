@@ -157,7 +157,7 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
                 for (NotificationHandler handler : mNotificationHandlers) {
                     handler.onNotificationPosted(sbn, rankingMap);
                 }
-                ScrimUtils.get().onNotificationPosted(sbn);
+                ScrimUtils.get().onNotificationPosted(sbn, rankingMap);
             });
         } else if (isKeyInRankingMap(key, rankingMap)) {
             Log.wtf(TAG, "Plugin prevented post but left ranking " + key);

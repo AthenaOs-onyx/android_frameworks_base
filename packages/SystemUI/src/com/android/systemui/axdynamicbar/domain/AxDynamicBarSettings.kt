@@ -32,6 +32,11 @@ class AxDynamicBarSettings @Inject constructor(
         const val KEY_COMPACT_NOTIFICATIONS = "ax_dynamic_bar_compact_notifications"
         const val KEY_CHIP_STYLE = "ax_dynamic_bar_chip_style"
         const val KEY_THEME = "ax_dynamic_bar_theme"
+        const val KEY_EXCLUDED_APPS = "ax_dynamic_bar_excluded_apps"
+        const val KEY_ALERT_TIMEOUT = "ax_dynamic_bar_alert_timeout"
+        const val DEFAULT_ALERT_TIMEOUT_MS = 4500L
+        const val MIN_ALERT_TIMEOUT_MS = 2000L
+        const val MAX_ALERT_TIMEOUT_MS = 10000L
     }
 
     private val _isEnabled = MutableStateFlow(false)
@@ -73,6 +78,12 @@ class AxDynamicBarSettings @Inject constructor(
 
     private val _disabledEventTypes = MutableStateFlow<Set<String>>(emptySet())
     val disabledEventTypes: StateFlow<Set<String>> = _disabledEventTypes.asStateFlow()
+
+    private val _excludedPackages = MutableStateFlow<Set<String>>(emptySet())
+    val excludedPackages: StateFlow<Set<String>> = _excludedPackages.asStateFlow()
+
+    private val _alertDurationMs = MutableStateFlow(DEFAULT_ALERT_TIMEOUT_MS)
+    val alertDurationMs: StateFlow<Long> = _alertDurationMs.asStateFlow()
 
     private val _areLyricsShowingOnLockscreen = MutableStateFlow(false)
     val areLyricsShowingOnLockscreen: StateFlow<Boolean> = _areLyricsShowingOnLockscreen.asStateFlow()
@@ -148,6 +159,18 @@ class AxDynamicBarSettings @Inject constructor(
         )
         secureSettings.registerContentObserverForUserSync(
             KEY_THEME,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserSync(
+            KEY_EXCLUDED_APPS,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserSync(
+            KEY_ALERT_TIMEOUT,
             false,
             settingsObserver,
             UserHandle.USER_ALL,
@@ -230,7 +253,24 @@ class AxDynamicBarSettings @Inject constructor(
             } catch (_: Exception) {
                 emptySet()
             }
+
+        val excludedRaw =
+            secureSettings.getStringForUser(KEY_EXCLUDED_APPS, UserHandle.USER_CURRENT) ?: ""
+        _excludedPackages.value =
+            if (excludedRaw.isBlank()) emptySet()
+            else excludedRaw.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+        val timeoutMs =
+            secureSettings.getIntForUser(
+                KEY_ALERT_TIMEOUT,
+                DEFAULT_ALERT_TIMEOUT_MS.toInt(),
+                UserHandle.USER_CURRENT,
+            ).toLong().coerceIn(MIN_ALERT_TIMEOUT_MS, MAX_ALERT_TIMEOUT_MS)
+        _alertDurationMs.value = timeoutMs
     }
+
+    fun isPackageExcluded(packageName: String?): Boolean =
+        !packageName.isNullOrEmpty() && packageName in _excludedPackages.value
 
     fun isEventEnabled(event: IslandEvent): Boolean {
         val typeId = EVENT_TYPE_IDS[event::class.java] ?: return true
@@ -238,8 +278,8 @@ class AxDynamicBarSettings @Inject constructor(
     }
 
     fun isNotificationEventsActive(): Boolean =
-        (_isEnabled.value && "notification" !in _disabledEventTypes.value) ||
-            _isDynamicIslandEnabled.value
+        (_isEnabled.value || _isDynamicIslandEnabled.value) &&
+            "notification" !in _disabledEventTypes.value
 
     fun isKeyguardBiometricUnlockEventsActive(): Boolean =
         _isEnabled.value && _isKeyguardEnabled.value &&
@@ -248,7 +288,7 @@ class AxDynamicBarSettings @Inject constructor(
 
 /**
  * Stock lockscreen media stays up only when the dynamic bar is not the lockscreen player.
- * The bar setting is the Secure int written by DerpFest customizations.
+ * The bar setting is the Secure int written by ZeroOne Hub.
  */
 fun SecureSettings.allowsStockLockscreenMediaPlayer(): Boolean {
     val dynamicBarMedia =

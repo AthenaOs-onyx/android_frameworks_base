@@ -285,6 +285,28 @@ constructor(
         }
 
         applicationScope.launch {
+            settings.excludedPackages.collect { excluded ->
+                if (excluded.isNotEmpty()) {
+                    repository.notification.pruneExcludedPackages(excluded)
+                    val alertPkg = _uiState.value.notificationAlert?.sbn?.packageName
+                    if (alertPkg != null && alertPkg in excluded) {
+                        dismissNotificationAlert()
+                    }
+                }
+            }
+        }
+
+        zenModeController.addCallback(
+            object : ZenModeController.Callback {
+                override fun onZenChanged(zen: Int) {
+                    if (zen != Global.ZEN_MODE_OFF) {
+                        dismissNotificationAlertIfNonCall()
+                    }
+                }
+            }
+        )
+
+        applicationScope.launch {
             combine(
                 repository.events,
                 settings.disabledEventTypes,
@@ -312,9 +334,15 @@ constructor(
                     if (event is IslandEvent.Media) {
                         settings.isEventEnabled(event) || (kg && (lockscreenMediaEnabled || lockscreenMediaLyricsEnabled))
                     } else if (event is IslandEvent.PromotedOngoing) {
-                        settings.isEventEnabled(event) || isDynamicIslandOngoingActive
+                        settings.isEventEnabled(event) &&
+                            (isMainEnabled || isDynamicIslandOngoingActive) &&
+                            !settings.isPackageExcluded(event.sbn.packageName)
                     } else if (event is IslandEvent.Call) {
-                        settings.isEventEnabled(event) || isDynamicIslandCallsActive
+                        (settings.isEventEnabled(event) || isDynamicIslandCallsActive) &&
+                            !settings.isPackageExcluded(event.sbn.packageName)
+                    } else if (event is IslandEvent.Notification) {
+                        settings.isEventEnabled(event) &&
+                            !settings.isPackageExcluded(event.sbn.packageName)
                     } else {
                         settings.isEventEnabled(event)
                     }
@@ -545,7 +573,7 @@ constructor(
         val alert = current.notificationAlert ?: return
         if (alert.isActiveCall()) return
         notifAlertJob = applicationScope.launch {
-            delay(NOTIF_ALERT_DURATION_MS)
+            delay(settings.alertDurationMs.value)
             dismissNotificationAlert()
         }
     }
@@ -602,11 +630,16 @@ constructor(
     private fun shouldSuppressForDndOrRinger(notification: IslandEvent.Notification): Boolean {
         if (notification.isActiveCall()) return false
         val category = notification.sbn.notification?.category
-        if (category == Notification.CATEGORY_CALL || category == Notification.CATEGORY_ALARM) return false
+        if (category == Notification.CATEGORY_CALL) return false
         val zenMode = zenModeController.zen
-        if (zenMode == Global.ZEN_MODE_NO_INTERRUPTIONS ||
-            zenMode == Global.ZEN_MODE_ALARMS) return true
-        return false
+        return when (zenMode) {
+            Global.ZEN_MODE_OFF -> false
+            Global.ZEN_MODE_NO_INTERRUPTIONS -> true
+            Global.ZEN_MODE_ALARMS -> category != Notification.CATEGORY_ALARM
+            Global.ZEN_MODE_IMPORTANT_INTERRUPTIONS ->
+                category != Notification.CATEGORY_ALARM && !notification.bypassedDnd
+            else -> !notification.bypassedDnd
+        }
     }
 
     private fun showNotificationAlert(
@@ -644,7 +677,7 @@ constructor(
         if (hasProgress) return
 
         val duration =
-            if (!notification.isActiveCall()) NOTIF_ALERT_DURATION_MS else null
+            if (!notification.isActiveCall()) settings.alertDurationMs.value else null
         if (duration != null) {
             notifAlertJob = applicationScope.launch {
                 delay(duration)

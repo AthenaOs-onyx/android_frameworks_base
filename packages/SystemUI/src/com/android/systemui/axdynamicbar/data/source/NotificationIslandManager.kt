@@ -1,6 +1,7 @@
 package com.android.systemui.axdynamicbar.data.source
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
 import android.content.Context
@@ -12,6 +13,7 @@ import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Parcelable
 import android.os.SystemClock
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.content.res.Configuration
 import android.util.Log
@@ -268,9 +270,24 @@ constructor(
                 notificationRemovedFlow.tryEmit(sbn.key)
             }
 
-            override fun onNotificationPosted(sbn: StatusBarNotification) {
+            override fun onNotificationPosted(
+                sbn: StatusBarNotification,
+                rankingMap: NotificationListenerService.RankingMap?,
+            ) {
                 val pkg = sbn.packageName ?: return
                 val extras = sbn.notification?.extras ?: return
+
+                if (settings.isPackageExcluded(pkg)) {
+                    removePackageEvents(pkg, sbn.key)
+                    return
+                }
+
+                val ranking = NotificationListenerService.Ranking()
+                val hasRanking = rankingMap?.getRanking(sbn.key, ranking) == true
+                val isLowPriorityOrSilent =
+                    hasRanking &&
+                        (ranking.importance <= NotificationManager.IMPORTANCE_LOW ||
+                            ranking.isAmbient)
 
                 if (pkg in CLOCK_PACKAGES) {
                     val channelId = sbn.notification?.channelId?.lowercase() ?: ""
@@ -454,21 +471,42 @@ constructor(
                     if (pkg in SPORTS_PACKAGES && handleSportsScore(sbn, extras, forceCapture = true)) return
                 }
 
-                if (sbn.isOngoing && isPromotable(sbn, extras)) {
-                    if (isPromotedOngoingAllowed()) handlePromotedOngoing(sbn, extras, pkg)
-                    return
-                }
+                val notifFlags = sbn.notification?.flags ?: 0
+                val category = sbn.notification?.category
+                val isPersistentOrForeground =
+                    sbn.isOngoing ||
+                        (notifFlags and Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
+                        (notifFlags and Notification.FLAG_NO_CLEAR) != 0
 
                 val indeterminate = extras.getBoolean("android.progressIndeterminate", false)
                 val progressRaw = extras.getInt("android.progress", -1)
                 val progressMax = extras.getInt("android.progressMax", 0)
-                val hasProgress =
-                    indeterminate ||
-                        (extras.containsKey("android.progress") &&
-                            progressMax > 0 &&
-                            progressRaw >= 0)
+                val hasDeterminateProgress =
+                    extras.containsKey("android.progress") &&
+                        progressMax > 0 &&
+                        progressRaw >= 0
+                val hasProgress = indeterminate || hasDeterminateProgress
 
-                if (sbn.isOngoing && hasProgress) {
+                val explicitlyPromoted = (notifFlags and Notification.FLAG_PROMOTED_ONGOING) != 0
+                val isBackgroundServiceCategory =
+                    category == Notification.CATEGORY_SERVICE ||
+                        category == Notification.CATEGORY_SYSTEM ||
+                        category == Notification.CATEGORY_STATUS
+                val allowHeuristicPromote =
+                    !isLowPriorityOrSilent &&
+                        !isBackgroundServiceCategory &&
+                        (isPromotable(sbn, extras) ||
+                            hasDeterminateProgress ||
+                            (indeterminate && category == Notification.CATEGORY_PROGRESS))
+                val canPromoteOngoing =
+                    sbn.isOngoing &&
+                        if (explicitlyPromoted) {
+                            !(hasRanking && ranking.importance <= NotificationManager.IMPORTANCE_MIN)
+                        } else {
+                            allowHeuristicPromote
+                        }
+
+                if (canPromoteOngoing) {
                     if (isPromotedOngoingAllowed()) handlePromotedOngoing(sbn, extras, pkg)
                     return
                 }
@@ -477,15 +515,28 @@ constructor(
                     _promotedOngoingEvents.value =
                         _promotedOngoingEvents.value.filter { it.sbn.key != sbn.key }
                 }
-                if (sbn.isOngoing) return
+                if (isPersistentOrForeground) return
+                if (isLowPriorityOrSilent) return
                 if (!settings.isNotificationEventsActive()) return
-                val category = sbn.notification?.category
-                if (category == Notification.CATEGORY_TRANSPORT) return
-                if (category == Notification.CATEGORY_SERVICE && !hasProgress) return
+                if (category == Notification.CATEGORY_TRANSPORT ||
+                    category == Notification.CATEGORY_SERVICE ||
+                    category == Notification.CATEGORY_SYSTEM
+                ) return
                 if (sbn.packageName == activeMediaPackageProvider?.invoke()) return
 
-                val notifFlags = sbn.notification?.flags ?: 0
                 if (notifFlags and Notification.FLAG_GROUP_SUMMARY != 0) return
+
+                if (hasRanking && !isCallStyle && category != Notification.CATEGORY_ALARM) {
+                    if (!ranking.matchesInterruptionFilter()) return
+                    if ((ranking.suppressedVisualEffects and
+                            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK) != 0
+                    ) return
+                }
+                val bypassedDnd =
+                    hasRanking &&
+                        ranking.matchesInterruptionFilter() &&
+                        (ranking.suppressedVisualEffects and
+                            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK) == 0
                 val groupKey = if (sbn.isGroup) sbn.groupKey else null
 
                 val title = extras.getText("android.title")
@@ -636,6 +687,7 @@ constructor(
                         senderName = senderName,
                         groupKey = groupKey,
                         notificationImage = notificationImage,
+                        bypassedDnd = bypassedDnd,
                     )
                 synchronized(notificationLock) { activeNotificationKeys.add(sbn.key) }
                 if (!notificationFlow.tryEmit(event)) {
@@ -1140,6 +1192,37 @@ constructor(
         _promotedOngoingEvents.value = _promotedOngoingEvents.value.filter { it.sbn.key != key }
     }
 
+    /** Immediately removes all active Island events belonging to excluded packages. */
+    fun pruneExcludedPackages(excluded: Set<String>) {
+        if (excluded.isEmpty()) return
+        _promotedOngoingEvents.value =
+            _promotedOngoingEvents.value.filter { it.sbn.packageName !in excluded }
+        _sportsEvents.value =
+            _sportsEvents.value.filter { it.sbn?.packageName !in excluded }
+        _callEvents.value =
+            _callEvents.value.filter { it.sbn.packageName !in excluded }
+        synchronized(notificationLock) {
+            val removedKeys = _notificationEvents.value
+                .filter { it.sbn.packageName in excluded }
+                .map { it.sbn.key }
+            activeNotificationKeys.removeAll(removedKeys.toSet())
+            _notificationEvents.update { list -> list.filter { it.sbn.packageName !in excluded } }
+        }
+    }
+
+    private fun removePackageEvents(pkg: String, key: String) {
+        _promotedOngoingEvents.value =
+            _promotedOngoingEvents.value.filter { it.sbn.key != key && it.sbn.packageName != pkg }
+        _sportsEvents.value =
+            _sportsEvents.value.filter { it.key != key && it.sbn?.packageName != pkg }
+        synchronized(notificationLock) {
+            activeNotificationKeys.remove(key)
+            _notificationEvents.update { list ->
+                list.filter { it.sbn.key != key && it.sbn.packageName != pkg }
+            }
+        }
+    }
+
     fun clearSportsEvent(key: String, team1: String? = null, team2: String? = null) {
         val matching =
             _sportsEvents.value.filter { e ->
@@ -1352,7 +1435,8 @@ constructor(
     }
 
     private fun isPromotedOngoingAllowed(): Boolean {
-        return "promoted_ongoing" !in disabledTypes || settings.isDynamicIslandOngoingActive.value
+        if ("promoted_ongoing" in disabledTypes) return false
+        return settings.isEnabled.value || settings.isDynamicIslandOngoingActive.value
     }
 
     private fun isOngoingCallAllowed(): Boolean {

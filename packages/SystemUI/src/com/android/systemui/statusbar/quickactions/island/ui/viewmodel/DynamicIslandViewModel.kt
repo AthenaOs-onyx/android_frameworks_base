@@ -200,6 +200,10 @@ internal constructor(
                     hide = {
                         if (chip.chipId.isHideable()) {
                             hiddenChips[chip.chipId] = chip.hideKey()
+                            if (chip.popupContent is PopupContentModel.PromotedOngoing) {
+                                (promotedOngoingChip as? PromotedOngoingPopupChipViewModel)
+                                    ?.dismiss(chip.popupContent.event)
+                            }
                             if (currentShownPopupChipId == chip.chipId) {
                                 currentShownPopupChipId = null
                             }
@@ -297,13 +301,7 @@ internal constructor(
                     content.model.artistName?.toString(),
                 )
             is PopupContentModel.OngoingCall -> !content.event.connected
-            is PopupContentModel.PromotedOngoing ->
-                listOf(
-                    content.event.title,
-                    content.event.text,
-                    content.event.shortText,
-                    content.event.progress,
-                )
+            is PopupContentModel.PromotedOngoing -> content.event.sbn.key
             else -> null
         }
 

@@ -318,5 +318,18 @@ public class SystemSettingsValidators {
                 new InclusiveIntegerRangeValidator(-100, 100));
         VALIDATORS.put(System.STATUS_BAR_SHADE_SPLIT_PERCENTAGE,
                 new InclusiveIntegerRangeValidator(10, 90));
+        VALIDATORS.put(System.SHADE_BLUR_OPACITY,
+                new InclusiveIntegerRangeValidator(-1, 100));
+        VALIDATORS.put(System.HEADS_UP_BLUR, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.HEADS_UP_BLUR_INTENSITY,
+                new InclusiveIntegerRangeValidator(0, 200));
+        VALIDATORS.put(System.HEADS_UP_BLUR_OPACITY,
+                new InclusiveIntegerRangeValidator(-1, 100));
+        VALIDATORS.put(System.HEADS_UP_CORNER_RADIUS,
+                new InclusiveIntegerRangeValidator(-1, 32));
+        VALIDATORS.put(System.VOLUME_BLUR_INTENSITY,
+                new InclusiveIntegerRangeValidator(0, 200));
+        VALIDATORS.put(System.VOLUME_BLUR_OPACITY,
+                new InclusiveIntegerRangeValidator(-1, 100));
     }
 }

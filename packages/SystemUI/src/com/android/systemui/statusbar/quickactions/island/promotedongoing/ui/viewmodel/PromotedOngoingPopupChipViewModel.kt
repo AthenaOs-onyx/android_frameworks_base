@@ -62,6 +62,11 @@ constructor(
         hydrator.activate()
     }
 
+    /** Permanently dismisses this ongoing chip until the source notification ends. */
+    fun dismiss(event: IslandEvent.PromotedOngoing) {
+        axDynamicBarInteractor.dismissEvent(event)
+    }
+
     private fun toPopupChipModel(event: IslandEvent.PromotedOngoing): PopupChipModel.Shown {
         val iconModel =
             event.appIcon?.let { drawable ->
