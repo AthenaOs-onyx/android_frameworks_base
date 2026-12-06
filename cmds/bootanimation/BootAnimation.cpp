@@ -83,6 +83,7 @@ static const char APEX_BOOTANIMATION_FILE[] = "/apex/com.android.bootanimation/e
 // bootanim_system_prop so that Settings may set it and bootanim may read it.
 static const char ZEROONE_BOOTANIM_STYLE_PROP[] = "persist.bootanim.zeroone.style";
 static const char ZEROONE_BOOTANIM_THEME_PROP[] = "persist.bootanim.zeroone.theme";
+static const char ZEROONE_CUSTOM_BOOTANIMATION_FILE[] = "/data/misc/zeroone_bootanim/bootanimation.zip";
 static const char OEM_SHUTDOWNANIMATION_FILE[] = "/oem/media/shutdownanimation.zip";
 static const char PRODUCT_SHUTDOWNANIMATION_FILE[] = "/product/media/shutdownanimation.zip";
 static const char SYSTEM_SHUTDOWNANIMATION_FILE[] = "/system/media/shutdownanimation.zip";
@@ -679,6 +680,20 @@ bool BootAnimation::preloadAnimation() {
     findBootAnimationFile();
     if (!mZipFileName.empty()) {
         mAnimation = loadAnimation(mZipFileName);
+        if (mAnimation == nullptr && mZipFileName == ZEROONE_CUSTOM_BOOTANIMATION_FILE) {
+            SLOGW("Custom boot animation %s failed to load; falling back to built-in",
+                  ZEROONE_CUSTOM_BOOTANIMATION_FILE);
+            static const std::vector<std::string> fallbackFiles = {
+                std::string(PRODUCT_BOOTANIMATION_DIR) + PRODUCT_BOOTANIMATION_DARK_FILE,
+                std::string(PRODUCT_BOOTANIMATION_DIR) + PRODUCT_BOOTANIMATION_FILE,
+                OEM_BOOTANIMATION_FILE,
+                SYSTEM_BOOTANIMATION_FILE,
+            };
+            mZipFileName.clear();
+            if (findBootAnimationFileInternal(fallbackFiles) && !mZipFileName.empty()) {
+                mAnimation = loadAnimation(mZipFileName);
+            }
+        }
         return (mAnimation != nullptr);
     }
 
@@ -734,12 +749,14 @@ void BootAnimation::findBootAnimationFile() {
         android::base::GetProperty("ro.product.bootanim.file", playDarkAnim ?
         PRODUCT_BOOTANIMATION_DARK_FILE : PRODUCT_BOOTANIMATION_FILE);
     std::vector<std::string> bootFiles = { APEX_BOOTANIMATION_FILE };
-    // ZeroOne: the style picked in ZeroOne Customizations plays from
-    // /product/media/bootanimation-<style>[-dark].zip. A missing file, an
+    // ZeroOne: "custom" loads a user-imported zip from /data/misc/zeroone_bootanim/bootanimation.zip;
+    // named styles play /product/media/bootanimation-<style>[-dark].zip. A missing file, an
     // unset or "default" style, or a malformed name falls through to the
     // product animation, so a bad value can never leave boot without one.
     const std::string style = android::base::GetProperty(ZEROONE_BOOTANIM_STYLE_PROP, "");
-    if (isValidBootAnimationStyle(style) && style != "default") {
+    if (style == "custom") {
+        bootFiles.push_back(ZEROONE_CUSTOM_BOOTANIMATION_FILE);
+    } else if (isValidBootAnimationStyle(style) && style != "default") {
         const std::string stem = std::string(PRODUCT_BOOTANIMATION_DIR) + "bootanimation-" + style;
         if (playDarkAnim) {
             bootFiles.push_back(stem + "-dark.zip");

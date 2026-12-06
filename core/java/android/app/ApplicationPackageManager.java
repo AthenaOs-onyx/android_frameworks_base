@@ -1355,7 +1355,26 @@ public class ApplicationPackageManager extends PackageManager {
             if (parceledList == null) {
                 return Collections.emptyList();
             }
-            return parceledList.getList();
+            List<PackageInfo> res = parceledList.getList();
+            if (!res.isEmpty()
+                    && "com.android.vending".equals(mContext.getOpPackageName())
+                    && SystemProperties.getBoolean("persist.sys.revan.mod", false)) {
+                final boolean hideYt = new File("/product/etc/rv/YTPatched.apk").exists();
+                final boolean hideYtm = new File("/product/etc/rv/YTMusicPatched.apk").exists();
+                if (hideYt || hideYtm) {
+                    List<PackageInfo> filtered = new ArrayList<>(res.size());
+                    for (PackageInfo pi : res) {
+                        String pkg = pi.packageName;
+                        if ((hideYt && "com.google.android.youtube".equals(pkg))
+                                || (hideYtm && "com.google.android.apps.youtube.music".equals(pkg))) {
+                            continue;
+                        }
+                        filtered.add(pi);
+                    }
+                    return filtered;
+                }
+            }
+            return res;
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
