@@ -7565,6 +7565,26 @@ public final class Settings {
         public static final String LOCKSCREEN_BATTERY_INFO = "lockscreen_battery_info";
 
         /**
+         * Custom always-on display brightness, 1-255. 0 or unset uses the device default.
+         * @hide
+         */
+        public static final String DOZE_BRIGHTNESS = "doze_brightness";
+
+        /**
+         * Custom ambient display (pulse) brightness, 1-255. 0 or unset uses
+         * config_screenBrightnessPulse, or the device default if that is not set.
+         * @hide
+         */
+        public static final String PULSE_BRIGHTNESS = "pulse_brightness";
+
+        /**
+         * Whether to apply the custom doze/pulse brightness as is instead of
+         * limiting it to the current screen brightness.
+         * @hide
+         */
+        public static final String DOZE_BRIGHTNESS_FORCE = "doze_brightness_force";
+
+        /**
          * @hide
          */
         public static final String TRANSIENT_TASK_MODE = "transient_task_mode";
