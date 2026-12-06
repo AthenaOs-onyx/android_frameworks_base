@@ -472,6 +472,9 @@ public class KeyguardSliceView extends LinearLayout {
         }
 
         private void updateDrawableColors() {
+            if (Uri.parse(KeyguardSliceProvider.KEYGUARD_WEATHER_URI).equals(getTag())) {
+                return;
+            }
             final int color = getCurrentTextColor();
             for (Drawable drawable : getCompoundDrawables()) {
                 if (drawable != null) {
