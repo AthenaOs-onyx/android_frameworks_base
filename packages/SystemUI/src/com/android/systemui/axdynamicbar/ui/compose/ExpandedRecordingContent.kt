@@ -84,7 +84,7 @@ internal fun AudioRecordingExpanded(
         title = {
             Text(
                 event.appName.ifEmpty { stringResource(style.labelRes) },
-                color = if (obsidian) androidx.compose.ui.graphics.Color(0xFFFDA4AF) else SubtleGray,
+                color = if (obsidian) ObsidianSecondary else SubtleGray,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 12.sp,
                     fontWeight = if (obsidian) FontWeight.SemiBold else FontWeight.Normal,
@@ -95,7 +95,7 @@ internal fun AudioRecordingExpanded(
             if (!isSaved) {
                 Text(
                     formatElapsedTime(elapsedMs),
-                    color = if (obsidian) androidx.compose.ui.graphics.Color.White else recAccent,
+                    color = if (obsidian) ObsidianOnCard else recAccent,
                     style =
                         if (obsidian) {
                             MaterialTheme.typography.titleLarge.copy(

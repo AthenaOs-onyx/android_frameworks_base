@@ -94,6 +94,9 @@ import com.android.systemui.axdynamicbar.shared.GreenAccent
 import com.android.systemui.axdynamicbar.shared.LocalObsidianIsland
 import com.android.systemui.axdynamicbar.shared.ObsidianAccent
 import com.android.systemui.axdynamicbar.shared.ObsidianOnAccent
+import com.android.systemui.axdynamicbar.shared.ObsidianOnCard
+import com.android.systemui.axdynamicbar.shared.ObsidianPillBg
+import com.android.systemui.axdynamicbar.shared.ObsidianSecondary
 import com.android.systemui.axdynamicbar.shared.ObsidianSky
 import com.android.systemui.axdynamicbar.shared.OnCardText
 import com.android.systemui.axdynamicbar.shared.dynamicIslandSurface
@@ -203,7 +206,12 @@ fun NotificationAlertCard(
     } ?: false
     val title = notification.title
     val body = notification.text
-    val hasTitleAndBody = title != null && title != notification.senderName && !body.isNullOrEmpty()
+    val redundantGroupTitle = notification.senderName != null && (
+        title == notification.senderName ||
+            (notification.conversationTitle != null &&
+                title == "${notification.conversationTitle}: ${notification.senderName}")
+        )
+    val hasTitleAndBody = title != null && !redundantGroupTitle && !body.isNullOrEmpty()
     val buttonCount = notification.actions.size + if (notification.replyAction != null) 1 else 0
     val hasExtraActions = buttonCount > MAX_COLLAPSED_ACTIONS
     val hasExpandableContent = !isCall && (hasTitleAndBody || hasExtraActions)
@@ -445,7 +453,7 @@ private fun ContentScope.CardScene(
                         val sender = notification.senderName ?: notification.title ?: notification.appName
                         Text(
                             sender,
-                            color = Color.White,
+                            color = ObsidianOnCard,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -456,7 +464,7 @@ private fun ContentScope.CardScene(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 appTag,
-                                color = Color.White.copy(alpha = 0.48f),
+                                color = ObsidianSecondary,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
@@ -469,7 +477,7 @@ private fun ContentScope.CardScene(
                         if (hasTitleAndBody) {
                             Text(
                                 title!!,
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = ObsidianOnCard.copy(alpha = 0.92f),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
@@ -477,7 +485,7 @@ private fun ContentScope.CardScene(
                             )
                             Text(
                                 body!!,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = ObsidianOnCard.copy(alpha = 0.84f),
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 maxLines = 5,
@@ -488,7 +496,7 @@ private fun ContentScope.CardScene(
                             if (preview.isNotEmpty()) {
                                 Text(
                                     preview,
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = ObsidianOnCard.copy(alpha = 0.84f),
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
                                     maxLines = 5,
@@ -501,7 +509,7 @@ private fun ContentScope.CardScene(
                         if (preview.isNotEmpty()) {
                             Text(
                                 preview,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = ObsidianOnCard.copy(alpha = 0.84f),
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 maxLines = 2,
@@ -613,8 +621,8 @@ private fun AlertActions(
         appActions.forEach { action ->
             AlertActionPill(
                 label = action.label.toString(),
-                contentColor = Color.White,
-                backgroundColor = Color.White.copy(alpha = 0.12f),
+                contentColor = ObsidianOnCard,
+                backgroundColor = ObsidianPillBg,
                 onClick = {
                     try { action.action.actionIntent?.sendWithBal(context) }
                     catch (_: PendingIntent.CanceledException) {}
@@ -825,8 +833,8 @@ private fun ReplyField(
             modifier = Modifier.weight(1f)
                 .height(34.dp)
                 .clip(ShapeChip)
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), ShapeChip)
+                .background(ObsidianPillBg)
+                .border(1.dp, ObsidianOnCard.copy(alpha = 0.18f), ShapeChip)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -840,7 +848,7 @@ private fun ReplyField(
                         onFocusChange(it.isFocused)
                     },
                 textStyle = MaterialTheme.typography.bodySmall.copy(
-                    color = Color.White,
+                    color = ObsidianOnCard,
                     fontSize = 12.5.sp,
                 ),
                 singleLine = true,
@@ -849,7 +857,7 @@ private fun ReplyField(
                     if (replyText.isEmpty()) {
                         Text(
                             reply.label.toString(),
-                            color = Color.White.copy(alpha = 0.45f),
+                            color = ObsidianSecondary,
                             fontSize = 12.5.sp,
                             maxLines = 1,
                         )

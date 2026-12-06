@@ -129,7 +129,7 @@ internal fun TorchExpanded(
             ) {
                 Text(
                     text = stringResource(style.labelRes),
-                    color = Color.White,
+                    color = ObsidianOnCard,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -157,7 +157,7 @@ internal fun TorchExpanded(
                     Modifier
                         .height(32.dp)
                         .clip(ShapeChip)
-                        .background(if (obsidian) Color.White.copy(alpha = 0.12f) else DestructiveBg)
+                        .background(if (obsidian) ObsidianPillBg else DestructiveBg)
                         .clickable { interactor.dismissEvent(event) }
                         .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -165,7 +165,7 @@ internal fun TorchExpanded(
             ) {
                 Text(
                     text = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    color = if (obsidian) Color.White else OnDestructiveText,
+                    color = if (obsidian) ObsidianOnCard else OnDestructiveText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -324,7 +324,7 @@ private fun TorchHorizontalSlider(
                         .fillMaxWidth()
                         .height(18.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(Color.White.copy(alpha = 0.10f)),
+                        .background(ObsidianPillBg),
             ) {
                 val minFill = 22.dp
                 val targetW = (maxWidth * visualFraction).coerceIn(

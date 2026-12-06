@@ -126,7 +126,7 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
         title = {
             Text(
                 event.label.ifEmpty { stringResource(style.labelRes) },
-                color = if (obsidian) androidx.compose.ui.graphics.Color(0xFFFDE68A) else SubtleGray,
+                color = if (obsidian) ObsidianSecondary else SubtleGray,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 12.sp,
                     fontWeight = if (obsidian) FontWeight.SemiBold else FontWeight.Normal,
@@ -165,7 +165,7 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
                     size = 36.dp,
                     onClick = { interactor.dismissEvent(event) },
                 ) {
-                    Icon(Icons.Filled.Close, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Close, null, tint = ObsidianOnCard, modifier = Modifier.size(18.dp))
                 }
             } else if (event.isPaused) {
                 StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)

@@ -136,7 +136,7 @@ internal fun ChargingExpanded(event: IslandEvent.Charging) {
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(ShapeChip)
-                        .background(Color.White.copy(alpha = 0.12f)),
+                        .background(ObsidianPillBg),
             ) {
                 Box(
                     modifier =
@@ -204,14 +204,14 @@ private fun ObsidianBudPill(
         modifier =
             modifier
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.08f))
+                .background(ObsidianPillBg)
                 .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = label,
-            color = Color.White.copy(alpha = 0.60f),
+            color = ObsidianSecondary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -293,7 +293,7 @@ internal fun BluetoothExpanded(event: IslandEvent.Bluetooth, interactor: IslandA
                 ) {
                     Text(
                         text = event.deviceName,
-                        color = Color.White,
+                        color = ObsidianOnCard,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
