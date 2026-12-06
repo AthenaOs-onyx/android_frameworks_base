@@ -223,7 +223,7 @@ constructor(
         } catch (_: Throwable) {}
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
         if (!currentSettings.isEnabled || !isDozing
                 || currentSettings.colorMode != COLOR_MODE_NOTIFICATION) return
 
