@@ -29,6 +29,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -934,13 +935,14 @@ fun ZeroOneHorizontalBrightnessSlider(
         contentAlignment = Alignment.CenterStart,
     ) {
         // Active capsule fill
-        Box(
-            modifier =
-                Modifier.fillMaxHeight()
-                    .fillMaxWidth(displayFraction.coerceIn(0.14f, 1f))
-                    .clip(shape)
-                    .background(spec.sliderFillBg, shape)
-        )
+        val fillMod = Modifier.fillMaxHeight()
+            .fillMaxWidth(displayFraction.coerceIn(0.14f, 1f))
+            .clip(shape)
+            .let { base ->
+                if (spec.sliderFillBrush != null) base.background(spec.sliderFillBrush, shape)
+                else base.background(spec.sliderFillBg, shape)
+            }
+        Box(modifier = fillMod)
         // Left sun / auto-brightness icon
         Box(
             modifier = Modifier.padding(start = 16.dp).size(26.dp),
@@ -955,6 +957,351 @@ fun ZeroOneHorizontalBrightnessSlider(
         }
         spec.sliderBorder?.let { rim ->
             Box(modifier = Modifier.fillMaxSize().border(rim.width, rim.brush, shape))
+        }
+    }
+}
+
+/**
+ * Horizontal pill volume slider matching [ZeroOneHorizontalBrightnessSlider] for the
+ * ZeroOne Glass Control Center preset. Supports horizontal drag, tap-to-seek, mute toggle on
+ * left speaker icon tap, and opening volume settings on long press.
+ */
+@Composable
+fun ZeroOneHorizontalVolumeSlider(
+    viewModel: AudioStreamSliderViewModel?,
+    spec: ZeroOneCcStyleSpec,
+    onSettingsClicked: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val hapticsEnabled =
+        rememberSystemIntSetting(Settings.System.QS_BRIGHTNESS_SLIDER_HAPTIC, 1) == 1
+    val shape = CircleShape
+
+    if (viewModel != null) {
+        val sliderState by viewModel.slider.collectAsStateWithLifecycle()
+        val minVal = sliderState.valueRange.start
+        val maxVal = sliderState.valueRange.endInclusive
+        val span = (maxVal - minVal).coerceAtLeast(1f)
+        val externalFraction =
+            if (sliderState is SliderState.Empty) 0.5f
+            else ((sliderState.value - minVal) / span).coerceIn(0f, 1f)
+
+        var isDragging by remember { mutableStateOf(false) }
+        var dragFraction by remember { mutableFloatStateOf(externalFraction) }
+        var lastStep by remember { mutableIntStateOf(-1) }
+        var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+        val targetFraction = if (isDragging) dragFraction else externalFraction
+        val animatedFraction by
+            animateFloatAsState(
+                targetValue = targetFraction,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "ZeroOneHorizVolumeFill",
+            )
+        val displayFraction = if (isDragging) dragFraction else animatedFraction
+        val iconRes = volumeIconForFraction(displayFraction)
+
+        fun emitFraction(f: Float) {
+            if (!sliderState.isEnabled || sliderState is SliderState.Empty) return
+            val rounded = (minVal + f.coerceIn(0f, 1f) * span).coerceIn(minVal, maxVal).roundToInt()
+            if (rounded != lastStep) {
+                lastStep = rounded
+                if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                viewModel.onValueChanged(sliderState, rounded.toFloat())
+            }
+        }
+
+        Box(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .dualShadeControlGesture()
+                    .clip(shape)
+                    .background(spec.sliderTrackBg, shape)
+                    .onSizeChanged { sizePx = it }
+                    .pointerInput(sliderState) {
+                        detectTapGestures(
+                            onTap = { offset ->
+                                if (!sliderState.isEnabled) return@detectTapGestures
+                                val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                                if (offset.x <= 56.dp.toPx() && sliderState !is SliderState.Empty) {
+                                    if (hapticsEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    }
+                                    viewModel.toggleMuted(sliderState)
+                                } else {
+                                    lastStep = -1
+                                    emitFraction((offset.x / w).coerceIn(0f, 1f))
+                                    viewModel.onValueChangeFinished()
+                                }
+                            },
+                            onLongPress = onSettingsClicked?.let { cb ->
+                                {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    cb()
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(sliderState) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                if (!sliderState.isEnabled) return@detectHorizontalDragGestures
+                                val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                                val f = (startOffset.x / w).coerceIn(0f, 1f)
+                                isDragging = true
+                                dragFraction = f
+                                lastStep = -1
+                                emitFraction(f)
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                if (!isDragging || !sliderState.isEnabled) return@detectHorizontalDragGestures
+                                change.consume()
+                                val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                                val f = (change.position.x / w).coerceIn(0f, 1f)
+                                dragFraction = f
+                                emitFraction(f)
+                            },
+                            onDragEnd = {
+                                if (!isDragging) return@detectHorizontalDragGestures
+                                isDragging = false
+                                viewModel.onValueChangeFinished()
+                            },
+                            onDragCancel = {
+                                if (!isDragging) return@detectHorizontalDragGestures
+                                isDragging = false
+                                viewModel.onValueChangeFinished()
+                            },
+                        )
+                    },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val fillMod = Modifier.fillMaxHeight()
+                .fillMaxWidth(displayFraction.coerceIn(0.14f, 1f))
+                .clip(shape)
+                .let { base ->
+                    if (spec.volumeSliderFillBrush != null) base.background(spec.volumeSliderFillBrush, shape)
+                    else base.background(spec.volumeSliderFillBg, shape)
+                }
+            Box(modifier = fillMod)
+            Box(
+                modifier = Modifier.padding(start = 16.dp).size(26.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = sliderState.a11yContentDescription.ifEmpty { "Media volume" },
+                    tint = spec.volumeIconOnFill,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            spec.sliderBorder?.let { rim ->
+                Box(modifier = Modifier.fillMaxSize().border(rim.width, rim.brush, shape))
+            }
+        }
+    } else {
+        val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+        val maxVol = remember(audioManager) {
+            (audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1)
+        }
+        var currentVol by remember {
+            mutableIntStateOf(audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7)
+        }
+        var lastNonZeroVol by remember { mutableIntStateOf(currentVol.coerceAtLeast(1)) }
+        var sizePx by remember { mutableStateOf(IntSize.Zero) }
+
+        DisposableEffect(context, audioManager) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    val v = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: return
+                    currentVol = v
+                    if (v > 0) lastNonZeroVol = v
+                }
+            }
+            context.registerReceiver(
+                receiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                Context.RECEIVER_EXPORTED,
+            )
+            onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        }
+
+        val displayFraction = (currentVol.toFloat() / maxVol.toFloat()).coerceIn(0f, 1f)
+        val iconRes = volumeIconForFraction(displayFraction)
+
+        fun setVolFraction(f: Float) {
+            val target = (f.coerceIn(0f, 1f) * maxVol).roundToInt().coerceIn(0, maxVol)
+            if (target != currentVol) {
+                currentVol = target
+                if (target > 0) lastNonZeroVol = target
+                if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            }
+        }
+
+        Box(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .dualShadeControlGesture()
+                    .clip(shape)
+                    .background(spec.sliderTrackBg, shape)
+                    .onSizeChanged { sizePx = it }
+                    .pointerInput(audioManager) {
+                        detectTapGestures(
+                            onTap = { offset ->
+                                val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                                if (offset.x <= 56.dp.toPx()) {
+                                    val next = if (currentVol > 0) 0 else lastNonZeroVol.coerceIn(1, maxVol)
+                                    currentVol = next
+                                    if (hapticsEnabled) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                    }
+                                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                } else {
+                                    setVolFraction((offset.x / w).coerceIn(0f, 1f))
+                                }
+                            },
+                            onLongPress = onSettingsClicked?.let { cb ->
+                                {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    cb()
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(audioManager) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val w = sizePx.width.toFloat().coerceAtLeast(1f)
+                            setVolFraction((change.position.x / w).coerceIn(0f, 1f))
+                        }
+                    },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val fillMod = Modifier.fillMaxHeight()
+                .fillMaxWidth(displayFraction.coerceIn(0.14f, 1f))
+                .clip(shape)
+                .let { base ->
+                    if (spec.volumeSliderFillBrush != null) base.background(spec.volumeSliderFillBrush, shape)
+                    else base.background(spec.volumeSliderFillBg, shape)
+                }
+            Box(modifier = fillMod)
+            Box(
+                modifier = Modifier.padding(start = 16.dp).size(26.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = "Media volume",
+                    tint = spec.volumeIconOnFill,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            spec.sliderBorder?.let { rim ->
+                Box(modifier = Modifier.fillMaxSize().border(rim.width, rim.brush, shape))
+            }
+        }
+    }
+}
+
+/**
+ * Unified frosted glass horizontal slider deck for [ZeroOneQsPreset.ZEROONE_GLASS]:
+ * Brightness pill + circular frosted Auto-brightness (`A`) toggle on top, Volume pill below.
+ */
+@Composable
+fun ZeroOneHorizontalGlassSliderDeck(
+    brightnessViewModel: BrightnessSliderViewModel,
+    volumeViewModel: AudioStreamSliderViewModel?,
+    showBrightness: Boolean,
+    spec: ZeroOneCcStyleSpec,
+    onVolumeSettingsClicked: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val autoMode = brightnessViewModel.autoMode
+    val hasAutoBrightness = remember(context) {
+        context.resources.getBoolean(com.android.internal.R.bool.config_automatic_brightness_available)
+    }
+    val deckShape = RoundedCornerShape(spec.mediaCorner)
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(deckShape)
+                .background(spec.mediaCardBg, deckShape)
+                .let { base ->
+                    spec.mediaCardBorder?.let { rim -> base.border(rim.width, rim.brush, deckShape) }
+                        ?: base
+                }
+                .padding(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (showBrightness) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ZeroOneHorizontalBrightnessSlider(
+                        viewModel = brightnessViewModel,
+                        spec = spec,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    )
+                    if (hasAutoBrightness) {
+                        val autoBg = if (autoMode) spec.tileActiveBg else spec.footerPillBg
+                        val autoFg = if (autoMode) spec.tileActiveIcon else spec.footerIconTint
+                        val autoRim = if (autoMode) spec.tileActiveBorder else spec.footerPillBorder
+                        Box(
+                            modifier =
+                                Modifier.size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(autoBg, CircleShape)
+                                    .let { b ->
+                                        autoRim?.let { r -> b.border(r.width, r.brush, CircleShape) }
+                                            ?: b
+                                    }
+                                    .pointerInput(autoMode) {
+                                        detectTapGestures {
+                                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                            val next =
+                                                if (autoMode) Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                                                else Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                                            Settings.System.putInt(
+                                                context.contentResolver,
+                                                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                                                next,
+                                            )
+                                        }
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "A",
+                                style = TextStyle(
+                                    color = autoFg,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            ZeroOneHorizontalVolumeSlider(
+                viewModel = volumeViewModel,
+                spec = spec,
+                onSettingsClicked = onVolumeSettingsClicked,
+            )
         }
     }
 }

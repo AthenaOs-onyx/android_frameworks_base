@@ -273,6 +273,7 @@ private fun ZeroOneQsPreset.sectionOrder(): List<ControlCenterSection> {
         ZeroOneQsPreset.ZEROONE_PRISM -> listOf(connectivity, controls, devices, grid, wideTiles, ringer)
         ZeroOneQsPreset.M3_EXPRESSIVE -> listOf(connectivity, grid, controls, ringer, wideTiles, devices)
         ZeroOneQsPreset.SOFT_DEPTH -> listOf(connectivity, ringer, controls, devices, wideTiles, grid)
+        ZeroOneQsPreset.ZEROONE_GLASS -> listOf(connectivity, controls, grid, ringer, wideTiles, devices)
         ZeroOneQsPreset.DEFAULT, ZeroOneQsPreset.NOTHING_OS -> ControlCenterSection.entries
     }
 }
@@ -301,7 +302,8 @@ fun ContentScope.ZeroOneControlCenterLayout(
     val showEditButton =
         isEditButtonAllowed && rememberQsSystemBoolSetting(Settings.System.QS_SHOW_EDIT_BUTTON, true)
 
-    val showMediaModule = rememberZeroOneCcModuleEnabled(preset, ZEROONE_QS_CC_SHOW_MEDIA_KEY, true)
+    val showMediaModule =
+        rememberZeroOneCcModuleEnabled(preset, ZEROONE_QS_CC_SHOW_MEDIA_KEY, !spec.useHorizontalGlassDeck)
     val showSlidersModule = rememberZeroOneCcModuleEnabled(preset, ZEROONE_QS_CC_SHOW_SLIDERS_KEY, true)
     val showRingerModule =
         rememberZeroOneCcModuleEnabled(preset, ZEROONE_QS_CC_SHOW_RINGER_KEY, spec.defaultRingerModule)
@@ -397,7 +399,38 @@ fun ContentScope.ZeroOneControlCenterLayout(
             val attachLegacyMediaHost =
                 !MediaControlsInComposeFlag.isEnabled && qsMediaHost != null && qsMediaVisible
 
-            if (showMediaModule || showSlidersModule) {
+            if (spec.useHorizontalGlassDeck) {
+                if (showSlidersModule) {
+                    ZeroOneHorizontalGlassSliderDeck(
+                        brightnessViewModel = containerViewModel.brightnessSliderViewModel,
+                        volumeViewModel = volumeSliderViewModel,
+                        showBrightness = showBrightness,
+                        spec = spec,
+                        onVolumeSettingsClicked = onVolumeSettingsClicked,
+                        modifier = Modifier.dualShadePart(rank = 1.15f, key = "zo_cc_glass_sliders"),
+                    )
+                }
+                if (showMediaModule) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(132.dp)
+                                .dualShadePart(rank = 1.25f, key = "zo_cc_glass_media")
+                    ) {
+                        ZeroOneBentoMediaCard(
+                            spec = spec,
+                            mediaViewModelFactory = mediaViewModelFactory,
+                            mediaUiBehavior = mediaUiBehavior,
+                            listening = listening,
+                            onVolumeSettingsClicked = onVolumeSettingsClicked,
+                            qsMediaHost = qsMediaHost,
+                            qsMediaVisible = qsMediaVisible,
+                            qsExpansion = qsExpansion,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            } else if (showMediaModule || showSlidersModule) {
                 Row(
                     modifier = Modifier.fillMaxWidth().height(spec.bentoHeight),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

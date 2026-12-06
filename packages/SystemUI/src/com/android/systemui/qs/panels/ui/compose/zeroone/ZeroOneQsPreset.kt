@@ -24,7 +24,7 @@ import com.android.compose.settings.rememberSecureIntSetting
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.QSTileBorder
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.TileColors
 
-/** Settings.Secure key selecting the ZeroOne Control Center preset (0..9). */
+/** Settings.Secure key selecting the ZeroOne Control Center preset (0..10). */
 const val ZEROONE_QS_CC_STYLE_KEY = "zeroone_qs_cc_style"
 
 /**
@@ -72,7 +72,10 @@ enum class ZeroOneQsPreset(val id: Int) {
     SOFT_DEPTH(8),
 
     /** Nothing OS: High-contrast matte obsidian circles, 2x2 device widget, 3-way ringer pill & Nothing Red accent. */
-    NOTHING_OS(9);
+    NOTHING_OS(9),
+
+    /** ZeroOne Glass: Frosted charcoal glass with specular rims, lavender hero pills, horizontal glass slider deck & squircle grid. */
+    ZEROONE_GLASS(10);
 
     companion object {
         fun fromId(id: Int): ZeroOneQsPreset = entries.firstOrNull { it.id == id } ?: DEFAULT
@@ -219,6 +222,7 @@ data class ZeroOneCcStyleSpec(
     val defaultRingerModule: Boolean = false,
     val twoLineTileLabels: Boolean = false,
     val isNothingLayout: Boolean = false,
+    val useHorizontalGlassDeck: Boolean = false,
 )
 
 /**
@@ -1148,6 +1152,131 @@ fun rememberZeroOneCcStyleSpec(preset: ZeroOneQsPreset): ZeroOneCcStyleSpec {
             )
         }
 
+        ZeroOneQsPreset.ZEROONE_GLASS -> {
+            // ZeroOne Glass: Frosted dark-charcoal / porcelain glass surfaces with crisp specular
+            // rims, luminous lavender-Monet active hero pills & squircles, and a unified horizontal
+            // frosted glass slider deck (Brightness + Auto + Volume).
+            val glassCard = if (isDark) Color(0x661C222B) else Color(0xCCF4F7FC)
+            val glassDeckTrack = if (isDark) Color(0x70565978) else Color(0x528A8CB5)
+            val glassRim = ZeroOneBorderSpec(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    if (isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0.08f),
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.92f),
+                            Color.Black.copy(alpha = 0.08f),
+                        )
+                    }
+                ),
+            )
+            val activeLavenderStart =
+                if (isDark) lerp(scheme.primaryContainer, Color(0xFFCBC9FF), 0.42f)
+                else lerp(scheme.primaryContainer, Color(0xFFC4C2FF), 0.35f)
+            val activeLavenderEnd =
+                if (isDark) lerp(scheme.primaryContainer, Color(0xFFAAB0FF), 0.48f)
+                else lerp(scheme.primaryContainer, Color(0xFFA8AEFF), 0.40f)
+            val activeHeroBrush = Brush.horizontalGradient(listOf(activeLavenderStart, activeLavenderEnd))
+            val activeTilePlate =
+                if (isDark) lerp(Color(0xFFF0EEFF), scheme.primaryContainer, 0.32f)
+                else lerp(scheme.primaryContainer, Color(0xFFD8D6FF), 0.30f)
+            val activeTileBrush = Brush.verticalGradient(
+                listOf(
+                    lerp(activeTilePlate, Color.White, 0.36f),
+                    activeTilePlate,
+                )
+            )
+            val activeSliderBrush = Brush.horizontalGradient(
+                listOf(
+                    lerp(activeTilePlate, Color.White, 0.42f),
+                    activeLavenderStart,
+                )
+            )
+            val activeRim = ZeroOneBorderSpec(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.72f),
+                        Color.White.copy(alpha = 0.16f),
+                    )
+                ),
+            )
+            val onLavenderInk = Color(0xFF141728)
+            val inactiveInk = if (isDark) Color(0xFFF3F6FC) else Color(0xFF1A1F2B)
+
+            ZeroOneCcStyleSpec(
+                preset = preset,
+                heroPillCorner = 28.dp,
+                heroActiveCorner = 28.dp,
+                mediaCorner = 24.dp,
+                sliderCorner = 26.dp,
+                sliderWidth = 60.dp,
+                tileShape = RoundedCornerShape(22.dp),
+                tileActiveCorner = 22.dp,
+                tileInactiveCorner = 22.dp,
+                tileSize = 64.dp,
+                bentoHeight = 152.dp,
+                gridColumns = 4,
+                gridRowsWithLabels = 3,
+                gridRowsIconOnly = 4,
+                heroUsesIconDisc = false,
+                heroActiveBg = activeLavenderStart,
+                heroActiveBrush = activeHeroBrush,
+                heroInactiveBg = glassCard,
+                heroInactiveBrush = null,
+                heroActiveBorder = activeRim,
+                heroInactiveBorder = glassRim,
+                heroIconDiscActiveBg = Color.White.copy(alpha = 0.24f),
+                heroIconDiscInactiveBg = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f),
+                heroIconActiveTint = onLavenderInk,
+                heroIconInactiveTint = inactiveInk,
+                heroTitleActive = onLavenderInk,
+                heroTitleInactive = inactiveInk,
+                heroSubtitleActive = onLavenderInk.copy(alpha = 0.74f),
+                heroSubtitleInactive = inactiveInk.copy(alpha = 0.64f),
+                mediaCardBg = glassCard,
+                mediaCardBrush = null,
+                mediaCardBorder = glassRim,
+                mediaContentPrimary = inactiveInk,
+                mediaContentSecondary = inactiveInk.copy(alpha = 0.68f),
+                mediaAccentTint = activeLavenderStart,
+                sliderTrackBg = glassDeckTrack,
+                sliderTrackBrush = null,
+                sliderFillBg = activeTilePlate,
+                sliderFillBrush = activeSliderBrush,
+                volumeSliderFillBg = activeTilePlate,
+                volumeSliderFillBrush = activeSliderBrush,
+                sliderBorder = glassRim,
+                brightnessIconOnFill = onLavenderInk,
+                brightnessIconOnTrack = inactiveInk,
+                volumeIconOnFill = onLavenderInk,
+                volumeIconOnTrack = inactiveInk,
+                sliderIconBadgeBg = null,
+                tileActiveBg = activeTilePlate,
+                tileActiveBrush = activeTileBrush,
+                tileInactiveBg = glassCard,
+                tileInactiveBrush = null,
+                tileUnavailableBg = glassCard.copy(alpha = 0.45f),
+                tileActiveIcon = onLavenderInk,
+                tileInactiveIcon = inactiveInk,
+                tileUnavailableIcon = inactiveInk.copy(alpha = 0.38f),
+                tileActiveBorder = activeRim,
+                tileInactiveBorder = glassRim,
+                tileLabelColor = inactiveInk.copy(alpha = 0.90f),
+                footerPillBg = glassCard,
+                footerPillBorder = glassRim,
+                footerDotActive = activeLavenderStart,
+                footerDotInactive = inactiveInk.copy(alpha = 0.30f),
+                footerIconTint = inactiveInk,
+                twoLineTileLabels = false,
+                useHorizontalGlassDeck = true,
+            )
+        }
+
         ZeroOneQsPreset.DEFAULT -> {
             // Unused by Control Center layout (DEFAULT keeps stock AOSP/ZeroOne path),
             // provided for completeness.
@@ -1289,4 +1418,5 @@ fun zeroOneHorizontalSliderCorner(preset: ZeroOneQsPreset): Dp? =
         ZeroOneQsPreset.M3_EXPRESSIVE -> 20.dp
         ZeroOneQsPreset.SOFT_DEPTH -> 26.dp
         ZeroOneQsPreset.NOTHING_OS -> 28.dp
+        ZeroOneQsPreset.ZEROONE_GLASS -> 26.dp
     }

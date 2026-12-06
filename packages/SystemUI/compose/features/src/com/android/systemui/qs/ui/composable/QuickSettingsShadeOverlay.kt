@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -679,6 +680,29 @@ private fun ContentScope.QuickSettingsLayout(
                             dataUsageViewModel = dataUsageViewModel,
                         )
                     }
+                } else if (zeroOnePreset == ZeroOneQsPreset.ZEROONE_GLASS) {
+                    val glassSpec = rememberZeroOneCcStyleSpec(zeroOnePreset)
+                    val pillShape = RoundedCornerShape(20.dp)
+                    Box(
+                        modifier =
+                            Modifier.align(Alignment.Start)
+                                .dualShadePart(rank = 8f, key = "buildNumber")
+                                .clip(pillShape)
+                                .background(glassSpec.footerPillBg, pillShape)
+                                .let { b ->
+                                    glassSpec.footerPillBorder?.let { r ->
+                                        b.border(r.width, r.brush, pillShape)
+                                    } ?: b
+                                }
+                                .padding(start = 6.dp, end = 14.dp)
+                    ) {
+                        BuildNumber(
+                            viewModel = buildNumberViewModel,
+                            modifier = Modifier,
+                            textColor = glassSpec.footerIconTint.copy(alpha = 0.88f),
+                            dataUsageViewModel = dataUsageViewModel,
+                        )
+                    }
                 } else {
                     BuildNumber(
                         viewModel = buildNumberViewModel,
@@ -807,6 +831,7 @@ private fun ZeroOneOemShadeHeader(
     val showEditInHeader = preset != ZeroOneQsPreset.HYPER_OS
     val chipBg = spec.footerPillBg
     val chipFg = spec.footerIconTint
+    val chipBorder = spec.footerPillBorder
     val editDesc = stringResource(R.string.qs_edit_edit_tab)
 
     Row(
@@ -814,19 +839,25 @@ private fun ZeroOneOemShadeHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(
-            text = dateText,
-            style =
-                TextStyle(
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.1.sp,
-                ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+        if (preset == ZeroOneQsPreset.ZEROONE_GLASS) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                QuickSettingsCarrierGroup(viewModel = headerViewModel)
+            }
+        } else {
+            BasicText(
+                text = dateText,
+                style =
+                    TextStyle(
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.1.sp,
+                    ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -835,9 +866,13 @@ private fun ZeroOneOemShadeHeader(
             if (showEditInHeader) {
                 Box(
                     modifier =
-                        Modifier.size(36.dp)
+                        Modifier.size(38.dp)
                             .clip(CircleShape)
                             .background(chipBg)
+                            .let { b ->
+                                chipBorder?.let { r -> b.border(r.width, r.brush, CircleShape) }
+                                    ?: b
+                            }
                             .clickable(onClick = onEditClick)
                             .semantics {
                                 contentDescription = editDesc
@@ -858,6 +893,7 @@ private fun ZeroOneOemShadeHeader(
                 model = toolbarViewModel.settingsButtonViewModel,
                 containerColor = chipBg,
                 iconTint = chipFg,
+                border = chipBorder,
             )
 
             if (showEditInHeader) {
@@ -865,6 +901,7 @@ private fun ZeroOneOemShadeHeader(
                     model = toolbarViewModel.powerButtonViewModel,
                     containerColor = chipBg,
                     iconTint = chipFg,
+                    border = chipBorder,
                 )
             }
         }
@@ -876,13 +913,19 @@ private fun ZeroOneOemHeaderActionButton(
     model: FooterActionsButtonViewModel?,
     containerColor: Color,
     iconTint: Color,
+    border: com.android.systemui.qs.panels.ui.compose.zeroone.ZeroOneBorderSpec? = null,
 ) {
     if (model == null) return
     Expandable(
         color = containerColor,
         shape = CircleShape,
         onClick = model.onClick,
-        modifier = Modifier.size(36.dp).semantics { role = Role.Button },
+        modifier =
+            Modifier.size(38.dp)
+                .let { b ->
+                    border?.let { r -> b.border(r.width, r.brush, CircleShape) } ?: b
+                }
+                .semantics { role = Role.Button },
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             SysUiIcon(
