@@ -436,9 +436,17 @@ class PeekAlreadyBubbledSuppressor(
         }
 }
 
-class PeekDndSuppressor :
-    VisualInterruptionFilter(types = setOf(PEEK), reason = "suppressed by DND") {
-    override fun shouldSuppress(entry: NotificationEntry) = entry.shouldSuppressPeek()
+class PeekDndSuppressor(
+    private val globalSettings: GlobalSettings? = null,
+) : VisualInterruptionFilter(types = setOf(PEEK), reason = "suppressed by DND") {
+    override fun shouldSuppress(entry: NotificationEntry): Boolean {
+        if (entry.shouldSuppressPeek()) return true
+        val zenMode =
+            globalSettings?.getInt(Settings.Global.ZEN_MODE, Settings.Global.ZEN_MODE_OFF)
+                ?: Settings.Global.ZEN_MODE_OFF
+        if (zenMode == Settings.Global.ZEN_MODE_OFF) return false
+        return !entry.ranking.matchesInterruptionFilter()
+    }
 }
 
 class PeekNotImportantSuppressor :

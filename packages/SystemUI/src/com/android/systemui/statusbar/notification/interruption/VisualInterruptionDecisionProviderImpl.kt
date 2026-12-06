@@ -172,7 +172,7 @@ constructor(
         addFilter(PeekHeadsUpBlacklistSuppressor(systemSettings, mainHandler))
         addFilter(PeekLessBoringHeadsUpSuppressor(context, systemSettings, mainHandler))
         addFilter(PeekAlreadyBubbledSuppressor(statusBarStateController, bubbles))
-        addFilter(PeekDndSuppressor())
+        addFilter(PeekDndSuppressor(globalSettings))
         addFilter(PeekNotImportantSuppressor())
         addCondition(PeekDeviceNotInUseSuppressor(powerManager, statusBarStateController))
         addFilter(PeekOldWhenSuppressor(systemClock))

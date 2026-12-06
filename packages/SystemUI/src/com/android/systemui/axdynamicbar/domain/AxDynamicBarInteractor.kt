@@ -1,8 +1,11 @@
 package com.android.systemui.axdynamicbar.domain
 
 import android.app.Notification
+import android.database.ContentObserver
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings.Global
 import com.android.systemui.axdynamicbar.data.IslandEventRepository
 import com.android.systemui.axdynamicbar.model.IslandEvent
@@ -98,6 +101,13 @@ constructor(
     private var isInitialized = false
 
     @Volatile private var panelBlocking = false
+    @Volatile private var headsUpEnabled = true
+    private val headsUpObserver =
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                updateHeadsUpEnabled()
+            }
+        }
     private val _isPanelExpanded = MutableStateFlow(false)
     
     val isPanelExpanded: StateFlow<Boolean> = _isPanelExpanded.asStateFlow()
@@ -163,6 +173,7 @@ constructor(
         applicationScope.launch {
             repository.notification.notificationFlow.collect { notification ->
                 if (!settings.isNotificationEventsActive()) return@collect
+                if (shouldSuppressNotification(notification)) return@collect
                 repository.notification.coalesceNotification(notification)
                 showNotificationAlert(notification)
             }
@@ -295,6 +306,13 @@ constructor(
                 }
             }
         }
+
+        updateHeadsUpEnabled()
+        globalSettings.registerContentObserverAsync(
+            globalSettings.getUriFor(Global.HEADS_UP_NOTIFICATIONS_ENABLED),
+            true,
+            headsUpObserver,
+        )
 
         zenModeController.addCallback(
             object : ZenModeController.Callback {
@@ -627,6 +645,30 @@ constructor(
         }
     }
 
+    private fun updateHeadsUpEnabled() {
+        val enabled =
+            globalSettings.getInt(Global.HEADS_UP_NOTIFICATIONS_ENABLED, Global.HEADS_UP_ON) !=
+                Global.HEADS_UP_OFF
+        headsUpEnabled = enabled
+        if (!enabled) {
+            dismissNotificationAlertIfNonCall()
+        }
+    }
+
+    private fun shouldSuppressNotification(notification: IslandEvent.Notification): Boolean {
+        if (notification.isActiveCall()) return false
+        val category = notification.sbn.notification?.category
+        if (category == Notification.CATEGORY_CALL) return false
+        val headsUpAllowed =
+            headsUpEnabled &&
+                globalSettings.getInt(
+                    Global.HEADS_UP_NOTIFICATIONS_ENABLED,
+                    Global.HEADS_UP_ON,
+                ) != Global.HEADS_UP_OFF
+        if (!headsUpAllowed && category != Notification.CATEGORY_ALARM) return true
+        return shouldSuppressForDndOrRinger(notification)
+    }
+
     private fun shouldSuppressForDndOrRinger(notification: IslandEvent.Notification): Boolean {
         if (notification.isActiveCall()) return false
         val category = notification.sbn.notification?.category
@@ -646,7 +688,7 @@ constructor(
         notification: IslandEvent.Notification,
     ) {
         if (panelBlocking || statusBlocking || _isOnKeyguard.value) return
-        if (shouldSuppressForDndOrRinger(notification)) return
+        if (shouldSuppressNotification(notification)) return
         val current = _uiState.value
         val existingAlert = current.notificationAlert
         if (existingAlert != null &&
