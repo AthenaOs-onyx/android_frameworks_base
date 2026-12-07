@@ -57,12 +57,13 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
@@ -357,13 +358,19 @@ constructor(
                 if (res == 0) {
                     return null
                 }
-                if (isAnimatedVectorDrawable(res, LocalContext.current.resources)) {
+                val context = LocalContext.current
+                val config = LocalConfiguration.current
+                if (isAnimatedVectorDrawable(res, context.resources)) {
                     rememberAnimatedVectorPainter(
                         AnimatedImageVector.animatedVectorResource(res),
                         !atEnd,
                     )
                 } else {
-                    painterResource(res)
+                    val drawable =
+                        remember(res, config) {
+                            runCatching { ContextCompat.getDrawable(context, res) }.getOrNull()
+                        }
+                    rememberDrawablePainter(drawable)
                 }
             }
         }

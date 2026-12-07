@@ -31,8 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.systemui.privacy.PrivacyType
 import com.android.systemui.privacy.ui.compose.PrivacyChips.Colors
 import com.android.systemui.privacy.ui.compose.PrivacyChips.Dimensions.betweenIconSpacing
@@ -44,13 +47,20 @@ import com.android.systemui.privacy.ui.compose.PrivacyChips.Dimensions.singleEle
 /** Shows the privacy chip containing the location icon */
 @Composable
 fun LocationPrivacyChip(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val iconRes = PrivacyType.TYPE_LOCATION.iconId
+    val drawable =
+        remember(iconRes, config) {
+            runCatching { ContextCompat.getDrawable(context, iconRes) }.getOrNull()
+        }
     Box(
         modifier =
             modifier.size(chipHeight).background(Colors.locationBackground, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(PrivacyType.TYPE_LOCATION.iconId),
+            painter = rememberDrawablePainter(drawable),
             contentDescription = null,
             tint = Colors.locationIcon,
             modifier = Modifier.size(iconSize),
@@ -89,10 +99,17 @@ fun NonLocationPrivacyChip(privacyItems: Set<PrivacyType>, modifier: Modifier = 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = spacedBy(betweenIconSpacing),
     ) {
+        val context = LocalContext.current
+        val config = LocalConfiguration.current
         filteredSortedPrivacyItems.forEach { privacyType ->
             key(privacyType.nameId) {
+                val drawable =
+                    remember(privacyType.iconId, config) {
+                        runCatching { ContextCompat.getDrawable(context, privacyType.iconId) }
+                            .getOrNull()
+                    }
                 Icon(
-                    painter = painterResource(privacyType.iconId),
+                    painter = rememberDrawablePainter(drawable),
                     contentDescription = null,
                     tint = Colors.otherTypesIcon,
                     modifier = Modifier.size(iconSize),

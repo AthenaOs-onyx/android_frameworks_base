@@ -86,11 +86,13 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -720,8 +722,14 @@ private fun drawAutoBrightnessButton(
                 contentColor = iconTint,
             ),
     ) {
+        val iconContext = LocalContext.current
+        val iconConfig = LocalConfiguration.current
+        val iconDrawable =
+            remember(painterRes, iconConfig) {
+                runCatching { ContextCompat.getDrawable(iconContext, painterRes) }.getOrNull()
+            }
         Icon(
-            painter = painterResource(painterRes),
+            painter = rememberDrawablePainter(iconDrawable),
             contentDescription = stringResource(R.string.accessibility_adaptive_brightness),
             tint = iconTint,
         )
