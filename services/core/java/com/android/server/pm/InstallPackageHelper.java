@@ -1683,6 +1683,16 @@ final class InstallPackageHelper {
             Trace.traceEnd(TRACE_TAG_PACKAGE_MANAGER);
         }
 
+        final InstallSource installSource = request.getInstallSource();
+        if (installSource != null && PackageInstallerService.shouldBlockPlayStorePixelCamera(
+                parsedPackage.getPackageName(),
+                installSource.mInstallerPackageName,
+                installSource.mInitiatingPackageName)) {
+            Slog.i(TAG, "Blocking Play Store install of Pixel Camera on non-Google device");
+            throw new PrepareFailure(PackageManager.INSTALL_FAILED_ABORTED,
+                    "Pixel Camera from Play Store is blocked on non-Google devices");
+        }
+
         // Block the install of apps using a lower target SDK version than required.
         // This helps improve security and privacy as malware can target older SDK versions
         // to avoid enforcement of new API behavior.

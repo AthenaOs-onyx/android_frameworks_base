@@ -102,6 +102,7 @@ import android.os.RemoteCallback;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.os.SELinux;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.storage.StorageManager;
@@ -763,6 +764,29 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
         }
     }
 
+    /**
+     * Blocks Google Play Store from auto-installing or updating Tensor-only Pixel Camera
+     * ({@code com.google.android.GoogleCamera}) on non-Google devices when Play Store is
+     * spoofed as a Pixel for certification. Manual sideloading (e.g. Snapdragon GCam mods)
+     * from non-Play-Store installers remains allowed.
+     */
+    static boolean shouldBlockPlayStorePixelCamera(
+            @Nullable String packageName,
+            @Nullable String installerPackageName,
+            @Nullable String initiatingPackageName) {
+        if (!"com.google.android.GoogleCamera".equals(packageName)) {
+            return false;
+        }
+        if ("Google".equalsIgnoreCase(Build.MANUFACTURER)) {
+            return false;
+        }
+        if (SystemProperties.getBoolean("persist.sys.zeroone.allow_play_gcam", false)) {
+            return false;
+        }
+        return "com.android.vending".equals(installerPackageName)
+                || "com.android.vending".equals(initiatingPackageName);
+    }
+
     int createSessionInternal(SessionParams params, String installerPackageName,
             String installerAttributionTag, int callingUid, int userId)
             throws IOException {
@@ -821,6 +845,13 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
         String requestedInstallerPackageName =
                 params.installerPackageName != null ? params.installerPackageName
                         : installerPackageName;
+
+        if (shouldBlockPlayStorePixelCamera(
+                params.appPackageName, requestedInstallerPackageName, installerPackageName)) {
+            Slog.i(TAG, "Blocking Play Store install of Pixel Camera on non-Google device");
+            throw new SecurityException(
+                    "Pixel Camera from Play Store is blocked on non-Google devices");
+        }
 
         if (PackageManagerServiceUtils.isRootOrShell(callingUid)
                 || PackageInstallerSession.isSystemDataLoaderInstallation(params)
