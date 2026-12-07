@@ -246,7 +246,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
         if (style != STYLE_FROSTED_GLASS && style != STYLE_MONET_OUTLINE) {
             return;
         }
-        if (bounds == null || bounds.width() <= 0 || bounds.height() <= 0 || mDrawableAlpha <= 0) {
+        if ((mBackground == null && !shouldDrawBlur())
+                || bounds == null || bounds.width() <= 0 || bounds.height() <= 0
+                || mDrawableAlpha <= 0) {
             return;
         }
         final float density = getResources().getDisplayMetrics().density;
@@ -321,8 +323,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 } else {
                     draw(canvas, mBackground);
                 }
-                if (sNotifShadeStyle == STYLE_FROSTED_GLASS
-                        || sNotifShadeStyle == STYLE_MONET_OUTLINE) {
+                if ((mBackground != null || shouldDrawBlur())
+                        && (sNotifShadeStyle == STYLE_FROSTED_GLASS
+                                || sNotifShadeStyle == STYLE_MONET_OUTLINE)) {
                     computeLegacyDrawBounds(mStyleDrawBounds);
                     drawStyleBorder(canvas, mStyleDrawBounds);
                 }
@@ -346,7 +349,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 mBackground.setBounds(backgroundBounds);
                 mBackground.draw(canvas);
             }
-            if (backgroundBounds != null) {
+            if (backgroundBounds != null && (mBackground != null || shouldDrawBlur())) {
                 drawStyleBorder(canvas, backgroundBounds);
             }
 
