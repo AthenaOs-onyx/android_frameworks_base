@@ -766,8 +766,8 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
 
     /**
      * Blocks Google Play Store from auto-installing or updating Tensor-only Pixel Camera
-     * ({@code com.google.android.GoogleCamera}) on non-Google devices when Play Store is
-     * spoofed as a Pixel for certification. Manual sideloading (e.g. Snapdragon GCam mods)
+     * ({@code com.google.android.GoogleCamera}) when the device tree opts in via
+     * {@code ro.zeroone.block_play_gcam=true}. Manual sideloading (e.g. Snapdragon GCam mods)
      * from non-Play-Store installers remains allowed.
      */
     static boolean shouldBlockPlayStorePixelCamera(
@@ -777,10 +777,7 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
         if (!"com.google.android.GoogleCamera".equals(packageName)) {
             return false;
         }
-        if ("Google".equalsIgnoreCase(Build.MANUFACTURER)) {
-            return false;
-        }
-        if (SystemProperties.getBoolean("persist.sys.zeroone.allow_play_gcam", false)) {
+        if (!SystemProperties.getBoolean("ro.zeroone.block_play_gcam", false)) {
             return false;
         }
         return "com.android.vending".equals(installerPackageName)
