@@ -340,9 +340,9 @@ public class ThemeEngineManagerService extends SystemService {
 
             String resCategory = null;
             if ("android.theme.customization.signal_icon".equals(overlayCategory)) {
-                resCategory = "signal";
+                resCategory = CATEGORY_STATUSBAR_SIGNAL;
             } else if ("android.theme.customization.wifi_icon".equals(overlayCategory)) {
-                resCategory = "wifi";
+                resCategory = CATEGORY_STATUSBAR_WIFI;
             }
 
             String[] knownNames = {
@@ -358,7 +358,17 @@ public class ThemeEngineManagerService extends SystemService {
             for (String name : knownNames) {
                 if (themeResources.getIdentifier(name, "drawable", packageName) != 0) {
                     allTargets.add(name);
-                    if (resCategory != null) mResourceCategoryCache.put(name, resCategory);
+                    String inferredCategory = resCategory;
+                    if (inferredCategory == null) {
+                        if (name.startsWith("ic_wifi_signal_")) {
+                            inferredCategory = CATEGORY_STATUSBAR_WIFI;
+                        } else if (name.startsWith("ic_signal_cellular_")) {
+                            inferredCategory = CATEGORY_STATUSBAR_SIGNAL;
+                        }
+                    }
+                    if (inferredCategory != null) {
+                        mResourceCategoryCache.put(name, inferredCategory);
+                    }
                 }
             }
         }
@@ -828,10 +838,15 @@ public class ThemeEngineManagerService extends SystemService {
             synchronized (ThemeEngineManagerService.this) {
                 String category = mResourceCategoryCache.get(resourceName);
 
-                if (category != null && mCategoryThemes.containsKey(category)) {
+                if (category != null) {
                     String pkgName = mCategoryThemes.get(category);
-                    Set<String> targets = mTargetArrayCache.get(pkgName);
-                    return targets != null && targets.contains(resourceName);
+                    if (pkgName == null) {
+                        pkgName = mCategoryThemes.get("statusbar_" + category);
+                    }
+                    if (pkgName != null) {
+                        Set<String> targets = mTargetArrayCache.get(pkgName);
+                        return targets != null && targets.contains(resourceName);
+                    }
                 }
 
                 if (mActiveSystemThemeIcons == null) return false;

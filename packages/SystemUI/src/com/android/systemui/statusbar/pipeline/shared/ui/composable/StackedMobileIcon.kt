@@ -42,10 +42,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -104,14 +105,19 @@ fun StackedMobileIcon(viewModel: StackedMobileIconViewModel, modifier: Modifier 
             )
         }
 
+        val config = LocalConfiguration.current
         viewModel.networkTypeIcon?.let {
             // Provide the RAT context needed for the resource overlays
             val ratContext = viewModel.mobileContext ?: LocalContext.current
             CompositionLocalProvider(LocalContext provides ratContext) {
                 val height = with(LocalDensity.current) { IconHeightSp.toDp() }
                 val paddingEnd = with(LocalDensity.current) { RatIndicatorPaddingSp.toDp() }
+                val ratDrawable =
+                    remember(it.resId, ratContext, config) {
+                        runCatching { ContextCompat.getDrawable(ratContext, it.resId) }.getOrNull()
+                    }
                 Image(
-                    painter = painterResource(it.resId),
+                    painter = rememberDrawablePainter(ratDrawable),
                     contentDescription = it.contentDescription?.load(),
                     modifier = Modifier.height(height).padding(end = paddingEnd),
                     colorFilter = ColorFilter.tint(contentColor, BlendMode.SrcIn),
@@ -127,10 +133,17 @@ fun StackedMobileIcon(viewModel: StackedMobileIconViewModel, modifier: Modifier 
         )
 
         if (viewModel.roaming) {
+            val context = LocalContext.current
             val height = with(LocalDensity.current) { RoamingIconHeightSp.toDp() }
             val paddingTop = with(LocalDensity.current) { RoamingIconPaddingTopSp.toDp() }
+            val roamingDrawable =
+                remember(config) {
+                    runCatching {
+                        ContextCompat.getDrawable(context, R.drawable.stat_sys_roaming_updated)
+                    }.getOrNull()
+                }
             Image(
-                painter = painterResource(R.drawable.stat_sys_roaming_updated),
+                painter = rememberDrawablePainter(roamingDrawable),
                 contentDescription = stringResource(R.string.data_connection_roaming),
                 modifier = Modifier.height(height).offset(y = paddingTop),
                 colorFilter = ColorFilter.tint(contentColor, BlendMode.SrcIn),

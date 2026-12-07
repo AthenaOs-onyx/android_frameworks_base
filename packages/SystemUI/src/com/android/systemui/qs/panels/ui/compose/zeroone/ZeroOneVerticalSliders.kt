@@ -62,7 +62,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -765,7 +764,7 @@ private fun ZeroOneVerticalCapsuleSlider(
                 val sunRotation =
                     if (!isVolume && spec.preset == ZeroOneQsPreset.HYPER_OS) fraction * 180f else 0f
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = safePainterResource(iconRes),
                     contentDescription = null,
                     tint = iconTint,
                     modifier =
@@ -949,7 +948,7 @@ fun ZeroOneHorizontalBrightnessSlider(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(iconRes),
+                painter = safePainterResource(iconRes),
                 contentDescription = "Brightness",
                 tint = spec.brightnessIconOnFill,
                 modifier = Modifier.size(21.dp),
@@ -1092,7 +1091,7 @@ fun ZeroOneHorizontalVolumeSlider(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = safePainterResource(iconRes),
                     contentDescription = sliderState.a11yContentDescription.ifEmpty { "Media volume" },
                     tint = spec.volumeIconOnFill,
                     modifier = Modifier.size(21.dp),
@@ -1196,7 +1195,7 @@ fun ZeroOneHorizontalVolumeSlider(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = safePainterResource(iconRes),
                     contentDescription = "Media volume",
                     tint = spec.volumeIconOnFill,
                     modifier = Modifier.size(21.dp),

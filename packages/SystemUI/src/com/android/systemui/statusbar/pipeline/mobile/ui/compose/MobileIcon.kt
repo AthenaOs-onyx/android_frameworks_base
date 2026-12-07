@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,18 +42,22 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.connectivity.ThemeIconController
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconState
 import com.android.systemui.statusbar.pipeline.shared.ui.composable.ActivityIndicators
@@ -107,11 +112,18 @@ private fun MobileIcon(state: MobileIconState, iconModel: SignalIconModel.Cellul
         }
     }
 
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+
     networkTypeIcon?.let { networkIcon ->
         val height = with(LocalDensity.current) { MobileIconDimensions.IconHeightSp.toDp() }
+        val ratDrawable =
+            remember(networkIcon.resId, config) {
+                runCatching { ContextCompat.getDrawable(context, networkIcon.resId) }.getOrNull()
+            }
         Box(modifier = Modifier.height(height), contentAlignment = Alignment.Center) {
             Image(
-                painter = painterResource(networkIcon.resId),
+                painter = rememberDrawablePainter(ratDrawable),
                 contentDescription = networkIcon.contentDescription?.load(),
                 modifier = Modifier.height(height),
                 colorFilter = ColorFilter.tint(contentColor, BlendMode.SrcIn),
@@ -130,8 +142,14 @@ private fun MobileIcon(state: MobileIconState, iconModel: SignalIconModel.Cellul
         val height = with(LocalDensity.current) { MobileIconDimensions.RoamingIconHeightSp.toDp() }
         val paddingTop =
             with(LocalDensity.current) { MobileIconDimensions.RoamingIconPaddingTopSp.toDp() }
+        val roamingDrawable =
+            remember(config) {
+                runCatching {
+                    ContextCompat.getDrawable(context, R.drawable.stat_sys_roaming_updated)
+                }.getOrNull()
+            }
         Image(
-            painter = painterResource(R.drawable.stat_sys_roaming_updated),
+            painter = rememberDrawablePainter(roamingDrawable),
             contentDescription = stringResource(R.string.data_connection_roaming),
             modifier = Modifier.height(height).offset(y = paddingTop),
             colorFilter = ColorFilter.tint(contentColor, BlendMode.SrcIn),
@@ -147,7 +165,27 @@ private fun MobileSignalIcon(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val height = with(LocalDensity.current) { MobileIconDimensions.IconHeightSp.toDp() }
+    val themeVer = ThemeIconController.themeVersion.collectAsStateWithLifecycle()
+    val themedDrawable =
+        remember(viewModel.level, viewModel.numberOfLevels, themeVer.value) {
+            ThemeIconController.getThemedSignalIcon(
+                context,
+                viewModel.level,
+                viewModel.numberOfLevels,
+            )
+        }
+    if (themedDrawable != null) {
+        Image(
+            painter = rememberDrawablePainter(themedDrawable),
+            contentDescription = null,
+            modifier = modifier.height(height),
+            colorFilter = ColorFilter.tint(color, BlendMode.SrcIn),
+            contentScale = ContentScale.FillHeight,
+        )
+        return
+    }
 
     val numberOfBars = viewModel.numberOfLevels - 1
     val dimensions =

@@ -90,13 +90,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -1332,7 +1335,7 @@ private fun ZeroOneLiveMediaCardPage(
                         ) {
                             Icon(
                                 painter =
-                                    painterResource(
+                                    safePainterResource(
                                         if (isPlaying) R.drawable.ic_qs_media_pause
                                         else R.drawable.ic_qs_media_play
                                     ),
@@ -1519,7 +1522,7 @@ private fun ZeroOneLegacyOrIdleMediaCard(
                         )
                     } else {
                         Icon(
-                            painter = painterResource(R.drawable.ic_music_note),
+                            painter = safePainterResource(R.drawable.ic_music_note),
                             contentDescription = null,
                             tint = primaryInk,
                             modifier = Modifier.size(15.dp),
@@ -1539,7 +1542,7 @@ private fun ZeroOneLegacyOrIdleMediaCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_media_home_devices),
+                        painter = safePainterResource(R.drawable.ic_media_home_devices),
                         contentDescription = "Audio output",
                         tint = primaryInk,
                         modifier = Modifier.size(15.dp),
@@ -1618,7 +1621,7 @@ private fun ZeroOneLegacyOrIdleMediaCard(
                     ) {
                         Icon(
                             painter =
-                                painterResource(
+                                safePainterResource(
                                     if (isPlaying) R.drawable.ic_qs_media_pause
                                     else R.drawable.ic_qs_media_play
                                 ),
@@ -1675,7 +1678,7 @@ private fun ZeroOneIdleMediaCardContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_music_note),
+                    painter = safePainterResource(R.drawable.ic_music_note),
                     contentDescription = null,
                     tint = spec.mediaContentSecondary,
                     modifier = Modifier.size(18.dp),
@@ -1693,7 +1696,7 @@ private fun ZeroOneIdleMediaCardContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_media_home_devices),
+                    painter = safePainterResource(R.drawable.ic_media_home_devices),
                     contentDescription = "Audio output",
                     tint = spec.mediaContentPrimary.copy(alpha = 0.85f),
                     modifier = Modifier.size(15.dp),
@@ -1746,7 +1749,7 @@ private fun ZeroOneIdleMediaCardContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_qs_media_play),
+                    painter = safePainterResource(R.drawable.ic_qs_media_play),
                     contentDescription = "Play",
                     tint = spec.mediaContentPrimary,
                     modifier = Modifier.size(20.dp),
@@ -1772,7 +1775,7 @@ private fun MediaTransportIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            painter = safePainterResource(iconRes),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp),
@@ -2282,7 +2285,7 @@ private fun ZeroOneHyperOsSmartHubStrip(
         ) {
             Icon(
                 painter =
-                    painterResource(
+                    safePainterResource(
                         if (btAudioConnected) R.drawable.ic_bluetooth_connected
                         else R.drawable.ic_media_home_devices
                     ),
@@ -2323,7 +2326,7 @@ private fun ZeroOneHyperOsSmartHubStrip(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.controls_icon),
+                    painter = safePainterResource(R.drawable.controls_icon),
                     contentDescription = "Device controls",
                     tint = Color.White,
                     modifier = Modifier.size(22.dp),
@@ -2362,7 +2365,7 @@ private fun ZeroOneHyperOsSmartHubStrip(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_cast_connected),
+                    painter = safePainterResource(R.drawable.ic_cast_connected),
                     contentDescription = "Cast",
                     tint = Color.White,
                     modifier = Modifier.size(22.dp),
@@ -2554,7 +2557,7 @@ private fun ZeroOneRingerModePill(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = safePainterResource(iconRes),
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(20.dp),
@@ -3091,7 +3094,7 @@ private fun ZeroOneNothingDeviceWidgetCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_bluetooth_connected),
+                    painter = safePainterResource(R.drawable.ic_bluetooth_connected),
                     contentDescription = null,
                     tint = if (isActive) Color.White else Color.White.copy(alpha = 0.56f),
                     modifier = Modifier.size(28.dp),
@@ -3127,4 +3130,21 @@ private fun ZeroOneNothingDeviceWidgetCard(
             }
         }
     }
+}
+
+/**
+ * Loads any Android drawable resource via [ContextCompat.getDrawable] + [rememberDrawablePainter],
+ * safely supporting non-vector XML overlays (`<inset>`, `<selector>`, `<layer-list>`,
+ * `<animated-vector>`) from system icon packs where Compose's `painterResource()` throws
+ * [IllegalArgumentException].
+ */
+@Composable
+internal fun safePainterResource(@DrawableRes resId: Int): Painter {
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val drawable =
+        remember(resId, config) {
+            runCatching { ContextCompat.getDrawable(context, resId)?.mutate() }.getOrNull()
+        }
+    return rememberDrawablePainter(drawable)
 }

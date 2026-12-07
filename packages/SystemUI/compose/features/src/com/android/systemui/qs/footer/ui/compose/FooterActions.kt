@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +90,7 @@ import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.compose.modifiers.animatedBackground
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.theme.colorAttr
+import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
@@ -417,7 +420,15 @@ private fun FooterIcon(icon: Icon, modifier: Modifier = Modifier, tint: Color) {
         is Icon.Loaded -> {
             Icon(icon.drawable.toBitmap().asImageBitmap(), contentDescription, modifier, tint)
         }
-        is Icon.Resource -> Icon(painterResource(icon.resId), contentDescription, modifier, tint)
+        is Icon.Resource -> {
+            val context = LocalContext.current
+            val config = LocalConfiguration.current
+            val drawable =
+                remember(icon.resId, config) {
+                    runCatching { ContextCompat.getDrawable(context, icon.resId) }.getOrNull()
+                }
+            Icon(rememberDrawablePainter(drawable), contentDescription, modifier, tint)
+        }
     }
 }
 

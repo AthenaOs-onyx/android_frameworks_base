@@ -23,6 +23,8 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -67,8 +69,9 @@ object ThemeIconController {
     private val _themeVersion = MutableStateFlow(0L)
     val themeVersion: StateFlow<Long> = _themeVersion.asStateFlow()
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val refreshCallbacks = CopyOnWriteArrayList<Runnable>()
-    @Volatile private var wifiResIds: IntArray? = null
+    @Volatile private var wifiLevelMap: Map<Int, Int>? = null
 
     /*
      * Answers from the theme engine service. The status bar binders ask on every icon update,
@@ -148,14 +151,23 @@ object ThemeIconController {
     fun onThemeChanged(tiles: Collection<com.android.systemui.plugins.qs.QSTile>) {
         clearThemeCaches()
         QSTileImpl.ResourceIcon.clearCache()
-        for (tile in tiles) {
-            tile.refreshState()
-        }
-
         _themeVersion.value++
 
-        for (cb in refreshCallbacks) {
-            cb.run()
+        // ThemeEngine callbacks arrive on a Binder thread; status bar views and QS tiles
+        // must be updated on the main thread to avoid CalledFromWrongThreadException.
+        val tilesSnapshot = ArrayList(tiles)
+        val notifyUi = Runnable {
+            for (tile in tilesSnapshot) {
+                tile.refreshState()
+            }
+            for (cb in refreshCallbacks) {
+                cb.run()
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            notifyUi.run()
+        } else {
+            mainHandler.post(notifyUi)
         }
     }
 
@@ -313,27 +325,43 @@ object ThemeIconController {
     }
 
     private fun mapWifiResIdToLevel(context: Context, resId: Int): Int {
+        if (resId == 0) return -1
         if (resId == com.android.internal.R.drawable.ic_wifi_signal_0) return 0
         if (resId == com.android.internal.R.drawable.ic_wifi_signal_1) return 1
         if (resId == com.android.internal.R.drawable.ic_wifi_signal_2) return 2
         if (resId == com.android.internal.R.drawable.ic_wifi_signal_3) return 3
         if (resId == com.android.internal.R.drawable.ic_wifi_signal_4) return 4
 
-        if (wifiResIds == null) {
-            val res = context.resources
-            val pkg = context.packageName
-            wifiResIds = intArrayOf(
-                res.getIdentifier("ic_wifi_0", "drawable", pkg),
-                res.getIdentifier("ic_wifi_1", "drawable", pkg),
-                res.getIdentifier("ic_wifi_2", "drawable", pkg),
-                res.getIdentifier("ic_wifi_3", "drawable", pkg),
-            )
+        val map =
+            wifiLevelMap
+                ?: buildWifiLevelMap(context).also { wifiLevelMap = it }
+        return map[resId] ?: -1
+    }
+
+    private fun buildWifiLevelMap(context: Context): Map<Int, Int> {
+        val res = context.resources
+        val pkg = context.packageName
+        val map = HashMap<Int, Int>(16)
+        fun put(name: String, level: Int) {
+            val id = res.getIdentifier(name, "drawable", pkg)
+            if (id != 0) map[id] = level
         }
-        val ids = wifiResIds ?: return -1
-        for (i in ids.indices) {
-            if (ids[i] == resId) return i
-        }
-        return -1
+        // NewStatusBarIcons maps 5 levels (0..4) onto 4 drawables: ic_wifi_0..3 where ic_wifi_3 is full (level 4)
+        put("ic_wifi_0", 0)
+        put("ic_wifi_1", 1)
+        put("ic_wifi_2", 2)
+        put("ic_wifi_3", 4)
+        put("ic_wifi_0_error", 0)
+        put("ic_wifi_1_error", 1)
+        put("ic_wifi_2_error", 2)
+        put("ic_wifi_3_error", 4)
+        // Legacy no-internet drawables
+        put("ic_no_internet_wifi_signal_0", 0)
+        put("ic_no_internet_wifi_signal_1", 1)
+        put("ic_no_internet_wifi_signal_2", 2)
+        put("ic_no_internet_wifi_signal_3", 3)
+        put("ic_no_internet_wifi_signal_4", 4)
+        return map
     }
 
     private fun getSignalIconSize(context: Context): IconSize {
