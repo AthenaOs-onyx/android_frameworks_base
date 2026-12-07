@@ -25,8 +25,8 @@ import com.android.internal.app.IAppSessionListener
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Main
-import com.android.systemui.shade.QuickSettingsControllerImpl
 import com.android.systemui.shade.ShadeController
+import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import dagger.Lazy
 import java.util.Collections
@@ -37,7 +37,7 @@ import javax.inject.Inject
 
 @SysUISingleton
 class AxAppLockerHelper @Inject constructor(
-    private val qsController: Lazy<QuickSettingsControllerImpl>,
+    private val notificationStackScrollLayoutController: Lazy<NotificationStackScrollLayoutController>,
     private val shadeController: Lazy<ShadeController>,
     private val keyguardStateController: KeyguardStateController,
     private val sandboxManager: AxSandboxManager?,
@@ -71,7 +71,8 @@ class AxAppLockerHelper @Inject constructor(
     private val lockStateListener = object : IAppLockStateListener.Stub() {
         override fun onAppLockStateChanged(packageName: String, locked: Boolean) {
             if (packageName.isBlank()) return
-            hasLockCache[packageName] = locked
+            val prefix = "$packageName:"
+            hasLockCache.keys.removeAll { it == packageName || it.startsWith(prefix) }
             clearSessionCacheFor(packageName)
             if (!locked) {
                 val suffix = ":$packageName"
@@ -79,7 +80,7 @@ class AxAppLockerHelper @Inject constructor(
                 pendingNotifOnly.keys.removeAll { it.endsWith(suffix) }
             }
             mainExecutor.execute {
-                qsController.get().onAppLockerUpdated(packageName)
+                updateNotificationRows(packageName)
                 refreshState()
             }
         }
@@ -98,7 +99,7 @@ class AxAppLockerHelper @Inject constructor(
                 if (notifOnly) {
                     shadeController.get().animateExpandShade()
                 }
-                qsController.get().onAppLockerUpdated(packageName)
+                updateNotificationRows(packageName)
                 refreshState()
             }
         }
@@ -111,10 +112,15 @@ class AxAppLockerHelper @Inject constructor(
                 sessionAuthCache[key] = true
             }
             mainExecutor.execute {
-                qsController.get().onAppLockerUpdated(packageName)
+                updateNotificationRows(packageName)
                 refreshState()
             }
         }
+    }
+
+    private fun updateNotificationRows(packageName: String) {
+        val view = notificationStackScrollLayoutController.get().view ?: return
+        view.post { view.onAppLockerUpdate(packageName) }
     }
 
     fun addRefreshListener(listener: Runnable) {
