@@ -7056,9 +7056,16 @@ public final class Settings {
          */
         public static final String LOCKSCREEN_SHOW_CUSTOM_CARRIER_TEXT = "lockscreen_show_custom_carrier_text";
 
-        /** Automatically pause and resume media when the music stream is muted. @hide */
+        /**
+         * Automatically pause and resume media when the music stream is muted.
+         * @hide
+         */
         public static final String ADAPTIVE_PLAYBACK_ENABLED = "adaptive_playback_enabled";
-        /** Timeout in milliseconds for automatic media resume. @hide */
+
+        /**
+         * Timeout in milliseconds for automatic media resume.
+         * @hide
+         */
         public static final String ADAPTIVE_PLAYBACK_TIMEOUT = "adaptive_playback_timeout";
 
         /**
