@@ -8637,7 +8637,6 @@ public final class Settings {
             return isCallingPackageAllowedToWriteSettings(context, Process.myUid(),
                     context.getOpPackageName(), false);
         }
-    }
 
         /**
          * Override max volume for {@link android.media.AudioSystem.STREAM_VOICE_CALL}
@@ -8686,6 +8685,7 @@ public final class Settings {
          * @hide
          */
         public static final String DEFAULT_MAX_ALARM_VOLUME = "default_max_alarm_volume";
+    }
 
     /**
      * Secure system settings, containing system preferences that applications
