@@ -56,6 +56,7 @@
     <string name="enable_fiveg">Ativar 5G</string>
     <!-- 4G icon -->
     <string name="show_fourg_icon_title">Ícone 4G</string>
+    <string name="show_fiveg_for_fourg_icon_title">Mostrar 5G no lugar de 4G</string>
     <!-- Data usage info in QS footer -->
     <string name="usage_data">usado hoje</string>
     <string name="usage_data_weekly">usado essa semana</string>
