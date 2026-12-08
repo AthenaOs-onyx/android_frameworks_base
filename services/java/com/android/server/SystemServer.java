@@ -1713,6 +1713,18 @@ public final class SystemServer implements Dumpable {
             }
             t.traceEnd();
 
+            // Yasvara: framefx channel broker, Pentas's Luwes and Kelir settings for armed
+            // games. Never fatal: without it every game runs unarmed.
+            t.traceBegin("StartYasvaraFramefxBroker");
+            try {
+                ServiceManager.addService(
+                        com.android.server.yasvara.framefx.FramefxBroker.SERVICE_NAME,
+                        new com.android.server.yasvara.framefx.FramefxBroker(context));
+            } catch (Throwable e) {
+                Slog.e("SystemServer", "Failed to start FramefxBroker", e);
+            }
+            t.traceEnd();
+
             // Yasvara: Nada processor effects. Never fatal: without it audio plays unprocessed.
             t.traceBegin("StartYasvaraNadaService");
             try {
