@@ -34,6 +34,7 @@ import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -141,8 +142,27 @@ constructor(
                 .filter { it.isIdle(Scenes.Gone) || it.isIdle(Scenes.Lockscreen) }
                 .map { it.isIdle(Scenes.Lockscreen) }
                 .distinctUntilChanged()
-                .collectLatest { trustInteractor.reportKeyguardShowingChanged() }
+                .collectLatest { isLockscreen ->
+                    trustInteractor.reportKeyguardShowingChanged()
+                    if (!isLockscreen) {
+                        // When the device wakes straight to Gone (fingerprint with the screen
+                        // off), the scene can settle before ATMS#setLockScreenShown(false) is
+                        // applied on the UI background thread. TrustManagerService then reads
+                        // the keyguard as still locked, keeps isDeviceLocked() true until the
+                        // next lock, and Recents shows every task locked. Ask it again once
+                        // WindowManager has caught up; a refresh with no change does nothing.
+                        for (recheckMs in GONE_TRUST_RECHECK_MS) {
+                            delay(recheckMs)
+                            trustInteractor.reportKeyguardShowingChanged()
+                        }
+                    }
+                }
         }
+    }
+
+    private companion object {
+        /** Delays between re-reports after the scene settles on Gone, in milliseconds. */
+        val GONE_TRUST_RECHECK_MS = longArrayOf(250L, 750L)
     }
 
     private fun notifyWhenTrustChanged() {
