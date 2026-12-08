@@ -943,6 +943,14 @@
         android:protectionLevel="signature|privileged"
         android:featureFlag="android.content.flags.enable_system_contacts_picker" />
 
+    <!--Allows Pentas to open and control Layang floating windows (Yasvara).
+        <p>Protection level: signature|privileged
+        @hide
+     -->
+    <permission
+        android:name="yasvara.permission.MANAGE_LAYANG"
+        android:protectionLevel="signature|privileged" />
+
     <!--Allows Pentas to manage Nada processor effects through NadaService (Yasvara).
         <p>Protection level: signature|privileged
         @hide
