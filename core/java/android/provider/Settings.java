@@ -7670,6 +7670,14 @@ public final class Settings {
         public static final String LOCKSCREEN_DARK_STATUS_BAR = "lockscreen_dark_status_bar";
 
         /**
+         * Whether to hide the lock/unlock icon on the lockscreen.
+         * The fingerprint (UDFPS) icon is never hidden.
+         * 0 = show (default), 1 = hide
+         * @hide
+         */
+        public static final String LOCKSCREEN_HIDE_LOCK_ICON = "lockscreen_hide_lock_icon";
+
+        /**
          * Number of rows in quick quick settings when using classic circular tiles.
          * @hide
          */
