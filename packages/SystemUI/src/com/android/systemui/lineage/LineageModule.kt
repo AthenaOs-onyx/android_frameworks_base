@@ -30,6 +30,7 @@ import com.android.systemui.qs.tiles.DnsTile
 import com.android.systemui.qs.tiles.HeadsUpTile
 import com.android.systemui.qs.tiles.LocaleTile
 import com.android.systemui.qs.tiles.MusicTile
+import com.android.systemui.qs.tiles.PowerMenuTile
 import com.android.systemui.qs.tiles.PowerShareTile
 import com.android.systemui.qs.tiles.PreferredNetworkTile
 import com.android.systemui.qs.tiles.ProfilesTile
@@ -113,6 +114,11 @@ interface LineageModule {
     @IntoMap
     @StringKey(MusicTile.TILE_SPEC)
     fun bindMusicTile(musicTile: MusicTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(PowerMenuTile.TILE_SPEC)
+    fun bindPowerMenuTile(powerMenuTile: PowerMenuTile): QSTileImpl<*>
 
     /** Inject PowerShareTile into tileMap in QSModule */
     @Binds
@@ -355,6 +361,21 @@ interface LineageModule {
                     QSTileUIConfig.Resource(
                         iconRes = R.drawable.ic_qs_media_play,
                         labelRes = R.string.quick_settings_music_label
+                    ),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = TileCategory.UTILITIES,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(PowerMenuTile.TILE_SPEC)
+        fun providePowerMenuTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            QSTileConfig(
+                tileSpec = TileSpec.create(PowerMenuTile.TILE_SPEC),
+                uiConfig =
+                    QSTileUIConfig.Resource(
+                        iconRes = R.drawable.ic_qs_footer_power,
+                        labelRes = R.string.accessibility_quick_settings_power_menu
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.UTILITIES,
