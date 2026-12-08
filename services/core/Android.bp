@@ -30,9 +30,33 @@ filegroup {
     ],
 }
 
+// Yasvara Nada: processor effects. Ported from Yasvara for Pentas.
+filegroup {
+    name: "yasvara-nada-aidl",
+    srcs: ["java/com/android/server/yasvara/nada/INadaManager.aidl"],
+    path: "java",
+    // Soong lets packages outside //vendor name only the whole of it.
+    visibility: [
+        "//packages/apps/Pentas/app/src/main",
+        "//vendor:__subpackages__",
+    ],
+}
+
+// The schema reader and profile codec every Nada settings page shares.
+filegroup {
+    name: "yasvara-nada-client",
+    srcs: ["java/com/android/server/yasvara/nada/Nada.java"],
+    path: "java",
+    visibility: [
+        "//packages/apps/Pentas/app/src/main",
+        "//vendor:__subpackages__",
+    ],
+}
+
 filegroup {
     name: "services.core-aidl-sources",
     srcs: [
+        ":yasvara-nada-aidl",
         ":dumpstate_aidl",
         ":framework_native_aidl",
         ":gsiservice_aidl",

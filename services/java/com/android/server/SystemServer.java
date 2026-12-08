@@ -1698,6 +1698,16 @@ public final class SystemServer implements Dumpable {
             SQLiteCompatibilityWalFlags.reset();
             t.traceEnd();
 
+            // Yasvara: Nada processor effects. Never fatal: without it audio plays unprocessed.
+            t.traceBegin("StartYasvaraNadaService");
+            try {
+                ServiceManager.addService(com.android.server.yasvara.nada.Nada.SERVICE_NAME,
+                        new com.android.server.yasvara.nada.NadaService(context));
+            } catch (Throwable e) {
+                Slog.e("SystemServer", "Failed to start NadaService", e);
+            }
+            t.traceEnd();
+
             if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_NEURAL_PROCESSING_UNIT)
                     && com.android.npumanager.Flags.npumanagerEnabled()) {
                 t.traceBegin("StartNpuManagerService");

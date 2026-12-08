@@ -943,6 +943,14 @@
         android:protectionLevel="signature|privileged"
         android:featureFlag="android.content.flags.enable_system_contacts_picker" />
 
+    <!--Allows Pentas to manage Nada processor effects through NadaService (Yasvara).
+        <p>Protection level: signature|privileged
+        @hide
+     -->
+    <permission
+        android:name="yasvara.permission.MANAGE_SWARA"
+        android:protectionLevel="signature|privileged" />
+
     <!--Allows privileged applications to set the preference of individual activities to always
         launch in fullscreen when in a new task via the activity property:
         {@link android.window.PROPERTY_PREFER_FULLSCREEN_IN_NEW_TASK}.
