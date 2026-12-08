@@ -8079,6 +8079,22 @@ public final class Settings {
         public static final String BOUNCER_USER_SWITCHER_ENABLED = "bouncer_user_switcher_enabled";
 
         /**
+         * Whether wallpaper zoom effects are enabled. Defaults to 1 (enabled).
+         * @hide
+         */
+        @Readable
+        public static final String WALLPAPER_ZOOM_ENABLED = "wallpaper_zoom_enabled";
+
+        /**
+         * Whether lockscreen wallpaper zoom effects are enabled. Defaults to 1 (enabled).
+         * Also requires {@link #WALLPAPER_ZOOM_ENABLED} to be enabled.
+         * @hide
+         */
+        @Readable
+        public static final String LOCKSCREEN_WALLPAPER_ZOOM_ENABLED =
+                "lockscreen_wallpaper_zoom_enabled";
+
+        /**
          * IMPORTANT: If you add a new public settings you also have to add it to
          * PUBLIC_SETTINGS below. If the new setting is hidden you have to add
          * it to PRIVATE_SETTINGS below. Also add a validator that can validate
@@ -15354,6 +15370,150 @@ public final class Settings {
          * @hide
          */
         public static final String SMART_PIXEL_FILTER_PERCENT = "smart_pixel_filter_percent";
+
+        /**
+         * Lockscreen custom clock face
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_STYLE = "lock_screen_custom_clock_style";
+
+        /**
+         * The user's Clock Maker design, encoded as versioned JSON.
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_DESIGN = "lock_screen_custom_clock_design";
+
+        /**
+         * Whether to use default, system accent or custom color for lock screen clock text
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_COLOR_MODE = "lock_screen_custom_clock_color_mode";
+
+        /**
+         * Custom color for lock screen clock text
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_CUSTOM_COLOR = "lock_screen_custom_clock_custom_color";
+
+        /**
+         * Lock screen clock text opacity (0-100)
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_OPACITY = "lock_screen_custom_clock_opacity";
+
+        /**
+         * Whether to draw a custom shadow behind the lock screen clock.
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_ENABLED = "lock_screen_custom_clock_shadow_enabled";
+
+        /**
+         * Custom lock screen clock shadow color, in ARGB format.
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_COLOR = "lock_screen_custom_clock_shadow_color";
+
+        /**
+         * Custom lock screen clock shadow blur radius, in dp (0-30).
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_SOFTNESS = "lock_screen_custom_clock_shadow_softness";
+
+        /**
+         * Custom lock screen clock shadow opacity (0-100).
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_OPACITY = "lock_screen_custom_clock_shadow_opacity";
+
+        /**
+         * Adjust top margin for custom clock
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_TOP = "lock_screen_custom_clock_margin_top";
+
+        /**
+         * Custom clock size
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SIZE = "lock_screen_custom_clock_size_scale";
+
+        /**
+         * Custom clock animation
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_AOD_ANIM = "lock_screen_custom_clock_aod_anim";
+
+        /**
+         * Custom clock animation
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_ALBUM_ART_COLOR = "lock_screen_custom_clock_album_art_color";
+
+        /**
+         * Custom clock wobble
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_WOBBLE_ON_CHARGE = "lock_screen_custom_clock_wobble_on_charge";
+
+        /**
+         * Custom start margin
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_START = "lock_screen_custom_clock_margin_start";
+
+        /**
+         * Custom gradient
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ENABLED = "lock_screen_custom_clock_gradient_enabled";
+
+        /**
+         * Custom gradient start
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_COLOR_START = "lock_screen_custom_clock_gradient_color_start";
+
+        /**
+         * Custom gradient end
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_COLOR_END = "lock_screen_custom_clock_gradient_color_end";
+
+        /**
+         * Custom gradient anchor
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ANCHOR_Y = "lock_screen_custom_clock_gradient_anchor_y";
+
+        /**
+         * Custom gradient radius
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_RADIUS = "lock_screen_custom_clock_gradient_radius";
+
+        /**
+         * Custom clock tilt around the horizontal axis (top-down lean), in degrees.
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_TILT_X = "lock_screen_custom_clock_tilt_x";
+
+        /**
+         * Custom clock tilt around the vertical axis (left-right lean), in degrees.
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_TILT_Y = "lock_screen_custom_clock_tilt_y";
+
+        /**
+         * Custom clock rotation
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_ROTATION = "lock_screen_custom_clock_rotation";
+
+        /**
+         * clock blur (hyper os)
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_HYPER_BLUR = "lock_screen_custom_clock_hyper_blur";
 
         /**
          * Keys we no longer back up under the current schema, but want to continue to
