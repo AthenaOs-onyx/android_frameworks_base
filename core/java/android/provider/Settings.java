@@ -7244,6 +7244,18 @@ public final class Settings {
         public static final String STATUS_BAR_LOGO_STYLE = "status_bar_logo_style";
 
         /**
+         * Statusbar logo color: 0 = follow icon tint (default), 1 = accent, 2 = custom
+         * @hide
+         */
+        public static final String STATUS_BAR_LOGO_COLOR = "status_bar_logo_color";
+
+        /**
+         * Statusbar logo custom color (ARGB int), used when STATUS_BAR_LOGO_COLOR is 2
+         * @hide
+         */
+        public static final String STATUS_BAR_LOGO_COLOR_PICKER = "status_bar_logo_color_picker";
+
+        /**
          * Whether to control brightness from status bar
          * 0 = off, 1 = on
          * @hide
