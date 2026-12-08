@@ -7424,6 +7424,14 @@ public final class Settings {
         public static final String QS_SHOW_DATA_USAGE = "qs_show_data_usage";
 
         /**
+         * Whether to vibrate when opening Quick Settings or the notification shade.
+         * 0 = disabled, 1 = enabled. When unset, the device overlay
+         * (config_vibrateOnIconAnimation) decides.
+         * @hide
+         */
+        public static final String QS_FLING_HAPTIC = "qs_fling_haptic";
+
+        /**
          * @hide
          */
         public static final String UDFPS_ICON = "udfps_icon";
