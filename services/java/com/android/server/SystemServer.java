@@ -1698,6 +1698,21 @@ public final class SystemServer implements Dumpable {
             SQLiteCompatibilityWalFlags.reset();
             t.traceEnd();
 
+            // Yasvara: Pentas session control + `cmd pantau` shell router.
+            // Never fatal: without it no sidebar appears, and nothing else depends on it.
+            t.traceBegin("StartYasvaraPentasService");
+            try {
+                final com.android.server.yasvara.pentas.PentasService pentas =
+                        new com.android.server.yasvara.pentas.PentasService(context);
+                ServiceManager.addService(
+                        com.android.server.yasvara.pentas.PentasService.SERVICE_NAME, pentas);
+                ServiceManager.addService(
+                        com.android.server.yasvara.pentas.PentasService.SHELL_ALIAS, pentas);
+            } catch (Throwable e) {
+                Slog.e("SystemServer", "Failed to start PentasService", e);
+            }
+            t.traceEnd();
+
             // Yasvara: Nada processor effects. Never fatal: without it audio plays unprocessed.
             t.traceBegin("StartYasvaraNadaService");
             try {

@@ -982,6 +982,12 @@ public abstract class WindowManagerInternal {
     public abstract void removeRefreshRateRangeForPackage(@NonNull String packageName);
 
     /**
+     * Yasvara: re-reads the Pentas render scale for every window of the package and
+     * reports a change to its clients at once, so the game's surface resizes without a restart.
+     */
+    public abstract void updateSurfaceScaleForPackage(@NonNull String packageName);
+
+    /**
      * Checks if the device supports touch or faketouch.
      */
     public abstract boolean isTouchOrFaketouchDevice();

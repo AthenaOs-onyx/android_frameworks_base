@@ -9251,6 +9251,14 @@ public class WindowManagerService extends IWindowManager.Stub
         }
 
         @Override
+        public void updateSurfaceScaleForPackage(@NonNull String packageName) {
+            // ATHENA: the Pentas per-game render scale needs the client half of Yasvara's
+            // surface-scale path (ClientWindowFrames#surfaceScale, ViewRootImpl, SurfaceView and
+            // BLASTBufferQueue#setFitUserDimensions in libgui), which is not ported yet. Until
+            // then a render-scale change is accepted by PentasService and has no effect.
+        }
+
+        @Override
         public boolean isTouchOrFaketouchDevice() {
             synchronized (mGlobalLock) {
                 if (mIsTouchDevice && !mIsFakeTouchDevice) {
