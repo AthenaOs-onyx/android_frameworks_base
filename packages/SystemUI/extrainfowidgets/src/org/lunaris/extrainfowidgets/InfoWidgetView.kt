@@ -30,7 +30,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import com.android.axion.blur.AxBlurBackgroundRenderer
 import com.android.axion.blur.AxBlurColors
-import com.android.internal.util.lunaris.FontController
+import com.android.internal.util.android.FontController
 import org.lunaris.clockmaker.ClockGlass
 import org.lunaris.clockmaker.ClockGlassStyle
 import org.lunaris.clockmaker.GlassSurfaceRenderer

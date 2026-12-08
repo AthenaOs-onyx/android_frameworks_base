@@ -16,7 +16,6 @@ import android.net.Uri
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ReplacementSpan
-import com.android.internal.util.lunaris.OmniJawsClient
 import kotlin.math.roundToInt
 
 internal data class ClockWeather(val temperature: String, val condition: String, val iconKey: String) {
@@ -37,7 +36,9 @@ internal data class ClockWeather(val temperature: String, val condition: String,
 
     companion object {
         val EMPTY = ClockWeather("", "", "")
-        val URI: Uri = OmniJawsClient.WEATHER_URI
+        val URI: Uri = Uri.parse("content://org.omnirom.omnijaws.provider/weather")
+        private val SETTINGS_URI: Uri =
+            Uri.parse("content://org.omnirom.omnijaws.provider/settings")
         private const val ICON_PLACEHOLDER = "￼"
         private const val DEFAULT_ICON_PACKAGE = "org.omnirom.omnijaws"
         private const val DEFAULT_ICON_PREFIX = "google_new"
@@ -57,7 +58,7 @@ internal data class ClockWeather(val temperature: String, val condition: String,
             val condition = row.second.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
                 .joinToString(" ") { word -> word.lowercase().replaceFirstChar { it.uppercaseChar() } }
             val pack = runCatching {
-                resolver.query(ContentProvider.maybeAddUserId(OmniJawsClient.SETTINGS_URI, userId),
+                resolver.query(ContentProvider.maybeAddUserId(SETTINGS_URI, userId),
                     arrayOf("icon_pack"), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 }
