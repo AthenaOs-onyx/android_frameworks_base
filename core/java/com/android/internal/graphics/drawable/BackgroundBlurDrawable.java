@@ -78,6 +78,7 @@ public final class BackgroundBlurDrawable extends Drawable {
     private int mOriginalColor = Color.TRANSPARENT;
     private boolean mTintOverridden;
     private int mOverrideTint;
+    private boolean mApplyRenderNodeAlpha;
 
     // Do not update from UiThread. This holds the latest position for this drawable. It is used
     // by the Aggregator from RenderThread to get the final position of the blur region sent to SF
@@ -146,6 +147,26 @@ public final class BackgroundBlurDrawable extends Drawable {
 
     public int getBlurRadius() {
         return mBlurRadius;
+    }
+
+    /**
+     * Whether blur regions can follow the animated alpha of ancestor RenderNodes.
+     *
+     * Lunaris implements this in hwui (RenderNode.PositionUpdateListener reports the
+     * accumulated alpha, see Lunaris e156f24b). That native part is not ported to this
+     * tree, so this returns false and callers (ax_blur) keep using the drawable alpha.
+     */
+    public static boolean supportsRenderNodeAlpha() {
+        return false;
+    }
+
+    /**
+     * Include the animated alpha of ancestor RenderNodes when compositing this blur region.
+     * Kept for API compatibility with ax_blur; it has no effect while
+     * {@link #supportsRenderNodeAlpha()} returns false.
+     */
+    public void setApplyRenderNodeAlpha(boolean apply) {
+        mApplyRenderNodeAlpha = apply;
     }
 
     public void setColor(@ColorInt int color) {
