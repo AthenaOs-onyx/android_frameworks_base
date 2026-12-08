@@ -546,9 +546,9 @@ public class AudioService extends IAudioService.Stub
     private static final int MSG_CONFIGURATION_CHANGED = 54;
     private static final int MSG_BROADCAST_MASTER_MUTE = 55;
     private static final int MSG_UPDATE_CONTEXTUAL_VOLUMES = 56;
+    private static final int MSG_MAX_CHANGED = 59;
     private static final int MSG_PERSIST_VOLUME_MUTE = 57;
     private static final int MSG_PERSIST_VOLUME_GROUP_MUTE = 58;
-    private static final int MSG_MAX_CHANGED = 59;
 
     /**
      * Messages handled by the {@link SoundDoseHelper}, do not exceed

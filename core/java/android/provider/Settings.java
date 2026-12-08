@@ -8463,16 +8463,6 @@ public final class Settings {
         }
     }
 
-    /**
-     * Secure system settings, containing system preferences that applications
-     * can read but are not allowed to write.  These are for preferences that
-     * the user must explicitly modify through the UI of a system app. Normal
-     * applications cannot modify the secure settings database, either directly
-     * or by calling the "put" methods that this class contains.
-     */
-    public static final class Secure extends NameValueTable {
-        // NOTE: If you add new settings here, be sure to add them to
-        // com.android.providers.settings.SettingsProtoDumpUtil#dumpProtoSecureSettingsLocked.
         /**
          * Override max volume for {@link android.media.AudioSystem.STREAM_VOICE_CALL}
          * see {@link com.android.server.audio.AudioService} for defaults in priority
@@ -8521,6 +8511,16 @@ public final class Settings {
          */
         public static final String DEFAULT_MAX_ALARM_VOLUME = "default_max_alarm_volume";
 
+    /**
+     * Secure system settings, containing system preferences that applications
+     * can read but are not allowed to write.  These are for preferences that
+     * the user must explicitly modify through the UI of a system app. Normal
+     * applications cannot modify the secure settings database, either directly
+     * or by calling the "put" methods that this class contains.
+     */
+    public static final class Secure extends NameValueTable {
+        // NOTE: If you add new settings here, be sure to add them to
+        // com.android.providers.settings.SettingsProtoDumpUtil#dumpProtoSecureSettingsLocked.
 
         /**
          * The content:// style URL for this table
