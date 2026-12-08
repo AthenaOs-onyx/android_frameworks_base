@@ -15,7 +15,6 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.android.systemui.axdynamicbar.ui.AxDynamicBarColorOsController
 import com.android.systemui.clocks.ClockStyle
 import com.android.systemui.keyguard.domain.interactor.KeyguardBlueprintInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
@@ -54,7 +53,6 @@ constructor(
     private val biometricUnlockControllerLazy: Lazy<BiometricUnlockController>,
     private val tunerService: TunerService,
     private val blueprintInteractor: Lazy<KeyguardBlueprintInteractor>,
-    private val colorOsController: AxDynamicBarColorOsController,
 ) : KeyguardSection() {
     private var clockStyleView: ClockStyle? = null
     private var disposableHandle: DisposableHandle? = null
@@ -112,13 +110,9 @@ constructor(
                         keyguardTransitionInteractor.currentKeyguardState,
                         keyguardTransitionInteractor.isInTransition,
                     ) { state, transitioning -> state to transitioning },
-                    combine(
-                        colorOsController.isHidingClockNotifications,
-                        colorOsController.isHidingClockMedia,
-                    ) { hidingNotifs, hidingMedia -> hidingNotifs to hidingMedia },
-                ) { notificationCount, hasActiveMedia, allowMediaOnLockscreen, (state, transitioning), (hidingNotifs, hidingMedia) ->
-                    val hasNotifs = notificationCount > 0 && !hidingNotifs
-                    val hasMedia = hasActiveMedia && allowMediaOnLockscreen && !hidingMedia
+                ) { notificationCount, hasActiveMedia, allowMediaOnLockscreen, (state, transitioning) ->
+                    val hasNotifs = notificationCount > 0
+                    val hasMedia = hasActiveMedia && allowMediaOnLockscreen
                     val present = hasNotifs || hasMedia
                     present to (state == KeyguardState.LOCKSCREEN && !transitioning)
                 }.distinctUntilChanged().collect { (present, allowed) ->

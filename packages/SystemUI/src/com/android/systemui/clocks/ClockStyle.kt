@@ -296,8 +296,8 @@ class ClockStyle @JvmOverloads constructor(
 
     private val keepAodClock: Boolean
         get() = dismissingAmbientClock || when (biometricUnlockController?.mode) {
-            BiometricUnlockController.MODE_WAKE_AND_UNLOCK,
-            BiometricUnlockController.MODE_WAKE_AND_UNLOCK_PULSING -> true
+            BiometricUnlockController.MODE_WAKE_AND_DISMISS,
+            BiometricUnlockController.MODE_WAKE_AND_DISMISS_PULSING -> true
             else -> false
         }
     private val clockDozeAmount: Float
@@ -455,7 +455,7 @@ class ClockStyle @JvmOverloads constructor(
             }
         }
 
-        override fun onMediaColorsChanged(color: Int) {
+        override fun onMediaColorsChanged(color: Int?) {
             handler.post {
                 currentAlbumColor = color
                 if (albumArtColorEnabled) applyClockColors()
@@ -1069,7 +1069,7 @@ class ClockStyle @JvmOverloads constructor(
             applyLayoutFont()
         }
         if (albumArtColorEnabled) {
-            MediaSessionManager.get().addListener(mediaDataListener)
+            Dependency.get(MediaSessionManager::class.java).addListener(mediaDataListener)
         }
 
         applyClockAlpha()
@@ -1132,7 +1132,7 @@ class ClockStyle @JvmOverloads constructor(
             wakefulnessLifecycle.removeObserver(parallaxWakefulnessObserver)
         }
         tunerService.removeTunable(this)
-        runCatching { MediaSessionManager.get().removeListener(mediaDataListener) }
+        runCatching { Dependency.get(MediaSessionManager::class.java).removeListener(mediaDataListener) }
         handler.removeCallbacks(burnInProtectionRunnable)
         handler.removeCallbacks(aodTickRunnable)
         currentClockView?.animate()?.cancel()
@@ -1235,9 +1235,9 @@ class ClockStyle @JvmOverloads constructor(
                 albumArtColorEnabled = TunerService.parseInteger(newValue, 0) != 0
                 when {
                     albumArtColorEnabled && !wasEnabled ->
-                        MediaSessionManager.get().addListener(mediaDataListener)
+                        Dependency.get(MediaSessionManager::class.java).addListener(mediaDataListener)
                     !albumArtColorEnabled && wasEnabled -> {
-                        runCatching { MediaSessionManager.get().removeListener(mediaDataListener) }
+                        runCatching { Dependency.get(MediaSessionManager::class.java).removeListener(mediaDataListener) }
                         currentAlbumColor = null
                     }
                 }
@@ -1616,7 +1616,6 @@ class ClockStyle @JvmOverloads constructor(
             }
             val seedColor = if (profile.inheritStockSettings) baseSettings.seedColor else profile.color
             val controller = DefaultClockProvider(LayoutInflater.from(context), resources,
-                com.android.systemui.shared.Flags.clockReactiveVariants(),
                 context.getSystemService(Vibrator::class.java))
                 .createClock(context, ClockSettings(DEFAULT_CLOCK_ID, seedColor, axes))
             stockClockController = controller
