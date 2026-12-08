@@ -7206,6 +7206,73 @@ public final class Settings {
         public static final String BLUETOOTH_BATTERY_LEVEL = "bluetooth_battery_level";
 
         /**
+         * Whether to show the battery bar
+         * 0 = hidden (default), 1 = shown
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR = "statusbar_battery_bar";
+
+        /**
+         * Battery bar color (ARGB int)
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_COLOR = "statusbar_battery_bar_color";
+
+        /**
+         * Battery bar thickness in dp (default 2)
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_THICKNESS =
+                "statusbar_battery_bar_thickness";
+
+        /**
+         * Battery bar style: 0 = regular, 1 = symmetric (center), 2 = reverse
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_STYLE = "statusbar_battery_bar_style";
+
+        /**
+         * Whether to animate the battery bar while charging
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_ANIMATE = "statusbar_battery_bar_animate";
+
+        /**
+         * Battery bar color while charging (ARGB int)
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_CHARGING_COLOR =
+                "statusbar_battery_bar_charging_color";
+
+        /**
+         * Battery bar color when the battery is low (ARGB int)
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_BATTERY_LOW_COLOR =
+                "statusbar_battery_bar_battery_low_color";
+
+        /**
+         * Whether to use the charging color while charging
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_ENABLE_CHARGING_COLOR =
+                "statusbar_battery_bar_enable_charging_color";
+
+        /**
+         * Whether to blend the battery bar color with the battery level
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_BLEND_COLOR =
+                "statusbar_battery_bar_blend_color";
+
+        /**
+         * Whether to reverse the blending of the battery bar color
+         * @hide
+         */
+        public static final String STATUSBAR_BATTERY_BAR_BLEND_COLOR_REVERSE =
+                "statusbar_battery_bar_blend_color_reverse";
+
+        /**
          * Whether to show power menu on LockScreen
          * @hide
          */
