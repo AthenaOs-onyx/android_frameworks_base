@@ -33,6 +33,7 @@ import com.android.internal.util.KeyboxImitationHooks;
 import com.android.internal.util.KeyboxUtils;
 import com.android.internal.util.KeyProviderManager;
 import com.android.server.SystemService;
+import com.android.server.zeroone.rkp.DuckRkpManager;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -94,6 +95,9 @@ public final class AttestationService extends SystemService {
 
     @Override
     public void onBootPhase(int phase) {
+        if (phase == PHASE_SYSTEM_SERVICES_READY) {
+            mKeyboxAttestationService.initDuckRkp();
+        }
         if (isPackageInstalled(mContext, "com.google.android.gms")
                 && phase == PHASE_BOOT_COMPLETED) {
             Log.i(TAG, "Scheduling periodic fetch every " + INTERVAL + " hours");
@@ -231,9 +235,35 @@ public final class AttestationService extends SystemService {
 
     private static class KeyboxAttestationServiceImpl extends IKeyboxAttestationService.Stub {
         private final Context mContext;
+        private volatile DuckRkpManager mDuckRkp;
 
         KeyboxAttestationServiceImpl(Context context) {
             mContext = context;
+        }
+
+        void initDuckRkp() {
+            if (mDuckRkp == null) {
+                mDuckRkp = new DuckRkpManager(mContext);
+            }
+        }
+
+        private DuckRkpManager requireDuckRkp() {
+            DuckRkpManager manager = mDuckRkp;
+            if (manager == null) {
+                synchronized (this) {
+                    if (mDuckRkp == null) {
+                        mDuckRkp = new DuckRkpManager(mContext);
+                    }
+                    manager = mDuckRkp;
+                }
+            }
+            return manager;
+        }
+
+        private void enforceSystemUid() {
+            if (Binder.getCallingUid() != Process.SYSTEM_UID) {
+                throw new SecurityException("Only system UID can manage Duck RKP");
+            }
         }
 
         private static AttestationCertificates emptyCertificates() {
@@ -328,11 +358,18 @@ public final class AttestationService extends SystemService {
         public AttestationCertificates generateCertificateChain(int targetUid, String alias,
                 int domain, long nspace, KeyboxKeyParameters params, byte[] leafCertificate) {
             enforcePermission();
+            final long token = Binder.clearCallingIdentity();
             try {
-                KeyGenParameters keyGenParams = new KeyGenParameters(params);
-                KeyDescriptor descriptor = buildDescriptor(alias, domain, nspace);
-                List<Certificate> chain = KeyboxChainGenerator.generateCertChainFromCert(
-                        targetUid, descriptor, keyGenParams, leafCertificate);
+                // Prefer re-signing the real KeyMint hardware leaf when it already carries
+                // an attestation extension so KeyMint version, hardware authorizations, and
+                // TEE boot hash stay intact while RootOfTrust is forced locked/verified.
+                List<Certificate> chain = KeyboxChainGenerator.hackHardwareLeaf(leafCertificate);
+                if (chain == null || chain.isEmpty()) {
+                    KeyGenParameters keyGenParams = new KeyGenParameters(params);
+                    KeyDescriptor descriptor = buildDescriptor(alias, domain, nspace);
+                    chain = KeyboxChainGenerator.generateCertChainFromCert(
+                            targetUid, descriptor, keyGenParams, leafCertificate);
+                }
 
                 if (chain == null || chain.isEmpty()) {
                     return emptyCertificates();
@@ -342,6 +379,8 @@ public final class AttestationService extends SystemService {
             } catch (Exception e) {
                 Log.e(TAG, "Failed to generate certificate chain", e);
                 return emptyCertificates();
+            } finally {
+                Binder.restoreCallingIdentity(token);
             }
         }
 
@@ -349,6 +388,7 @@ public final class AttestationService extends SystemService {
         public AttestationCertificates generateSoftwareKey(int targetUid, String alias,
                 int domain, long nspace, KeyboxKeyParameters params, byte[] entropy) {
             enforcePermission();
+            final long token = Binder.clearCallingIdentity();
             try {
                 KeyGenParameters keyGenParams = new KeyGenParameters(params);
                 KeyDescriptor descriptor = buildDescriptor(alias, domain, nspace);
@@ -372,6 +412,41 @@ public final class AttestationService extends SystemService {
             } catch (Exception e) {
                 Log.e(TAG, "Failed to generate software key and certificates", e);
                 return emptyCertificates();
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @Override
+        public String getDuckRkpStateJson() {
+            enforceSystemUid();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                return requireDuckRkp().getStateJson();
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @Override
+        public void setDuckRkpEnabled(boolean enabled) {
+            enforceSystemUid();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                requireDuckRkp().setEnabled(enabled);
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @Override
+        public void provisionDuckRkp() {
+            enforceSystemUid();
+            final long token = Binder.clearCallingIdentity();
+            try {
+                requireDuckRkp().provision();
+            } finally {
+                Binder.restoreCallingIdentity(token);
             }
         }
     }

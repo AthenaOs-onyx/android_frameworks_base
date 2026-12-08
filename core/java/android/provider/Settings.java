@@ -14887,6 +14887,18 @@ public final class Settings {
         public static final String KEYBOX_DATA_TIMESTAMP = "keybox_data_timestamp";
 
         /**
+         * Whether automatic on-device Duck RKP keybox provisioning is enabled.
+         * @hide
+         */
+        public static final String DUCK_RKP_ENABLED = "duck_rkp_enabled";
+
+        /**
+         * Persisted JSON state for automatic Duck RKP renewal/retry scheduling.
+         * @hide
+         */
+        public static final String DUCK_RKP_AUTO_STATE = "duck_rkp_auto_state";
+
+        /**
          * User selectable PIF data.
          * @hide
          */

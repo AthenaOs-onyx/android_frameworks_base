@@ -60,6 +60,11 @@ public final class VerifiedBootState {
 
     public static void ensureInitialized() {}
 
+    public static void invalidateDerivedCache() {
+        sDerivedBootHash = null;
+        sDerivedBootKey = null;
+    }
+
     /**
      * Publish the TEE's verified-boot hash when the bootloader left
      * {@code ro.boot.vbmeta.digest} unset or zeroed. The property is
