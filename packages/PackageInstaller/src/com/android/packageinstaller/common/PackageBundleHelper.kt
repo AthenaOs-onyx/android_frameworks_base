@@ -10,7 +10,6 @@ import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.os.FileUtils
 import android.util.Log
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -909,7 +908,7 @@ object PackageBundleHelper {
             } else {
                 "$sanitizedBase$APK_EXTENSION"
             }
-            if (!FileUtils.isValidExtFilename(candidateName)) {
+            if (!isValidExtFilename(candidateName)) {
                 candidateName = "split_${counter++}.apk"
             }
             while (!usedNames.add(candidateName)) {
@@ -947,7 +946,7 @@ object PackageBundleHelper {
         val segments = normalizedEntryName.split('/')
         val fileName = segments.lastOrNull() ?: return null
         if (fileName.isEmpty() || !fileName.lowercase(Locale.US).endsWith(OBB_EXTENSION)
-            || !FileUtils.isValidExtFilename(fileName)
+            || !isValidExtFilename(fileName)
         ) {
             return null
         }
@@ -1051,4 +1050,14 @@ object PackageBundleHelper {
             AssetFileDescriptor.UNKNOWN_LENGTH
         }
     }
+}
+
+/**
+ * Same check as the hidden android.os.FileUtils#isValidExtFilename (not in system_current,
+ * which PackageInstaller builds against): a valid ext4 file name.
+ */
+private fun isValidExtFilename(name: String?): Boolean {
+    if (name.isNullOrEmpty() || name == "." || name == "..") return false
+    if (name.any { it == '\u0000' || it == '/' }) return false
+    return name.toByteArray(Charsets.UTF_8).size <= 255
 }
