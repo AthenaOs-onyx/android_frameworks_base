@@ -139,6 +139,7 @@ import com.android.internal.pm.pkg.component.ParsedProvider;
 import com.android.internal.pm.pkg.component.ParsedService;
 import com.android.internal.util.ArrayUtils;
 import com.android.internal.util.CollectionUtils;
+import com.android.internal.util.CustomRomHideUtils;
 import com.android.internal.util.IndentingPrintWriter;
 import com.android.internal.util.Preconditions;
 import com.android.modules.utils.TypedXmlSerializer;
@@ -654,6 +655,38 @@ public class ComputerEngine implements Computer {
             return true;
         }
         return false;
+    }
+
+    private boolean shouldHideCustomRomPackage(int callingUid,
+            @Nullable PackageStateInternal ps) {
+        try {
+            if (isSystemOrRootOrShell(callingUid)) {
+                return false;
+            }
+            if (ps == null || !ps.isSystem()) {
+                return false;
+            }
+            final String pkgName = ps.getPackageName();
+            if (!CustomRomHideUtils.isHiddenPackageName(pkgName)) {
+                return false;
+            }
+            int effectiveUid = callingUid;
+            if (Process.isSdkSandboxUid(effectiveUid)) {
+                effectiveUid = Process.getAppUidForSdkSandboxUid(effectiveUid);
+            }
+            if (Process.isIsolated(effectiveUid)) {
+                effectiveUid = getIsolatedOwner(effectiveUid);
+            }
+            if (isCallerSystem(effectiveUid)) {
+                return false;
+            }
+            if (isCallerSameApp(pkgName, effectiveUid)) {
+                return false;
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     @Override
@@ -1512,8 +1545,9 @@ public class ComputerEngine implements Computer {
                 PackageStateInternal resolvedSetting =
                         getPackageStateInternal(info.activityInfo.packageName, 0);
                 if (resolveForStart
-                        || !mAppsFilter.shouldFilterApplication(this,
-                        filterCallingUid, callingSetting, resolvedSetting, userId)) {
+                        || (!shouldHideCustomRomPackage(filterCallingUid, resolvedSetting)
+                        && !mAppsFilter.shouldFilterApplication(this,
+                        filterCallingUid, callingSetting, resolvedSetting, userId))) {
                     continue;
                 }
             } else if (ephemeralPkgName.equals(info.activityInfo.packageName)) {
@@ -1546,7 +1580,8 @@ public class ComputerEngine implements Computer {
                         mSettings.getSettingBase(UserHandle.getAppId(filterCallingUid));
                 PackageStateInternal resolvedSetting =
                         getPackageStateInternal(info.serviceInfo.packageName, 0);
-                if (!mAppsFilter.shouldFilterApplication(this,
+                if (!shouldHideCustomRomPackage(filterCallingUid, resolvedSetting)
+                        && !mAppsFilter.shouldFilterApplication(this,
                         filterCallingUid, callingSetting, resolvedSetting, userId)) {
                     continue;
                 }
@@ -2837,6 +2872,9 @@ public class ComputerEngine implements Computer {
         final boolean packageArchivedForUser = ps != null && PackageArchiver.isArchived(
                 ps.getUserStateOrDefault(userId));
         if (ps != null && isAppDetached(ps.getPackageName(), userId)) {
+            return true;
+        }
+        if (shouldHideCustomRomPackage(callingUid, ps)) {
             return true;
         }
         // Don't treat hiddenUntilInstalled as an uninstalled state, phone app needs to access
@@ -4455,6 +4493,19 @@ public class ComputerEngine implements Computer {
     @Override
     public ArrayMap<String, String> getSystemSharedLibraryNamesAndPaths() {
         // allow instant applications
+        boolean hideRomLibs = false;
+        try {
+            int callingUid = Binder.getCallingUid();
+            if (Process.isSdkSandboxUid(callingUid)) {
+                callingUid = Process.getAppUidForSdkSandboxUid(callingUid);
+            }
+            if (Process.isIsolated(callingUid)) {
+                callingUid = getIsolatedOwner(callingUid);
+            }
+            hideRomLibs = !isCallerSystem(callingUid);
+        } catch (Throwable t) {
+            hideRomLibs = false;
+        }
         final WatchedArrayMap<String, WatchedLongSparseArray<SharedLibraryInfo>> sharedLibraries =
                 getSharedLibraries();
         final ArrayMap<String, String> libs = new ArrayMap<>();
@@ -4467,6 +4518,9 @@ public class ComputerEngine implements Computer {
             final int versionCount = versionedLib.size();
             for (int j = 0; j < versionCount; j++) {
                 SharedLibraryInfo libraryInfo = versionedLib.valueAt(j);
+                if (hideRomLibs && CustomRomHideUtils.isHiddenSharedLibrary(libraryInfo.getName())) {
+                    break;
+                }
                 if (!libraryInfo.isStatic()) {
                     libs.put(libraryInfo.getName(), libraryInfo.getPath());
                     break;
@@ -4910,7 +4964,9 @@ public class ComputerEngine implements Computer {
     private void addPackageHoldingPermissions(ArrayList<PackageInfo> list, PackageStateInternal ps,
             String[] permissions, boolean[] tmp, @PackageManager.PackageInfoFlagsBits long flags,
             int userId) {
-        if (shouldHideFromCaller(Binder.getCallingUid(), ps.getPackageName(), userId)) return;
+        final int callingUid = Binder.getCallingUid();
+        if (shouldHideFromCaller(callingUid, ps.getPackageName(), userId)) return;
+        if (shouldHideCustomRomPackage(callingUid, ps)) return;
         int numMatch = 0;
         for (int i=0; i<permissions.length; i++) {
             final String permission = permissions[i];
