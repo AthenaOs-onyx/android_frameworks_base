@@ -1142,10 +1142,9 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
                     new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
-            foreground.addView(mEdgeLightViewController.getEdgeLightView(),
-                    new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT));
+            // The controller moves the view into its own window to light the edges while
+            // unlocked, and back here afterwards.
+            mEdgeLightViewController.attachToLockscreen(foreground);
             return;
         }
 
@@ -1163,10 +1162,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
                 new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        overlay.addView(mEdgeLightViewController.getEdgeLightView(),
-                new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        mEdgeLightViewController.attachToLockscreen(overlay);
     }
 
     private static void detachFromParent(View v) {
