@@ -67,9 +67,6 @@ public class KeyboxImitationHooks {
                 && VerifiedBootState.TEE_BOOT_HASH_ALIAS.equals(descriptor.alias)) {
             return null;
         }
-        if (!KeyProviderManager.isKeyboxAvailable()) {
-            return null;
-        }
 
         KeyGenParameters params = new KeyGenParameters(args.toArray(new KeyParameter[args.size()]));
 
@@ -79,6 +76,10 @@ public class KeyboxImitationHooks {
 
         if (params.algorithm != Algorithm.EC && params.algorithm != Algorithm.RSA) {
             Log.w(TAG, "Unsupported algorithm: " + params.algorithm);
+            return null;
+        }
+
+        if (!KeyProviderManager.isKeyboxAvailable()) {
             return null;
         }
 

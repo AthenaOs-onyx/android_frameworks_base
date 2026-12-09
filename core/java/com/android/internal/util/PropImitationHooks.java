@@ -23,7 +23,6 @@ import android.app.Application;
 import android.app.TaskStackListener;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.res.Resources;
 import android.os.Build;
 import android.os.Binder;
 import android.os.Environment;
@@ -32,8 +31,6 @@ import android.os.SystemProperties;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Log;
-
-import com.android.internal.R;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -66,12 +63,28 @@ public class PropImitationHooks {
 
     private static final String DATA_FILE = "gms_certified_props.json";
 
-    private static final String PACKAGE_ARCORE = "com.google.ar.core";
     private static final String PACKAGE_FINSKY = "com.android.vending";
     private static final String PACKAGE_GMS = "com.google.android.gms";
     private static final String PROCESS_GMS_UNSTABLE = PACKAGE_GMS + ".unstable";
-    private static final String PACKAGE_NETFLIX = "com.netflix.mediaclient";
     private static final String PACKAGE_GPHOTOS = "com.google.android.apps.photos";
+
+    // Built-in GMS certified fallback properties when Settings.Secure PIF is absent or invalid.
+    private static final String[] DEFAULT_CERTIFIED_BUILD_PROPERTIES = {
+        "MANUFACTURER:Google",
+        "MODEL:Pixel 10 Pro XL",
+        "FINGERPRINT:google/mustang/mustang:17/CP3A.260905.009/16091614:user/release-keys",
+        "BRAND:google",
+        "PRODUCT:mustang",
+        "DEVICE:mustang",
+        "HARDWARE:mustang",
+        "VERSION.RELEASE:17",
+        "ID:CP3A.260905.009",
+        "VERSION.INCREMENTAL:16091614",
+        "TYPE:user",
+        "TAGS:release-keys",
+        "VERSION.SECURITY_PATCH:2026-09-05",
+        "VERSION.DEVICE_INITIAL_SDK_INT:36",
+    };
 
     private static final ComponentName GMS_ADD_ACCOUNT_ACTIVITY = ComponentName.unflattenFromString(
             "com.google.android.gms/.auth.uiflows.minutemaid.MinuteMaidActivity");
@@ -114,7 +127,6 @@ public class PropImitationHooks {
         "PIXEL_2025_MIDYEAR_EXPERIENCE"
     );
 
-    private static volatile String sStockFp, sNetflixModel;
     private static volatile boolean sNativePropsApplied;
 
     private static volatile String sProcessName;
@@ -129,15 +141,6 @@ public class PropImitationHooks {
             return;
         }
 
-        final Resources res = context.getResources();
-        if (res == null) {
-            Log.e(TAG, "Null resources");
-            return;
-        }
-
-        sStockFp = res.getString(R.string.config_stockFingerprint);
-        sNetflixModel = res.getString(R.string.config_netflixSpoofModel);
-
         sProcessName = processName;
         sIsGms = packageName.equals(PACKAGE_GMS) && processName.equals(PROCESS_GMS_UNSTABLE);
         sIsFinsky = packageName.equals(PACKAGE_FINSKY);
@@ -145,8 +148,6 @@ public class PropImitationHooks {
                 && SystemProperties.getBoolean("persist.sys.pihooks.gphotos", true);
 
         /* Set Certified Properties for GMSCore
-         * Set Stock Fingerprint for ARCore
-         * Set custom model for Netflix
          * Set Pixel XL for Google Photos
          */
         if (sIsGms || sIsFinsky) {
@@ -155,15 +156,9 @@ public class PropImitationHooks {
             } else {
                 dlog("Not setting Play Integrity props in isolated process");
             }
-        } else if (!sStockFp.isEmpty() && packageName.equals(PACKAGE_ARCORE)) {
-            dlog("Setting stock fingerprint for: " + packageName);
-            setPropValue("FINGERPRINT", sStockFp);
         } else if (sIsPhotos) {
             dlog("Spoofing Pixel 1 for Google Photos");
             sPixelOneProps.forEach((PropImitationHooks::setPropValue));
-        } else if (!sNetflixModel.isEmpty() && packageName.equals(PACKAGE_NETFLIX)) {
-            dlog("Setting model to " + sNetflixModel + " for Netflix");
-            setPropValue("MODEL", sNetflixModel);
         }
     }
 
@@ -281,8 +276,7 @@ public class PropImitationHooks {
 
         if (TextUtils.isEmpty(savedProps)) {
             dlog("Parsing props locally - fetched pif / user provided pif unavailable");
-            for (String entry : context.getResources().getStringArray(
-                    R.array.config_certifiedBuildProperties)) {
+            for (String entry : DEFAULT_CERTIFIED_BUILD_PROPERTIES) {
                 addCertifiedEntry(fields, nativeProps, entry);
             }
             return !fields.isEmpty() || !nativeProps.isEmpty();
@@ -306,8 +300,7 @@ public class PropImitationHooks {
             dlog("Parsing props locally as fallback");
             fields.clear();
             nativeProps.clear();
-            for (String entry : context.getResources().getStringArray(
-                    R.array.config_certifiedBuildProperties)) {
+            for (String entry : DEFAULT_CERTIFIED_BUILD_PROPERTIES) {
                 addCertifiedEntry(fields, nativeProps, entry);
             }
         }

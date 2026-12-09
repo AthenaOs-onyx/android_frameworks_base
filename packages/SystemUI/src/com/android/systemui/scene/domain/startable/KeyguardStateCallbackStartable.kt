@@ -18,6 +18,7 @@ package com.android.systemui.scene.domain.startable
 
 import android.os.DeadObjectException
 import android.os.RemoteException
+import android.util.Log
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.policy.IKeyguardStateCallback
 import com.android.systemui.CoreStartable
@@ -32,8 +33,10 @@ import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -141,8 +144,50 @@ constructor(
                 .filter { it.isIdle(Scenes.Gone) || it.isIdle(Scenes.Lockscreen) }
                 .map { it.isIdle(Scenes.Lockscreen) }
                 .distinctUntilChanged()
-                .collectLatest { trustInteractor.reportKeyguardShowingChanged() }
+                .collectLatest { isLockscreen ->
+                    trustInteractor.reportKeyguardShowingChanged()
+                    if (isLockscreen) {
+                        // Locking is reported as soon as the lockscreen settles; nothing to recheck.
+                        return@collectLatest
+                    }
+                    recheckTrustAfterGone()
+                }
         }
+    }
+
+    /**
+     * When the device wakes straight to Gone (fingerprint with the screen off), the scene can
+     * settle before ATMS#setLockScreenShown(false) is applied on the UI background thread.
+     * TrustManagerService then reads the keyguard as still locked, keeps isDeviceLocked() true
+     * until the next lock, and Recents shows every task locked. Report again once WindowManager
+     * has caught up; a refresh that finds nothing changed does nothing.
+     *
+     * Runs inside collectLatest, so locking again cancels the pending reports.
+     */
+    private suspend fun recheckTrustAfterGone() {
+        for (recheckMs in GONE_TRUST_RECHECK_MS) {
+            try {
+                delay(recheckMs)
+            } catch (e: CancellationException) {
+                // The scene left Gone (or SystemUI is shutting down): stop rechecking.
+                throw e
+            }
+            if (!sceneInteractor.transitionStateFlow.value.isIdle(Scenes.Gone)) {
+                Log.d(TAG, "recheckTrustAfterGone: no longer idle on Gone, stopping")
+                return
+            }
+            if (!trustInteractor.tryReportKeyguardShowingChanged()) {
+                Log.w(TAG, "recheckTrustAfterGone: report after ${recheckMs}ms failed, stopping")
+                return
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "KeyguardStateCallback"
+
+        /** Delays between re-reports after the scene settles on Gone, in milliseconds. */
+        val GONE_TRUST_RECHECK_MS = longArrayOf(250L, 750L)
     }
 
     private fun notifyWhenTrustChanged() {

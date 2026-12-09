@@ -27,4 +27,10 @@ interface IKeyboxAttestationService {
 
     AttestationCertificates generateSoftwareKey(int targetUid, String alias, int domain,
             long nspace, in KeyboxKeyParameters params, in byte[] entropy);
+
+    String getDuckRkpStateJson();
+
+    void setDuckRkpEnabled(boolean enabled);
+
+    void provisionDuckRkp();
 }

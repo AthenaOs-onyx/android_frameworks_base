@@ -377,7 +377,7 @@ public final class KeyboxChainGenerator {
 
     private static boolean putIdentity(TreeMap<Integer, ASN1Encodable> enforced, int tag,
             String value) {
-        if (TextUtils.isEmpty(value)) {
+        if (TextUtils.isEmpty(value) || !enforced.containsKey(tag)) {
             return false;
         }
         byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
