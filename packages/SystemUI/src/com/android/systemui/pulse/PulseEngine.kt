@@ -29,6 +29,7 @@ class PulseEngine(
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private var fftAverage: Array<FFTAverage>? = null
+    private var waveformAverage: Array<FFTAverage>? = null
     private val fudgeFactor = 20
 
     fun processFFT(data: ByteArray) {
@@ -37,7 +38,7 @@ class PulseEngine(
             if (fftAverage == null || fftAverage!!.size != barCount) {
                 fftAverage = Array(barCount) { FFTAverage() }
             }
-            val heightMultiplier = settingsRepo.getHeightMultiplier()
+            val heightMultiplier = heightMultiplier()
             val output = FloatArray(barCount)
             for (i in 0 until barCount) {
                 val realIndex = i * 2 + 2
@@ -55,6 +56,42 @@ class PulseEngine(
             }
         }
     }
+
+    /** Amplitude (waveform capture) mode: average |sample - 128| per bar. */
+    fun processWaveform(data: ByteArray) {
+        scope.launch {
+            val barCount = settingsRepo.getBarCount()
+            if (waveformAverage == null || waveformAverage!!.size != barCount) {
+                waveformAverage = Array(barCount) { FFTAverage() }
+            }
+            val output = FloatArray(barCount)
+            val samplesPerBar = (data.size / barCount).coerceAtLeast(1)
+            val heightMultiplier = heightMultiplier()
+
+            for (i in 0 until barCount) {
+                val start = i * samplesPerBar
+                if (start >= data.size) continue
+                val end = (start + samplesPerBar).coerceAtMost(data.size)
+
+                var sum = 0
+                for (j in start until end) {
+                    val centered = (data[j].toInt() and 0xFF) - 128
+                    sum += kotlin.math.abs(centered)
+                }
+                val avgAmplitude = if (end > start) sum / (end - start) else 0
+
+                val smoothed = waveformAverage!![i].average(avgAmplitude)
+                output[i] = smoothed * fudgeFactor.toFloat() * heightMultiplier * 0.6f
+            }
+            withContext(Dispatchers.Main) {
+                onDataProcessed(output)
+            }
+        }
+    }
+
+    /** The media player visualizer is clamped to the minimum height (25%). */
+    private fun heightMultiplier(): Float =
+        if (settingsRepo.isPulseMediaEnabled()) 0.25f else settingsRepo.getHeightMultiplier()
 
     fun stop() {
         scope.cancel()

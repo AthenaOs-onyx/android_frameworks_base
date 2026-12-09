@@ -25,8 +25,15 @@ import android.os.Handler
 import android.os.UserHandle
 import android.os.Looper
 import android.provider.Settings
+import com.android.systemui.dagger.SysUISingleton
+import javax.inject.Inject
 
-class PulseSettingsRepository(private val context: Context) {
+/**
+ * Shared by the lockscreen/ambient visualizer ([PulseViewController]) and the media player
+ * visualizer ([PulseAudioBridge]), so both see the same cached values and observer.
+ */
+@SysUISingleton
+class PulseSettingsRepository @Inject constructor(private val context: Context) {
 
     companion object {
         private const val PULSE_ENABLED = Settings.Secure.LOCKSCREEN_PULSE_ENABLED
@@ -38,6 +45,8 @@ class PulseSettingsRepository(private val context: Context) {
         private const val PULSE_RENDERER = Settings.Secure.PULSE_RENDERER
         private const val PULSE_HAPTICS_ENABLED = Settings.Secure.PULSE_HAPTICS_ENABLED
         private const val PULSE_HEIGHT_MULTIPLIER = Settings.Secure.PULSE_HEIGHT_MULTIPLIER
+        private const val PULSE_SHOW_ON_MEDIA_PLAYER = Settings.Secure.PULSE_SHOW_ON_MEDIA_PLAYER
+        private const val PULSE_CAPTURE_MODE = Settings.Secure.PULSE_CAPTURE_MODE
 
         private const val DEFAULT_ENABLED = false
         private const val DEFAULT_AMBIENT_ENABLED = true
@@ -48,11 +57,13 @@ class PulseSettingsRepository(private val context: Context) {
         private const val DEFAULT_RENDERER = "solid"
         private const val DEFAULT_HAPTICS_MODE = 0
         private const val DEFAULT_HEIGHT_MULTIPLIER = 100 // 100 = 1.0x (normal height)
+        private const val DEFAULT_SHOW_ON_MEDIA_PLAYER = false
+        private const val DEFAULT_CAPTURE_MODE = 0 // 0 = FFT, 1 = waveform (amplitude)
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var settingsObserver: SettingsObserver? = null
-    private var onSettingsChangedListener: (() -> Unit)? = null
+    private val settingsChangedListeners = mutableSetOf<() -> Unit>()
 
     private var cachedEnabled: Boolean? = null
     private var cachedAmbientEnabled: Boolean? = null
@@ -63,6 +74,8 @@ class PulseSettingsRepository(private val context: Context) {
     private var cachedRenderer: String? = null
     private var cachedHapticsMode: Int? = null
     private var cachedHeightMultiplier: Float? = null
+    private var cachedShowOnMediaPlayer: Boolean? = null
+    private var cachedCaptureMode: PulseAudioDataProcessor.CaptureMode? = null
 
     fun startObserving() {
         if (settingsObserver != null) return
@@ -78,7 +91,9 @@ class PulseSettingsRepository(private val context: Context) {
             Settings.Secure.getUriFor(PULSE_CUSTOM_COLOR),
             Settings.Secure.getUriFor(PULSE_RENDERER),
             Settings.Secure.getUriFor(PULSE_HAPTICS_ENABLED),
-            Settings.Secure.getUriFor(PULSE_HEIGHT_MULTIPLIER)
+            Settings.Secure.getUriFor(PULSE_HEIGHT_MULTIPLIER),
+            Settings.Secure.getUriFor(PULSE_SHOW_ON_MEDIA_PLAYER),
+            Settings.Secure.getUriFor(PULSE_CAPTURE_MODE)
         ).forEach { uri ->
             context.contentResolver.registerContentObserver(uri, false,
                 settingsObserver!!, UserHandle.USER_ALL)
@@ -92,8 +107,17 @@ class PulseSettingsRepository(private val context: Context) {
         }
     }
 
-    fun setOnSettingsChangedListener(listener: () -> Unit) {
-        onSettingsChangedListener = listener
+    /** Registers [listener] and starts observing; observing stops with the last listener. */
+    fun addOnSettingsChangedListener(listener: () -> Unit) {
+        settingsChangedListeners.add(listener)
+        startObserving()
+    }
+
+    fun removeOnSettingsChangedListener(listener: () -> Unit) {
+        settingsChangedListeners.remove(listener)
+        if (settingsChangedListeners.isEmpty()) {
+            stopObserving()
+        }
     }
 
     fun isPulseEnabled(): Boolean {
@@ -108,6 +132,26 @@ class PulseSettingsRepository(private val context: Context) {
             cachedAmbientEnabled = getSecureSetting(PULSE_AMBIENT_ENABLED, DEFAULT_AMBIENT_ENABLED)
         }
         return cachedAmbientEnabled!!
+    }
+
+    /**
+     * Whether the visualizer is drawn behind the media player instead of the lockscreen.
+     * [isPulseEnabled] stays the global switch.
+     */
+    fun isPulseMediaEnabled(): Boolean {
+        if (cachedShowOnMediaPlayer == null) {
+            cachedShowOnMediaPlayer =
+                getSecureSetting(PULSE_SHOW_ON_MEDIA_PLAYER, DEFAULT_SHOW_ON_MEDIA_PLAYER)
+        }
+        return cachedShowOnMediaPlayer!!
+    }
+
+    fun getCaptureMode(): PulseAudioDataProcessor.CaptureMode {
+        if (cachedCaptureMode == null) {
+            cachedCaptureMode = PulseAudioDataProcessor.CaptureMode.fromInt(
+                getSecureSetting(PULSE_CAPTURE_MODE, DEFAULT_CAPTURE_MODE))
+        }
+        return cachedCaptureMode!!
     }
 
     fun getBarCount(): Int {
@@ -178,7 +222,9 @@ class PulseSettingsRepository(private val context: Context) {
         cachedRenderer = null
         cachedHapticsMode = null
         cachedHeightMultiplier = null
-        onSettingsChangedListener?.invoke()
+        cachedShowOnMediaPlayer = null
+        cachedCaptureMode = null
+        settingsChangedListeners.toList().forEach { it() }
     }
 
     private fun getSecureSetting(key: String, defaultValue: Boolean): Boolean {

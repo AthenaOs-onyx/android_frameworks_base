@@ -35,6 +35,36 @@ class PulseAudioDataProcessor(private val context: Context) {
         private const val INVALID_SESSION = Int.MIN_VALUE
     }
 
+    enum class CaptureMode(val value: Int) {
+        FFT(0),
+        WAVEFORM(1);
+
+        companion object {
+            fun fromInt(value: Int): CaptureMode =
+                entries.firstOrNull { it.value == value } ?: FFT
+        }
+    }
+
+    /** What the visualizer captures. Changing it while capturing re-attaches the visualizer. */
+    @Volatile
+    var captureMode: CaptureMode = CaptureMode.FFT
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isProcessing) {
+                val session = attachedSessionId
+                releaseVisualizer()
+                attachedSessionId = INVALID_SESSION
+                if (session == INVALID_SESSION ||
+                        (!attachVisualizer(session) && session != 0)) {
+                    attachVisualizer(0)
+                }
+                if (visualizer == null) {
+                    isProcessing = false
+                }
+            }
+        }
+
     private var visualizer: Visualizer? = null
     private var dataListener: WeakReference<DataListener>? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -255,8 +285,17 @@ class PulseAudioDataProcessor(private val context: Context) {
     }
 
     private fun attachVisualizer(sessionId: Int): Boolean {
+        var pendingVisualizer: Visualizer? = null
         return try {
-            val v = Visualizer(sessionId).apply {
+            val wantWaveform = captureMode == CaptureMode.WAVEFORM
+            val wantFft = captureMode == CaptureMode.FFT
+
+            val v = Visualizer(sessionId)
+            pendingVisualizer = v
+            v.apply {
+                // Starts enabled if another client already captures this session, and the
+                // capture size can only be changed while disabled.
+                if (enabled) enabled = false
                 captureSize = Visualizer.getCaptureSizeRange()[1]
                 setDataCaptureListener(
                     object : Visualizer.OnDataCaptureListener {
@@ -265,6 +304,10 @@ class PulseAudioDataProcessor(private val context: Context) {
                             waveform: ByteArray?,
                             samplingRate: Int
                         ) {
+                            if (waveform != null && waveform.isNotEmpty()) {
+                                updateThrottle()
+                                processWaveformData(waveform)
+                            }
                         }
 
                         override fun onFftDataCapture(
@@ -279,8 +322,8 @@ class PulseAudioDataProcessor(private val context: Context) {
                         }
                     },
                     Visualizer.getMaxCaptureRate() / 2,
-                    false,
-                    true
+                    wantWaveform,
+                    wantFft
                 )
                 enabled = true
             }
@@ -289,6 +332,11 @@ class PulseAudioDataProcessor(private val context: Context) {
             true
         } catch (e: Exception) {
             Log.w(TAG, "Visualizer attach failed session=$sessionId", e)
+            try {
+                pendingVisualizer?.release()
+            } catch (releaseError: Exception) {
+                Log.w(TAG, "Visualizer release failed session=$sessionId", releaseError)
+            }
             false
         }
     }
@@ -300,6 +348,18 @@ class PulseAudioDataProcessor(private val context: Context) {
         }
         lastUpdateTime = currentTime
         pulseData.updateFFTData(fftBytes)
+        handler.post {
+            dataListener?.get()?.onDataUpdate(pulseData)
+        }
+    }
+
+    private fun processWaveformData(waveformBytes: ByteArray) {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastUpdateTime < updateThrottle) {
+            return
+        }
+        lastUpdateTime = currentTime
+        pulseData.updateWaveformData(waveformBytes)
         handler.post {
             dataListener?.get()?.onDataUpdate(pulseData)
         }

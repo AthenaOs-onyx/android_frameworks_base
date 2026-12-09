@@ -15387,6 +15387,19 @@ public final class Settings {
         public static final String PULSE_HEIGHT_MULTIPLIER = "pulse_height_multiplier";
 
         /**
+         * Draw Pulse behind the media player artwork instead of the lock screen.
+         * LOCKSCREEN_PULSE_ENABLED stays the global switch.
+         * @hide
+         */
+        public static final String PULSE_SHOW_ON_MEDIA_PLAYER = "media_player_pulse_enabled";
+
+        /**
+         * Pulse audio capture mode: 0 = FFT (frequency bars), 1 = waveform (amplitude).
+         * @hide
+         */
+        public static final String PULSE_CAPTURE_MODE = "pulse_capture_mode";
+
+        /**
          * Whether to enable Smart Pixels
          * @hide
          */
