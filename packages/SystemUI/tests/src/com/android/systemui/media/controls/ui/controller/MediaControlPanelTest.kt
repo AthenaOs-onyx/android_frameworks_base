@@ -85,6 +85,9 @@ import com.android.systemui.media.dialog.MediaOutputDialogManager
 import com.android.systemui.monet.ColorScheme
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.plugins.FalsingManager
+import com.android.systemui.pulse.PulseAudioBridge
+import com.android.systemui.pulse.PulseSettingsRepository
+import com.android.systemui.pulse.PulseView
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.policy.KeyguardStateController
@@ -219,6 +222,9 @@ public class MediaControlPanelTest : SysuiTestCase() {
         CommunalTransitionAnimatorController.Factory
 
     @Mock private lateinit var globalSettings: GlobalSettings
+    @Mock private lateinit var pulseAudioBridge: PulseAudioBridge
+    @Mock private lateinit var pulseSettingsRepository: PulseSettingsRepository
+    @Mock private lateinit var pulseView: PulseView
 
     private val intent = Intent().apply { setFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     private val pendingIntent =
@@ -270,6 +276,8 @@ public class MediaControlPanelTest : SysuiTestCase() {
                     lockscreenUserManager,
                     globalSettings,
                     communalAnimationControllerFactory,
+                    pulseAudioBridge,
+                    pulseSettingsRepository,
                 ) {
                 override fun loadAnimator(
                     animId: Int,
@@ -430,6 +438,7 @@ public class MediaControlPanelTest : SysuiTestCase() {
         whenever(viewHolder.actionsTopBarrier).thenReturn(actionsTopBarrier)
 
         whenever(viewHolder.multiRippleView).thenReturn(multiRippleView)
+        whenever(viewHolder.pulseView).thenReturn(pulseView)
         whenever(viewHolder.turbulenceNoiseView).thenReturn(turbulenceNoiseView)
         whenever(viewHolder.loadingEffectView).thenReturn(loadingEffectView)
 

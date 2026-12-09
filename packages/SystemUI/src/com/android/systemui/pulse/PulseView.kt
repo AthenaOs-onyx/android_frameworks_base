@@ -50,6 +50,14 @@ class PulseView @JvmOverloads constructor(
     val isRendering: Boolean
         get() = rendering
 
+    private var captureMode = PulseAudioDataProcessor.CaptureMode.FFT
+
+    /**
+     * False when the renderer is shared ([attachExternalRenderer], media player visualizer):
+     * heights are then fed by [PulseAudioBridge] and the renderer is not cleaned up here.
+     */
+    private var ownsRenderer = true
+
     init {
         layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -64,25 +72,52 @@ class PulseView @JvmOverloads constructor(
 
     fun initialize(settingsRepo: PulseSettingsRepository) {
         this.settingsRepo = settingsRepo
+        captureMode = settingsRepo.getCaptureMode()
+        ownsRenderer = true
 
         renderer = PulseRenderer(context, settingsRepo)
-        engine = PulseEngine(context, settingsRepo) { processedHeights ->
+        engine = createEngine(settingsRepo)
+    }
+
+    private fun createEngine(settingsRepo: PulseSettingsRepository): PulseEngine =
+        PulseEngine(context, settingsRepo) { processedHeights ->
             if (!rendering) return@PulseEngine
             renderer?.updateHeights(processedHeights)
             postInvalidateOnAnimation()
         }
+
+    /** Draws a renderer owned by [PulseAudioBridge] (media player background). */
+    fun attachExternalRenderer(renderer: PulseRenderer, settingsRepo: PulseSettingsRepository) {
+        this.renderer = renderer
+        this.settingsRepo = settingsRepo
+        ownsRenderer = false
+        engine?.stop()
+        engine = null
+    }
+
+    fun onCaptureModeChanged(mode: PulseAudioDataProcessor.CaptureMode) {
+        captureMode = mode
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         isAttached = true
+        // The lockscreen view is re-parented by CentralSurfacesImpl.attachCustomOverlays();
+        // the engine scope was cancelled on detach, so build a new one.
+        val repo = settingsRepo
+        if (ownsRenderer && engine == null && repo != null) {
+            engine = createEngine(repo)
+        }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         isAttached = false
         engine?.stop()
-        renderer?.cleanup()
+        engine = null
+        if (ownsRenderer) {
+            renderer?.cleanup()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -95,7 +130,12 @@ class PulseView @JvmOverloads constructor(
 
     fun updateVisualizerData(data: PulseData) {
         if (isAttached && rendering && data.isDataValid) {
-            engine?.processFFT(data.fftBytes!!)
+            when (captureMode) {
+                PulseAudioDataProcessor.CaptureMode.FFT ->
+                    data.fftBytes?.let { engine?.processFFT(it) }
+                PulseAudioDataProcessor.CaptureMode.WAVEFORM ->
+                    data.waveformBytes?.let { engine?.processWaveform(it) }
+            }
         }
     }
 
@@ -107,6 +147,7 @@ class PulseView @JvmOverloads constructor(
      * Shows or hides the visualizer. A hide keeps drawing until the fade finishes; [onHidden]
      * runs only after that, and never if a later show cancels the fade.
      */
+    @JvmOverloads
     fun setShown(shown: Boolean, animated: Boolean = true, onHidden: (() -> Unit)? = null) {
         cancelFade()
 

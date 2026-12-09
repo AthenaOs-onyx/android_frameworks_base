@@ -30,6 +30,7 @@ import javax.inject.Inject
 class PulseViewController @Inject constructor(
     private val context: Context,
     private val mediaSessionManager: MediaSessionManager,
+    private val settingsRepository: PulseSettingsRepository,
 ) : PulseAudioDataProcessor.DataListener,
     MediaSessionManager.MediaDataListener,
     ScrimUtils.ScrimEventListener {
@@ -38,13 +39,17 @@ class PulseViewController @Inject constructor(
     private var listenersRegistered = false
 
     private var isMediaPlaying = false
-    private var bouncerShowingOrKeyguardDismissing = false
+    // Tracked separately: one shared flag was cleared by whichever event came last, e.g. the
+    // keyguard fade ending while the bouncer was still showing.
+    private var bouncerShowing = false
+    private var keyguardGoingAway = false
+    private var keyguardFadingAway = false
+    private val bouncerShowingOrKeyguardDismissing: Boolean
+        get() = bouncerShowing || keyguardGoingAway || keyguardFadingAway
     private var keyguardShowing = false
     private var isDozing = false
+    private var isPulsing = false
     private var isScreenOff = false
-
-    private val settingsRepository: PulseSettingsRepository =
-        PulseSettingsRepository(context)
 
     private val view: PulseView =
         PulseView(context)
@@ -57,8 +62,9 @@ class PulseViewController @Inject constructor(
     private val bassHaptics: PulseBassHaptics =
         PulseBassHaptics(context)
 
+    /** Off while Pulse is drawn on the media player instead (see [PulseAudioBridge]). */
     val pulseEnabled: Boolean
-        get() = settingsRepository.isPulseEnabled()
+        get() = settingsRepository.isPulseEnabled() && !settingsRepository.isPulseMediaEnabled()
 
     val ambientEnabled: Boolean
         get() = settingsRepository.isPulseAmbientEnabled()
@@ -68,6 +74,11 @@ class PulseViewController @Inject constructor(
 
     private val hapticsMode: Int
         get() = settingsRepository.getPulseHapticsMode()
+
+    private val captureMode: PulseAudioDataProcessor.CaptureMode
+        get() = settingsRepository.getCaptureMode()
+
+    private val settingsChangedListener: () -> Unit = { onSettingsChanged() }
 
     var pulseRunning: Boolean = false
         private set
@@ -79,8 +90,7 @@ class PulseViewController @Inject constructor(
         INSTANCE = this
 
         view.initialize(settingsRepository)
-        settingsRepository.setOnSettingsChangedListener { onSettingsChanged() }
-        settingsRepository.startObserving()
+        settingsRepository.addOnSettingsChangedListener(settingsChangedListener)
         onSettingsChanged()
     }
 
@@ -94,13 +104,18 @@ class PulseViewController @Inject constructor(
         pulseRunning = isMediaPlaying
                 && !bouncerShowingOrKeyguardDismissing
                 && isCollapsed
-                && ((keyguardShowing && !isDozing && !isScreenOff)
-                || (isDozing && ambientEnabled))
+                && ((keyguardShowing && !isDozing && !isPulsing && !isScreenOff)
+                || ((isDozing || isPulsing) && ambientEnabled))
         updatePulse(pulseRunning)
     }
 
     private fun onSettingsChanged() {
         val enabled = pulseEnabled
+        val mode = captureMode
+        mainScope.launch {
+            audioProcessor.captureMode = mode
+            view.onCaptureModeChanged(mode)
+        }
         if (enabled && !listenersRegistered) {
             ScrimUtils.get().addListener(this)
             mediaSessionManager.addListener(this)
@@ -137,7 +152,8 @@ class PulseViewController @Inject constructor(
     }
 
     override fun onDataUpdate(data: PulseData) {
-        if (hapticsMode > 0) {
+        // Bass detection needs FFT data; there is none in waveform capture mode.
+        if (hapticsMode > 0 && captureMode == PulseAudioDataProcessor.CaptureMode.FFT) {
             bassHaptics.process(data.fftBytes)
         }
         // Keep feeding frames through fade-out. pulseRunning is already false by then.
@@ -167,6 +183,11 @@ class PulseViewController @Inject constructor(
         updateState()
     }
 
+    override fun setPulsing(pulsing: Boolean) {
+        isPulsing = pulsing
+        updateState()
+    }
+
     override fun onExpandedFractionChanged(expandedFraction: Float) {
         updateState()
     }
@@ -180,17 +201,17 @@ class PulseViewController @Inject constructor(
     }
 
     override fun onKeyguardFadingAwayChanged(fadingAway: Boolean) {
-        bouncerShowingOrKeyguardDismissing = fadingAway
+        keyguardFadingAway = fadingAway
         updateState()
     }
 
     override fun onKeyguardGoingAwayChanged(goingAway: Boolean) {
-        bouncerShowingOrKeyguardDismissing = goingAway
+        keyguardGoingAway = goingAway
         updateState()
     }
 
     override fun onPrimaryBouncerShowingChanged(showing: Boolean) {
-        bouncerShowingOrKeyguardDismissing = showing
+        bouncerShowing = showing
         updateState()
     }
 
@@ -216,7 +237,7 @@ class PulseViewController @Inject constructor(
         appliedKeepCapture = false
         mainScope.cancel()
         view.setShown(shown = false, animated = false)
-        settingsRepository.stopObserving()
+        settingsRepository.removeOnSettingsChangedListener(settingsChangedListener)
         if (listenersRegistered) {
             ScrimUtils.get().removeListener(this)
             mediaSessionManager.removeListener(this)

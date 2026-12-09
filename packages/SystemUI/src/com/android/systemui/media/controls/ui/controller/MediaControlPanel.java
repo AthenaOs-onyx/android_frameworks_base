@@ -107,6 +107,8 @@ import com.android.systemui.media.dialog.MediaOutputDialogManager;
 import com.android.systemui.monet.ColorScheme;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
+import com.android.systemui.pulse.PulseAudioBridge;
+import com.android.systemui.pulse.PulseSettingsRepository;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.shade.ShadeDisplayAware;
@@ -183,6 +185,14 @@ public class MediaControlPanel {
     private final SeekBarViewModel mSeekBarViewModel;
     private final CommunalSceneInteractor mCommunalSceneInteractor;
     private final CommunalTransitionAnimatorController.Factory mCommunalAnimationControllerFactory;
+
+    // Pulse drawn behind the artwork (Settings.Secure.PULSE_SHOW_ON_MEDIA_PLAYER).
+    private final PulseAudioBridge mPulseAudioBridge;
+    private final PulseSettingsRepository mPulseSettingsRepository;
+    private final Runnable mPulseEnabledChangedListener;
+    private boolean mPulseAcquired = false;
+    private boolean mLastPulseShouldRun = false;
+    private boolean mListening = false;
     private SeekBarObserver mSeekBarObserver;
     protected final Executor mBackgroundExecutor;
     private final DelayableExecutor mMainExecutor;
@@ -289,7 +299,9 @@ public class MediaControlPanel {
             CommunalSceneInteractor communalSceneInteractor,
             NotificationLockscreenUserManager lockscreenUserManager,
             GlobalSettings globalSettings,
-            CommunalTransitionAnimatorController.Factory communalAnimationControllerFactory
+            CommunalTransitionAnimatorController.Factory communalAnimationControllerFactory,
+            PulseAudioBridge pulseAudioBridge,
+            PulseSettingsRepository pulseSettingsRepository
     ) {
         mContext = context;
         mBackgroundExecutor = backgroundExecutor;
@@ -308,6 +320,9 @@ public class MediaControlPanel {
         mLockscreenUserManager = lockscreenUserManager;
         mCommunalSceneInteractor = communalSceneInteractor;
         mCommunalAnimationControllerFactory = communalAnimationControllerFactory;
+        mPulseAudioBridge = pulseAudioBridge;
+        mPulseSettingsRepository = pulseSettingsRepository;
+        mPulseEnabledChangedListener = () -> mMainExecutor.execute(this::updatePulseState);
 
         mSeekBarViewModel.setLogSeek(() -> {
             if (mPackageName != null && mInstanceId != null) {
@@ -332,6 +347,13 @@ public class MediaControlPanel {
         mSeekBarViewModel.removeContentDescriptionListener(mContentDescriptionListener);
         mSeekBarViewModel.onDestroy();
         mMediaViewController.onDestroy();
+
+        mPulseAudioBridge.removeOnPulseEnabledChangedListener(mPulseEnabledChangedListener);
+        mListening = false;
+        if (mPulseAcquired) {
+            mPulseAudioBridge.release();
+            mPulseAcquired = false;
+        }
     }
 
     /**
@@ -363,7 +385,9 @@ public class MediaControlPanel {
      * @param listening True when player should be active. Otherwise, false.
      */
     public void setListening(boolean listening) {
+        mListening = listening;
         mSeekBarViewModel.setListening(listening);
+        updatePulseState();
     }
 
     @VisibleForTesting
@@ -470,6 +494,11 @@ public class MediaControlPanel {
 
         mTurbulenceNoiseController = new TurbulenceNoiseController(turbulenceNoiseView);
 
+        vh.getPulseView().attachExternalRenderer(
+                mPulseAudioBridge.getRenderer(), mPulseSettingsRepository);
+        mLastPulseShouldRun = false;
+        mPulseAudioBridge.addOnPulseEnabledChangedListener(mPulseEnabledChangedListener);
+
         mColorSchemeTransition = new ColorSchemeTransition(
                 mContext, mMediaViewHolder, mMultiRippleController, mTurbulenceNoiseController);
         mMetadataAnimationHandler = new MetadataAnimationHandler(exit, enter);
@@ -564,6 +593,8 @@ public class MediaControlPanel {
 
         boolean isSongUpdated = bindSongMetadata(data);
         bindArtworkAndColors(data, key, isSongUpdated);
+
+        updatePulseState();
 
         // TODO: We don't need to refresh this state constantly, only if the state actually changed
         // to something which might impact the measurement
@@ -917,6 +948,10 @@ public class MediaControlPanel {
                     return;
                 }
                 mArtworkBoundId = reqId;
+
+                if (colorScheme != null) {
+                    mPulseAudioBridge.onMediaColorsChanged(colorScheme.getAccent1().getS100());
+                }
 
                 // Transition Colors to current color scheme
                 boolean colorSchemeChanged;
@@ -1568,4 +1603,26 @@ public class MediaControlPanel {
             }
          } 
      };
+
+    private void updatePulseState() {
+        if (mMediaViewHolder == null) return;
+        boolean shouldRun = mPulseSettingsRepository.isPulseEnabled()
+                && mPulseSettingsRepository.isPulseMediaEnabled()
+                && isPlaying();
+
+        // Capture only while the player is visible; the view keeps its state across QS closes.
+        boolean shouldCapture = shouldRun && mListening;
+        if (shouldCapture && !mPulseAcquired) {
+            mPulseAudioBridge.acquire();
+            mPulseAcquired = true;
+        } else if (!shouldCapture && mPulseAcquired) {
+            mPulseAudioBridge.release();
+            mPulseAcquired = false;
+        }
+
+        if (shouldRun != mLastPulseShouldRun) {
+            mLastPulseShouldRun = shouldRun;
+            mMediaViewHolder.getPulseView().setShown(shouldRun, true);
+        }
+    }
 }
