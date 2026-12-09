@@ -7987,6 +7987,75 @@ public final class Settings {
         public static final String CHARGING_ANIMATION_STYLE = "charging_animation_style";
 
         /**
+         * Whether to show the lock screen charging effects.
+         * @hide
+         */
+        public static final String CHARGING_ANIMATION_ENABLED = "charging_animation_enabled";
+
+        /**
+         * Lock screen charging effect: 0 = bubble stream, 1 = neon glow spray, 2 = beams,
+         * 3 = plasma, 4 = quantum sparks, 5 = nebula diffusion, 6 = digital matrix,
+         * 7 = geoflow, 8 = image flow, 9 = image linear.
+         * Separate from CHARGING_ANIMATION_STYLE, which picks the charger-connected ripple.
+         * @hide
+         */
+        public static final String CHARGING_EFFECTS_STYLE = "charging_effects_style";
+
+        /**
+         * Charging effects ripple opacity, 0-100.
+         * @hide
+         */
+        public static final String CHARGING_RIPPLE_OPACITY = "charging_ripple_opacity";
+
+        /**
+         * Charging effects glow intensity, 0-100.
+         * @hide
+         */
+        public static final String CHARGING_GLOW_INTENSITY = "charging_glow_intensity";
+
+        /**
+         * Charging effects wave count, 1-6.
+         * @hide
+         */
+        public static final String CHARGING_ARC_COUNT = "charging_arc_count";
+
+        /**
+         * Charging effects color: 0 = default green, 1 = accent color, 2 = rainbow.
+         * @hide
+         */
+        public static final String CHARGING_COLOR_MODE = "charging_color_mode";
+
+        /**
+         * Whether to show the charging effects on the ambient display.
+         * @hide
+         */
+        public static final String CHARGING_SHOW_ON_AOD = "charging_show_on_aod";
+
+        /**
+         * Whether to show the charging effects on the lock screen.
+         * @hide
+         */
+        public static final String CHARGING_SHOW_ON_LOCKSCREEN = "charging_show_on_lockscreen";
+
+        /**
+         * Charging image flow opacity, 0-100.
+         * @hide
+         */
+        public static final String CHARGING_IMAGE_FLOW_OPACITY = "charging_image_flow_opacity";
+
+        /**
+         * Charging image flow strength, 1-10.
+         * @hide
+         */
+        public static final String CHARGING_IMAGE_FLOW_STRENGTH = "charging_image_flow_strength";
+
+        /**
+         * Charging image flow image, 0-8.
+         * @hide
+         */
+        public static final String CHARGING_IMAGE_FLOW_STYLE = "charging_image_flow_style";
+
+        /**
          * Defines the global heads up notification snooze
          * @hide
          */
