@@ -3033,7 +3033,14 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
                 callingUid = Process.getAppUidForSdkSandboxUid(callingUid);
             }
             if (Process.isIsolated(callingUid)) {
-                callingUid = snapshotComputer().getIsolatedOwner(callingUid);
+                synchronized (mLock) {
+                    if (mIsolatedOwners != null) {
+                        final int ownerUid = mIsolatedOwners.get(callingUid, -1);
+                        if (ownerUid >= 0) {
+                            callingUid = ownerUid;
+                        }
+                    }
+                }
             }
             if (PackageManagerServiceUtils.isSystemOrRootOrShell(callingUid)) {
                 return true;
@@ -3043,7 +3050,7 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
             }
             final SettingBase callingPs;
             synchronized (mLock) {
-                callingPs = mSettings.getSettingBase(UserHandle.getAppId(callingUid));
+                callingPs = mSettings.getSettingLPr(UserHandle.getAppId(callingUid));
             }
             if (callingPs == null) {
                 return false;
