@@ -202,6 +202,7 @@ import com.android.internal.pm.pkg.component.ParsedMainComponent;
 import com.android.internal.pm.pkg.parsing.ParsingPackageUtils;
 import com.android.internal.telephony.CarrierAppUtils;
 import com.android.internal.util.ArrayUtils;
+import com.android.internal.util.CustomRomHideUtils;
 import com.android.internal.util.CollectionUtils;
 import com.android.internal.util.ConcurrentUtils;
 import com.android.internal.util.DumpUtils;
@@ -3022,8 +3023,51 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         mChangedPackagesTracker.updateSequenceNumber(pkgSetting.getPackageName(), userList);
     }
 
+    private boolean isCallerSystemForFeatureQuery() {
+        try {
+            int callingUid = Binder.getCallingUid();
+            if (PackageManagerServiceUtils.isSystemOrRootOrShell(callingUid)) {
+                return true;
+            }
+            if (Process.isSdkSandboxUid(callingUid)) {
+                callingUid = Process.getAppUidForSdkSandboxUid(callingUid);
+            }
+            if (Process.isIsolated(callingUid)) {
+                synchronized (mLock) {
+                    if (mIsolatedOwners != null) {
+                        final int ownerUid = mIsolatedOwners.get(callingUid, -1);
+                        if (ownerUid >= 0) {
+                            callingUid = ownerUid;
+                        }
+                    }
+                }
+            }
+            if (PackageManagerServiceUtils.isSystemOrRootOrShell(callingUid)) {
+                return true;
+            }
+            if (mSettings == null) {
+                return true;
+            }
+            final SettingBase callingPs;
+            synchronized (mLock) {
+                callingPs = mSettings.getSettingLPr(UserHandle.getAppId(callingUid));
+            }
+            if (callingPs == null) {
+                return false;
+            }
+            final int callingFlags = callingPs.getFlags();
+            return ((callingFlags & ApplicationInfo.FLAG_SYSTEM) != 0)
+                    || ((callingFlags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     public boolean hasSystemFeature(String name, int version) {
         // allow instant applications
+        if (CustomRomHideUtils.isHiddenSystemFeature(name) && !isCallerSystemForFeatureQuery()) {
+            return false;
+        }
         final FeatureInfo feat = mAvailableFeatures.get(name);
         if (feat == null) {
             return false;
@@ -5780,9 +5824,19 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         @Override
         public @NonNull ParceledListSlice<FeatureInfo> getSystemAvailableFeatures() {
             // allow instant applications
+            final boolean hideRomFeatures = !isCallerSystemForFeatureQuery();
             ArrayList<FeatureInfo> res;
             res = new ArrayList<>(mAvailableFeatures.size() + 1);
-            res.addAll(mAvailableFeatures.values());
+            if (hideRomFeatures) {
+                for (FeatureInfo feat : mAvailableFeatures.values()) {
+                    if (feat != null && CustomRomHideUtils.isHiddenSystemFeature(feat.name)) {
+                        continue;
+                    }
+                    res.add(feat);
+                }
+            } else {
+                res.addAll(mAvailableFeatures.values());
+            }
             final FeatureInfo fi = new FeatureInfo();
             fi.reqGlEsVersion = SystemProperties.getInt("ro.opengles.version",
                     FeatureInfo.GL_ES_VERSION_UNDEFINED);

@@ -28,10 +28,23 @@ public class HideDeveloperStatusUtils {
     }
 
     public static boolean shouldHideDevStatus(ContentResolver cr, String packageName, String name) {
-        return getApps(cr).contains(packageName) && SETTINGS_TO_HIDE.contains(name);
+        try {
+            if (cr == null || packageName == null || name == null) {
+                return false;
+            }
+            if (!SETTINGS_TO_HIDE.contains(name)) {
+                return false;
+            }
+            return getApps(cr).contains(packageName);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static Set<String> getApps(ContentResolver cr) {
+        if (cr == null) {
+            return new HashSet<>();
+        }
         String apps = Settings.Secure.getString(cr, Settings.Secure.HIDE_DEVELOPER_STATUS);
         return apps != null ? new HashSet<>(Arrays.asList(apps.split(","))) : new HashSet<>();
     }

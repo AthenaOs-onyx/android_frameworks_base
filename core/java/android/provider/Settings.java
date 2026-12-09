@@ -4611,6 +4611,10 @@ public final class Settings {
                         + " to android.provider.Settings.Global, returning read-only value.");
                 return Global.getStringForUser(resolver, name, userId);
             }
+            if (resolver != null && HideDeveloperStatusUtils.shouldHideDevStatus(
+                    resolver, resolver.getPackageName(), name)) {
+                return "0";
+            }
 
             return sNameValueCache.getStringForUser(resolver, name, userId);
         }
@@ -8911,6 +8915,10 @@ public final class Settings {
                 }
                 throw new SecurityException("Settings.Secure." + name + " is deprecated and no" +
                         " longer accessible. See API documentation for potential replacements.");
+            }
+            if (resolver != null && HideDeveloperStatusUtils.shouldHideDevStatus(
+                    resolver, resolver.getPackageName(), name)) {
+                return "0";
             }
 
             return sNameValueCache.getStringForUser(resolver, name, userId);
@@ -15141,6 +15149,18 @@ public final class Settings {
          */
         @Readable
         public static final String KEYBOX_DATA_TIMESTAMP = "keybox_data_timestamp";
+
+        /**
+         * Whether automatic on-device Duck RKP keybox provisioning is enabled.
+         * @hide
+         */
+        public static final String DUCK_RKP_ENABLED = "duck_rkp_enabled";
+
+        /**
+         * Persisted JSON state for automatic Duck RKP renewal/retry scheduling.
+         * @hide
+         */
+        public static final String DUCK_RKP_AUTO_STATE = "duck_rkp_auto_state";
 
         /**
          * User selectable PIF data.
@@ -21790,6 +21810,10 @@ public final class Settings {
                 Log.w(TAG, "Setting " + name + " has moved from android.provider.Settings.Global"
                         + " to android.provider.Settings.System, returning read-only value.");
                 return System.getStringForUser(resolver, name, userHandle);
+            }
+            if (resolver != null && HideDeveloperStatusUtils.shouldHideDevStatus(
+                    resolver, resolver.getPackageName(), name)) {
+                return "0";
             }
             return sNameValueCache.getStringForUser(resolver, name, userHandle);
         }
