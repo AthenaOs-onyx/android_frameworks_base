@@ -125,6 +125,7 @@ import com.android.systemui.brightness.data.repository.BrightnessMirrorShowingRe
 import com.android.systemui.broadcast.BroadcastDispatcher;
 import com.android.systemui.broadcast.BroadcastDispatcherCustomExecutor;
 import com.android.systemui.camera.CameraIntents;
+import com.android.systemui.charging.ChargingAnimationViewController;
 import com.android.systemui.charging.WiredChargingRippleController;
 import com.android.systemui.charging.WirelessChargingAnimation;
 import com.android.systemui.classifier.FalsingCollector;
@@ -442,6 +443,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
     private final MediaViewController mMediaViewController;
     private final PulseViewController mPulseViewController;
     private final EdgeLightViewController mEdgeLightViewController;
+    private final ChargingAnimationViewController mChargingAnimationViewController;
     private boolean mCustomOverlayHierarchyListenerInstalled;
 
 
@@ -680,7 +682,8 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
             BurnInProtectionController burnInProtectionController,
             MediaViewController mediaViewController,
             PulseViewController pulseViewController,
-            EdgeLightViewController edgeLightViewController
+            EdgeLightViewController edgeLightViewController,
+            ChargingAnimationViewController chargingAnimationViewController
     ) {
         mContext = context;
         mNotificationsController = notificationsController;
@@ -812,6 +815,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         mMediaViewController = mediaViewController;
         mPulseViewController = pulseViewController;
         mEdgeLightViewController = edgeLightViewController;
+        mChargingAnimationViewController = chargingAnimationViewController;
 
     }
 
@@ -1128,6 +1132,14 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
                     root, R.id.custom_overlay_foreground, true /* foreground */);
             installOverlayZOrderListener(root);
 
+            // Charging effects sit with media art and pulse, behind the lock screen UI. The view
+            // raises its own translationZ to draw above them.
+            detachFromParent(mChargingAnimationViewController.getChargingView());
+            background.addView(mChargingAnimationViewController.getChargingView(),
+                    new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT));
+
             detachFromParent(mMediaViewController.getMediaArtScrim());
             detachFromParent(mPulseViewController.getPulseView());
             detachFromParent(mEdgeLightViewController.getEdgeLightView());
@@ -1150,6 +1162,12 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         }
 
         ViewGroup overlay = getScrimOverlayContainer();
+
+        detachFromParent(mChargingAnimationViewController.getChargingView());
+        overlay.addView(mChargingAnimationViewController.getChargingView(),
+                new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
 
         detachFromParent(mMediaViewController.getMediaArtScrim());
         detachFromParent(mPulseViewController.getPulseView());
@@ -1915,8 +1933,17 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces,
         showChargingAnimation(batteryLevel, UNKNOWN_BATTERY_LEVEL, 0);
     }
 
+    /** Honors {@link Settings.System#CHARGING_ANIMATION} (same default as the power notifier). */
+    private boolean isChargingAnimationSettingEnabled() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.CHARGING_ANIMATION, 1, UserHandle.USER_CURRENT) == 1;
+    }
+
     protected void showChargingAnimation(int batteryLevel, int transmittingBatteryLevel,
             long animationDelay) {
+        if (!isChargingAnimationSettingEnabled()) {
+            return;
+        }
         WirelessChargingAnimation.makeWirelessChargingAnimation(mContext, null,
                 transmittingBatteryLevel, batteryLevel,
                 new WirelessChargingAnimation.Callback() {
